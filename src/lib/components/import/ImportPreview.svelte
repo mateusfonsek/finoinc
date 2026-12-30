@@ -68,10 +68,10 @@
     </thead>
     <tbody>
       {#each transactions as t (t.fitid ?? `${t.date}-${t.amount}-${t.description}`)}
-        {@const isDup = !!(t.fitid && duplicateKeys.has(txKeyString({ ofx_fitid: t.fitid, date: t.date, amount: t.amount })))}
-        {@const isSel = !!(t.fitid && selected.has(t.fitid))}
-        {@const rev = t.fitid ? reversalMap.get(t.fitid) : undefined}
-        {@const isProbable = !!(t.fitid && probable.has(t.fitid))}
+        {const isDup = $derived(!!(t.fitid && duplicateKeys.has(txKeyString({ ofx_fitid: t.fitid, date: t.date, amount: t.amount }))))}
+        {const isSel = $derived(!!(t.fitid && selected.has(t.fitid)))}
+        {const rev = $derived(t.fitid ? reversalMap.get(t.fitid) : undefined)}
+        {const isProbable = $derived(!!(t.fitid && probable.has(t.fitid)))}
         <!-- A reversal gets a yellow bar on the leading edge; a duplicate fades.
              Two distinct states, tellable apart without relying on colour
              alone. -->

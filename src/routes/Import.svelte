@@ -718,7 +718,7 @@
     </div>
   {:else}
     <!-- ============ Review before importing ============ -->
-    {@const p = pending.parsed}
+    {const p = $derived(pending.parsed)}
     <div class="grid grid-cols-[1fr_280px] gap-4 items-start">
       <div class="flex flex-col gap-3">
         {#if askAccount}

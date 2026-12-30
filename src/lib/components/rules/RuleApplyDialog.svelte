@@ -264,9 +264,9 @@
 
     <ul class="card-inset divide-y divide-border-subtle">
       {#each items as r (r.transaction_id)}
-        {@const from = categoryOf(r.current_category_id)}
-        {@const to = categoryOf(r.new_category_id)}
-        {@const on = selected.has(r.transaction_id)}
+        {const from = $derived(categoryOf(r.current_category_id))}
+        {const to = $derived(categoryOf(r.new_category_id))}
+        {const on = $derived(selected.has(r.transaction_id))}
         <li>
           <!-- The whole row toggles the tick: a large target, as in macOS
                lists. The highlight starts on press, not on release. -->

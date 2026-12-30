@@ -226,7 +226,7 @@
           </div>
           <ul class="divide-y divide-border-subtle">
             {#each list as Transaction[] as tx (tx.id)}
-              {@const taken = linkByTx.get(tx.id)}
+              {const taken = $derived(linkByTx.get(tx.id))}
               <li>
                 <label
                   class="flex items-center gap-2.5 px-4 py-2 {taken

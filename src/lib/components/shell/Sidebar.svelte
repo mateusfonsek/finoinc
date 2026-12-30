@@ -70,7 +70,7 @@
           {t("sidebar." + section)}
         </h2>
         {#each navItems.filter((i) => i.sectionKey === section) as item}
-          {@const active = isActive(item.href, router.location)}
+          {const active = $derived(isActive(item.href, router.location))}
           <a
             use:link
             href={item.href}
@@ -89,10 +89,10 @@
             />
             <span class="flex-1 truncate">{t("nav." + item.labelKey)}</span>
             {#if item.labelKey === "import" && watch.pendingCount > 0}
-              {@const badgeLabel =
-                watch.pendingCount === 1
+              {const badgeLabel =
+                $derived(watch.pendingCount === 1
                   ? t("watch.badge_pending_one", { n: watch.pendingCount })
-                  : t("watch.badge_pending_many", { n: watch.pendingCount })}
+                  : t("watch.badge_pending_many", { n: watch.pendingCount }))}
               <!-- Alone, the number says nothing to a screen reader: just a
                    loose digit in the middle of the menu. -->
               <span

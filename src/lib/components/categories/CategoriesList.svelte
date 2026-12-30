@@ -35,7 +35,7 @@
       </thead>
       <tbody>
         {#each categories as c (c.id)}
-          {@const selected = selectedId === c.id}
+          {const selected = $derived(selectedId === c.id)}
           <!-- The whole row opens the edit panel, same gesture as the rules and
                transactions tables. Only the actions column escapes the click,
                holding what the row does not do: delete. -->

@@ -150,7 +150,7 @@
       {:else}
         <ul class="divide-y divide-border-subtle">
           {#each data.transactions as tx (tx.id)}
-            {@const cat = categoryOf(tx.category_id)}
+            {const cat = $derived(categoryOf(tx.category_id))}
             <li class="flex items-center gap-3 px-6 py-2.5">
               <span class="text-sub text-fg-subtle tabular w-[68px] shrink-0">
                 {fmtDate(tx.date)}

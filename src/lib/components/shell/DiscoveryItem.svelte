@@ -80,11 +80,11 @@
     role="presentation"
   >
     {#if phase === "expanded"}
-      {@const meta = {
+      {const meta = $derived({
         n: current.txCount,
         from: current.earliest ?? "?",
         to: current.latest ?? "?",
-      }}
+      })}
       <div
         transition:toastMotion
         class="material-pop col-start-1 row-start-1 justify-self-end self-end
@@ -130,10 +130,10 @@
         </div>
       </div>
     {:else}
-      {@const pending =
-        watch.pendingCount === 1
+      {const pending =
+        $derived(watch.pendingCount === 1
           ? t("watch.badge_pending_one", { n: watch.pendingCount })
-          : t("watch.badge_pending_many", { n: watch.pendingCount })}
+          : t("watch.badge_pending_many", { n: watch.pendingCount }))}
       <button
         type="button"
         transition:toastMotion

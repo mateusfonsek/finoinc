@@ -189,8 +189,8 @@
         </div>
         <ul>
           {#each dueOnSelectedDay as e (e.rule_id)}
-            {@const state = billState(e, selectedDate.slice(0, 7), today.slice(0, 10))}
-            {@const color = billColor(state)}
+            {const state = $derived(billState(e, selectedDate.slice(0, 7), today.slice(0, 10)))}
+            {const color = $derived(billColor(state))}
             <li
               class="border-t border-border-subtle first:border-t-0"
               style={state === "paid"
@@ -268,7 +268,7 @@
             </div>
             <ul>
               {#each g.txs as t (t.id)}
-                {@const n = Number(t.amount)}
+                {const n = $derived(Number(t.amount))}
                 <li
                   class="px-4 py-2 border-t border-border-subtle first:border-t-0 flex items-start gap-2.5 min-w-0"
                 >

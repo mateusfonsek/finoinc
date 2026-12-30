@@ -148,7 +148,7 @@
     <p class="text-sub text-fg-muted leading-relaxed">{t("mcp.window_desc")}</p>
     <div class="flex flex-wrap gap-1.5">
       {#each WINDOW_OPTIONS as months}
-        {@const active = status?.window_months === months}
+        {const active = $derived(status?.window_months === months)}
         <button
           type="button"
           onclick={() => apply(() => setMcpWindow(months))}

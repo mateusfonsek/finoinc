@@ -12,6 +12,9 @@ export default defineConfig({
       $lib: fileURLToPath(new URL("./src/lib", import.meta.url)),
     },
   },
+  // The app runs in the system's web view, and macOS 12 ships an old one.
+  // Vite's default target only covers recent browsers, so it is pinned here.
+  build: { target: ["es2020", "chrome87", "safari14"] },
   clearScreen: false,
   server: {
     port: 1420,

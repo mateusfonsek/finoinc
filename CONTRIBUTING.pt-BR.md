@@ -45,12 +45,12 @@ Não existe passo manual. Mergear na `main` é o que lança:
 
 1. Você abre a PR → o CI roda tipos, testes, build e valida o formato dos commits.
 2. Você mergeia → o CI roda a suíte de novo, calcula a versão nova pelos commits,
-   escreve nos três arquivos de versão, builda o `.dmg` universal, cria a tag e
+   escreve nos três arquivos de versão, builda os pacotes de macOS, Windows e Linux, cria a tag e
    **publica a release**.
 3. Se os commits forem só `docs`/`chore`/`test`/`ci`/`refactor`, nenhuma release é
    criada — e isso é o comportamento correto, não uma falha.
 
-O `.dmg` sai em `https://github.com/MateusFonseK/finoinc/releases/latest`.
+Os pacotes saem em `https://github.com/MateusFonseK/finoinc/releases/latest`.
 
 ## Rodando localmente
 
@@ -60,10 +60,13 @@ pnpm tauri dev          # desenvolvimento
 pnpm check              # tipos
 pnpm test               # testes do frontend
 cargo test --manifest-path src-tauri/Cargo.toml
+cargo test --manifest-path src-tauri/Cargo.toml contract::   # valida todos os locale packs
 .github/scripts/next-version.test.sh          # testes dos scripts de CI
 .github/scripts/check-commit-format.test.sh
 .github/scripts/release-notes.test.sh
 .github/scripts/set-version.test.sh
+.github/scripts/latest-json.test.sh
+.github/scripts/render-cask.test.sh
 ```
 
 ## Arquitetura

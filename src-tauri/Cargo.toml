@@ -3,7 +3,7 @@ name = "finoinc"
 version = "0.16.3"
 description = "Finoinc — local-first personal finance"
 edition = "2021"
-rust-version = "1.88"
+rust-version = "1.94"
 
 [lib]
 name = "finoinc_lib"

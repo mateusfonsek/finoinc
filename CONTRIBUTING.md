@@ -45,12 +45,12 @@ There is no manual step. Merging into `main` is what ships:
 
 1. You open the PR → CI runs types, tests, build and validates the commit format.
 2. You merge → CI runs the suite again, computes the new version from the
-   commits, writes it into the three version files, builds the universal
-   `.dmg`, creates the tag and **publishes the release**.
+   commits, writes it into the three version files, builds the macOS,
+   Windows and Linux packages, creates the tag and **publishes the release**.
 3. If the commits are only `docs`/`chore`/`test`/`ci`/`refactor`, no release is
    created — and that's the correct behavior, not a failure.
 
-The `.dmg` comes out at `https://github.com/MateusFonseK/finoinc/releases/latest`.
+The packages come out at `https://github.com/MateusFonseK/finoinc/releases/latest`.
 
 ## Running locally
 
@@ -65,6 +65,8 @@ cargo test --manifest-path src-tauri/Cargo.toml contract::   # validates every l
 .github/scripts/check-commit-format.test.sh
 .github/scripts/release-notes.test.sh
 .github/scripts/set-version.test.sh
+.github/scripts/latest-json.test.sh
+.github/scripts/render-cask.test.sh
 ```
 
 ## Architecture

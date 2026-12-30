@@ -648,9 +648,9 @@
               </select>
               <Button
                 onclick={() => onCreateRuleForTaxId(u.tax_id)}
-                disabled={busyKey === `cnpj:${u.tax_id}` || chosen[u.tax_id] == null}
+                disabled={busyKey !== null || chosen[u.tax_id] == null}
               >
-                {busyKey === `cnpj:${u.tax_id}` ? t("import.creating") : t("import.create_rule")}
+                {busyKey === `taxId:${u.tax_id}` ? t("import.creating") : t("import.create_rule")}
               </Button>
             </div>
           {/each}

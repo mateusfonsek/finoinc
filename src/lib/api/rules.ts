@@ -38,6 +38,11 @@ export async function updateRule(ruleId: number, input: UpdateRule): Promise<Rul
   return unwrap(await commands.updateRule(ruleId, input));
 }
 
+/** Points the rule at another category and moves what it had categorized. */
+export async function changeRuleCategory(ruleId: number, categoryId: number): Promise<Rule> {
+  return unwrap(await commands.changeRuleCategory(ruleId, categoryId));
+}
+
 export async function deleteRule(ruleId: number): Promise<void> {
   const r = await commands.deleteRule(ruleId);
   if (r.status === "error") throw new Error(r.error);

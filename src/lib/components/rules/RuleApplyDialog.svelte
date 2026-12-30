@@ -80,6 +80,7 @@
         .map((r) => ({
           transaction_id: r.transaction_id,
           category_id: r.new_category_id,
+          rule_id: r.rule_id,
         }));
       await onApply(choices);
     } catch (e) {

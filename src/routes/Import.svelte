@@ -18,7 +18,7 @@
   import { createOrGetAccount, listAccounts } from "$lib/api/accounts";
   import { checkExistingTxKeys, insertTransactions, probableDuplicateKeys } from "$lib/api/transactions";
   import { listCategories } from "$lib/api/categories";
-  import { createRule, deleteRuleWithCleanup, updateRule } from "$lib/api/rules";
+  import { changeRuleCategory, createRule, deleteRuleWithCleanup, updateRule } from "$lib/api/rules";
   import type { ParsedStatement } from "$lib/statement/types";
   import { takeStashed, STASHED_EVENT } from "$lib/ofx/open";
   import { activity } from "$lib/stores/activity.svelte";
@@ -310,14 +310,7 @@
     if (newCategoryId === rule.category_id) return;
     busyKey = `rule:${rule.id}`;
     try {
-      const updated = await updateRule(rule.id, {
-        patterns: rule.patterns,
-        category_id: newCategoryId,
-        priority: rule.priority,
-        due_day: rule.due_day,
-        display_name: rule.display_name,
-        pay_lead_months: rule.pay_lead_months,
-      });
+      const updated = await changeRuleCategory(rule.id, newCategoryId);
       replaceRule(updated);
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);

@@ -360,6 +360,39 @@ fn update_rule_with_conn(
     fetch_rule(conn, rule_id)
 }
 
+/// Points a rule at another category and moves the transactions it had
+/// categorized along with it. What was filed by hand stays. `update_rule`
+/// leaves them in place, since the Rules screen reviews them before any
+/// change; this is for the import result, where the rule was just created and
+/// picking another category means correcting it.
+#[tauri::command]
+#[specta::specta]
+pub fn change_rule_category(db: State<'_, Db>, rule_id: i64, category_id: i64) -> AppResult<Rule> {
+    let mut conn = db.conn.lock().expect("db mutex poisoned");
+    change_category(&mut conn, rule_id, category_id)
+}
+
+fn change_category(
+    conn: &mut rusqlite::Connection,
+    rule_id: i64,
+    category_id: i64,
+) -> AppResult<Rule> {
+    let tx = conn.transaction()?;
+    let changed = tx.execute(
+        "UPDATE rules SET category_id = ?1 WHERE id = ?2",
+        params![category_id, rule_id],
+    )?;
+    if changed == 0 {
+        return Err(AppError::Invalid(format!("rule {rule_id} not found")));
+    }
+    tx.execute(
+        "UPDATE transactions SET category_id = ?1 WHERE categorized_by_rule = ?2",
+        params![category_id, rule_id],
+    )?;
+    tx.commit()?;
+    fetch_rule(conn, rule_id)
+}
+
 #[tauri::command]
 #[specta::specta]
 pub fn delete_rule(db: State<'_, Db>, rule_id: i64) -> AppResult<()> {
@@ -548,16 +581,23 @@ pub fn preview_rule_application(
 #[tauri::command]
 #[specta::specta]
 pub fn apply_rule_choices(db: State<'_, Db>, choices: Vec<RuleChoice>) -> AppResult<u32> {
-    if choices.is_empty() {
-        return Ok(0);
-    }
     let mut conn = db.conn.lock().expect("db mutex poisoned");
+    apply_choices(&mut conn, &choices)
+}
+
+fn apply_choices(conn: &mut rusqlite::Connection, choices: &[RuleChoice]) -> AppResult<u32> {
     let tx = conn.transaction()?;
     let mut applied = 0u32;
     {
-        let mut stmt =
-            tx.prepare("UPDATE transactions SET category_id = ?1 WHERE id = ?2")?;
-        for c in &choices {
+        // The subselect leaves no author when the rule was deleted between the
+        // review and the click.
+        let mut stmt = tx.prepare(
+            "UPDATE transactions
+                SET category_id = ?1,
+                    categorized_by_rule = (SELECT id FROM rules WHERE id = ?3)
+              WHERE id = ?2",
+        )?;
+        for c in choices {
             // A missing category would orphan the FK: fail loudly rather than
             // write garbage silently.
             let exists: bool = tx
@@ -573,7 +613,7 @@ pub fn apply_rule_choices(db: State<'_, Db>, choices: Vec<RuleChoice>) -> AppRes
                     c.category_id
                 )));
             }
-            applied += stmt.execute(params![c.category_id, c.transaction_id])? as u32;
+            applied += stmt.execute(params![c.category_id, c.transaction_id, c.rule_id])? as u32;
         }
     }
     tx.commit()?;
@@ -1775,5 +1815,64 @@ mod tests {
         let after = super::calendar_events_with_conn(&conn, "2026-08").unwrap();
         let other_after = after.iter().find(|e| e.rule_id == other).unwrap();
         assert_eq!(other_after.paid_date.as_deref(), Some("2026-08-04"));
+    }
+
+    fn new_rule(pattern: &str, category_id: i64, priority: i32) -> crate::domain::rule::NewRule {
+        crate::domain::rule::NewRule {
+            patterns: vec![pattern.into()],
+            category_id,
+            priority,
+            due_day: None,
+            pay_lead_months: 0,
+            display_name: None,
+        }
+    }
+
+    fn category_of(conn: &Connection, tx: i64) -> Option<i64> {
+        conn.query_row("SELECT category_id FROM transactions WHERE id = ?1", [tx], |r| r.get(0))
+            .unwrap()
+    }
+
+    /// The review hands a transaction from one rule to another. From then on
+    /// it belongs to the new rule, so deleting the old one leaves it alone.
+    #[test]
+    fn a_reviewed_choice_belongs_to_the_rule_that_was_applied() {
+        let mut conn = fresh_conn();
+        let acc = insert_account(&conn);
+        let tx = insert_tx(&conn, acc, "ZZLOJA CENTRO", None);
+        let (market, restaurant) =
+            (category_id(&conn, "Mercado"), category_id(&conn, "Restaurante"));
+        let old = super::create(&mut conn, new_rule("ZZLOJA", market, 50)).unwrap();
+        let new = super::create(&mut conn, new_rule("ZZLOJA CENTRO", restaurant, 60)).unwrap();
+
+        let choice = crate::domain::rule::RuleChoice {
+            transaction_id: tx,
+            category_id: restaurant,
+            rule_id: new.id,
+        };
+        super::apply_choices(&mut conn, &[choice]).unwrap();
+        let applied = super::rules_for(&conn, tx).unwrap().applied.map(|r| r.id);
+        assert_eq!(applied, Some(new.id));
+
+        super::delete_with_cleanup(&mut conn, old.id).unwrap();
+        assert_eq!(category_of(&conn, tx), Some(restaurant));
+    }
+
+    /// Correcting the category of a rule moves what that rule categorized, and
+    /// nothing the user filed by hand.
+    #[test]
+    fn changing_a_rules_category_moves_only_what_it_categorized() {
+        let mut conn = fresh_conn();
+        let acc = insert_account(&conn);
+        let (market, restaurant) =
+            (category_id(&conn, "Mercado"), category_id(&conn, "Restaurante"));
+        let by_rule = insert_tx(&conn, acc, "ZZLOJA 1", None);
+        let by_hand = insert_tx(&conn, acc, "ZZLOJA 2", Some(market));
+        let rule = super::create(&mut conn, new_rule("ZZLOJA", market, 50)).unwrap();
+
+        let changed = super::change_category(&mut conn, rule.id, restaurant).unwrap();
+        assert_eq!(changed.category_id, restaurant);
+        assert_eq!(category_of(&conn, by_rule), Some(restaurant));
+        assert_eq!(category_of(&conn, by_hand), Some(market));
     }
 }

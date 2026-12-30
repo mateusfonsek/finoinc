@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fromAction } from "svelte/attachments";
   import { link, router } from "svelte-spa-router";
   import Icon from "$lib/components/ui/Icon.svelte";
   import type { IconName } from "$lib/components/ui/icons";
@@ -72,7 +73,7 @@
         {#each navItems.filter((i) => i.sectionKey === section) as item}
           {const active = $derived(isActive(item.href, router.location))}
           <a
-            use:link
+            {@attach fromAction(link, () => undefined)}
             href={item.href}
             aria-current={active ? "page" : undefined}
             class="group flex items-center gap-2.5 px-2 h-7 rounded-[var(--radius-md)] text-callout font-medium
@@ -111,7 +112,7 @@
   </nav>
 
   <a
-    use:link
+    {@attach fromAction(link, () => undefined)}
     href="/mcp"
     aria-current={mcpActive ? "page" : undefined}
     class="group flex items-center gap-2.5 px-2 h-7 mt-2 rounded-[var(--radius-md)] text-callout font-medium
@@ -128,7 +129,7 @@
   </a>
 
   <a
-    use:link
+    {@attach fromAction(link, () => undefined)}
     href="/settings"
     aria-current={settingsActive ? "page" : undefined}
     class="group flex items-center gap-2.5 px-2 h-7 rounded-[var(--radius-md)] text-callout font-medium

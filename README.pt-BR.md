@@ -309,7 +309,7 @@ dado, em vez de uma biblioteca de ~1.500.
 │  Rust                                   │
 │  commands/  — um módulo por feature     │
 │  domain/    — Account, Rule, Summary…   │
-│  db/        — 19 migrations só pra frente│
+│  db/        — migrations só pra frente  │
 │  locale/    — pacotes + teste de contrato│
 │  enrich/    — consulta de CNPJ (opt-in) │
 │  mcp/       — servidor, tools, log      │
@@ -339,7 +339,7 @@ Algumas decisões que valem conhecer:
 
 ### Builde você mesmo
 
-Pré-requisitos: [Rust](https://rustup.rs), [Node 22+](https://nodejs.org),
+Pré-requisitos: [Rust](https://rustup.rs), [Node 22 (22.22+) ou 24](https://nodejs.org),
 [pnpm](https://pnpm.io) e os [pré-requisitos do Tauri](https://tauri.app/start/prerequisites/) de cada sistema:
 
 - **macOS:** Xcode Command Line Tools (`xcode-select --install`).

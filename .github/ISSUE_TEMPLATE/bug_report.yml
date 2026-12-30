@@ -33,17 +33,17 @@ body:
     validations:
       required: true
   - type: input
-    id: macos
+    id: system
     attributes:
-      label: macOS version and chip
-      placeholder: "macOS 15.2, Apple Silicon"
+      label: Operating system and version
+      placeholder: "macOS 15.2 (Apple Silicon), Windows 11, Ubuntu 24.04 (.deb)"
     validations:
       required: true
   - type: input
     id: bank
     attributes:
       label: Bank (for import problems)
-      description: Which bank the `.ofx` came from, and whether it is a checking account or a card.
+      description: Which bank the `.ofx` or `.csv` came from, and whether it is a checking account or a card.
   - type: dropdown
     id: locale
     attributes:

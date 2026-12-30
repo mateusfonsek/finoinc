@@ -309,7 +309,7 @@ logo image weighs more: 55 hand-picked icons embedded as data rather than a libr
 │  Rust                                   │
 │  commands/  — one module per feature    │
 │  domain/    — Account, Rule, Summary…   │
-│  db/        — 19 forward-only migrations│
+│  db/        — forward-only migrations   │
 │  locale/    — packs + a contract test   │
 │  enrich/    — tax-id lookup (opt-in)    │
 │  mcp/       — server, tools, audit log  │
@@ -338,7 +338,7 @@ A few decisions worth knowing about:
 
 ### Build it yourself
 
-Prerequisites: [Rust](https://rustup.rs), [Node 22+](https://nodejs.org),
+Prerequisites: [Rust](https://rustup.rs), [Node 22 (22.22+) or 24](https://nodejs.org),
 [pnpm](https://pnpm.io), plus each OS's [Tauri prerequisites](https://tauri.app/start/prerequisites/):
 
 - **macOS:** Xcode Command Line Tools (`xcode-select --install`).

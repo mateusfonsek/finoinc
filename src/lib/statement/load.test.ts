@@ -22,6 +22,94 @@ describe("loadStatement", () => {
     expect(r.parsed.transactions.length).toBeGreaterThan(0);
   });
 
+  const transaction = (fitid: string, amount: string) => `<STMTTRN>
+<TRNTYPE>DEBIT</TRNTYPE>
+<DTPOSTED>20260105</DTPOSTED>
+<TRNAMT>${amount}</TRNAMT>
+<FITID>${fitid}</FITID>
+<MEMO>PADARIA</MEMO>
+</STMTTRN>`;
+  const checking = (acctid: string, rows: string) => `<STMTTRNRS>
+<TRNUID>1</TRNUID>
+<STMTRS>
+<CURDEF>BRL</CURDEF>
+<BANKACCTFROM>
+<BANKID>0341</BANKID>
+<ACCTID>${acctid}</ACCTID>
+<ACCTTYPE>CHECKING</ACCTTYPE>
+</BANKACCTFROM>
+<BANKTRANLIST>
+<DTSTART>20260101</DTSTART>
+<DTEND>20260131</DTEND>
+${rows}
+</BANKTRANLIST>
+</STMTRS>
+</STMTTRNRS>`;
+  const card = (acctid: string, rows: string) => `<CCSTMTTRNRS>
+<CCSTMTRS>
+<CURDEF>BRL</CURDEF>
+<CCACCTFROM>
+<ACCTID>${acctid}</ACCTID>
+</CCACCTFROM>
+<BANKTRANLIST>
+${rows}
+</BANKTRANLIST>
+</CCSTMTRS>
+</CCSTMTTRNRS>`;
+  const ofx = (body: string) => file("contas.ofx", `OFXHEADER:100
+DATA:OFXSGML
+
+<OFX>
+<SIGNONMSGSRSV1>
+<SONRS>
+<LANGUAGE>POR</LANGUAGE>
+</SONRS>
+</SIGNONMSGSRSV1>
+${body}
+</OFX>`);
+  /** Every account in the file, as `[account id, type, amounts]`. */
+  async function accountsIn(f: File) {
+    const r = await loadStatement(f, []);
+    if (r.kind !== "parsed") throw new Error("expected a parsed statement");
+    return [r.parsed, ...(r.more ?? [])].map((s) => [
+      s.account.ofxAcctid,
+      s.account.type,
+      s.transactions.map((t) => t.amount),
+    ]);
+  }
+
+  it("ofx_with_two_accounts_gives_each_its_own_transactions", async () => {
+    const f = ofx(`<BANKMSGSRSV1>
+${checking("111", transaction("a", "-10.00"))}
+${checking("222", transaction("b", "-20.00") + "\n" + transaction("c", "-30.00"))}
+</BANKMSGSRSV1>`);
+    expect(await accountsIn(f)).toEqual([
+      ["111", "checking", ["-10.00"]],
+      ["222", "checking", ["-20.00", "-30.00"]],
+    ]);
+  });
+
+  it("ofx_with_an_account_and_a_card_gives_both", async () => {
+    const f = ofx(`<BANKMSGSRSV1>
+${checking("111", transaction("a", "-10.00"))}
+</BANKMSGSRSV1>
+<CREDITCARDMSGSRSV1>
+${card("999", transaction("b", "-20.00"))}
+</CREDITCARDMSGSRSV1>`);
+    expect(await accountsIn(f)).toEqual([
+      ["111", "checking", ["-10.00"]],
+      ["999", "credit_card", ["-20.00"]],
+    ]);
+  });
+
+  it("ofx_account_without_movement_is_not_offered_for_review", async () => {
+    const f = ofx(`<BANKMSGSRSV1>
+${checking("111", "")}
+${checking("222", transaction("b", "-20.00"))}
+</BANKMSGSRSV1>`);
+    expect(await accountsIn(f)).toEqual([["222", "checking", ["-20.00"]]]);
+  });
+
   it("nubank_csv_parsed_with_builtin", async () => {
     const r = await loadStatement(file("Nubank_2026-10.csv", bytes("csv/__fixtures__/nubank-card.csv")), []);
     expect(r.kind).toBe("parsed");

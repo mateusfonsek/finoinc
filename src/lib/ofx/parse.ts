@@ -119,6 +119,27 @@ export function parseOfx(content: string): ParsedStatement {
   return { account, transactions, summary };
 }
 
+/** One account's statement inside an OFX file, checking or card. */
+const STATEMENT_BLOCK = /<(CC)?STMTTRNRS>[\s\S]*?<\/\1STMTTRNRS>/gi;
+const EMPTY_MESSAGE_SET = /<(BANKMSGSRSV1|CREDITCARDMSGSRSV1)>\s*<\/\1>/gi;
+
+/**
+ * Every account in the file, each as its own statement. `parseOfx` reads one,
+ * so a file with several is parsed once per account, with the others cut out.
+ * Accounts without transactions are left out when another one has some.
+ */
+export function parseOfxAccounts(content: string): ParsedStatement[] {
+  const total = content.match(STATEMENT_BLOCK)?.length ?? 0;
+  if (total <= 1) return [parseOfx(content)];
+  const statements = Array.from({ length: total }, (_, keep) => {
+    let i = 0;
+    const alone = content.replace(STATEMENT_BLOCK, (block) => (i++ === keep ? block : ""));
+    return parseOfx(alone.replace(EMPTY_MESSAGE_SET, ""));
+  });
+  const moved = statements.filter((s) => s.transactions.length > 0);
+  return moved.length > 0 ? moved : statements.slice(0, 1);
+}
+
 /** Returns true if the string is already in YYYY-MM-DD format. */
 function isIsoDate(raw: string): boolean {
   return /^\d{4}-\d{2}-\d{2}/.test(raw);

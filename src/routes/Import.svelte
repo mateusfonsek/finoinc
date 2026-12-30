@@ -50,6 +50,11 @@
   };
 
   let pending = $state<PendingImport | null>(null);
+  /** The same file's other accounts, still to be reviewed. */
+  let moreAccounts = $state<ParsedStatement[]>([]);
+  /** An account of this file already went in, so skipping the last one still
+   *  finishes the file. */
+  let fileImported = $state(false);
   let account = $state<Account | null>(null);
   /** Set of composite `fitid|date|amount` keys — not bare FITIDs. */
   let duplicateKeys = $state<Set<string>>(new Set());
@@ -98,7 +103,7 @@
    *  review — that one is finished or cancelled first, then `reset` calls in.
    *  A finished import's result screen gives way right away. */
   function serveStashed() {
-    if (busy || mapping || (pending && !importResult)) return;
+    if (busy || mapping || (pending && !importResult) || moreAccounts.length > 0) return;
     if (importResult) return reset();
     const stash = takeStashed();
     if (!stash) return;
@@ -214,7 +219,31 @@
       return;
     }
     pending = { file: result.file, parsed: result.parsed, formatId: result.formatId };
+    moreAccounts = result.more ?? [];
+    fileImported = false;
     await prepareImport(result.parsed);
+  }
+
+  /** On to the file's next account, after importing this one or skipping it.
+   *  With none left, the file is done. */
+  async function nextAccount() {
+    if (!pending) return;
+    const [next, ...rest] = moreAccounts;
+    error = null;
+    if (!next) {
+      try {
+        if (watchHash && fileImported) await watch.resolve(watchHash, "imported");
+        reset();
+      } catch (e) {
+        error = e instanceof Error ? e.message : String(e);
+      }
+      return;
+    }
+    const file = pending.file;
+    clearReview();
+    pending = { file, parsed: next };
+    moreAccounts = rest;
+    await prepareImport(next);
   }
 
   /** The mapping becomes a saved format, and the file is read again with it —
@@ -277,7 +306,9 @@
         }));
       busyMsg = t("import.importing");
       importResult = await insertTransactions(account.id, toInsert);
-      if (watchHash) await watch.resolve(watchHash, "imported");
+      fileImported = true;
+      // The file leaves the queue only with its last account.
+      if (watchHash && moreAccounts.length === 0) await watch.resolve(watchHash, "imported");
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
     } finally {
@@ -410,7 +441,8 @@
     }
   }
 
-  function reset() {
+  /** Everything about the statement under review, but not about its file. */
+  function clearReview() {
     pending = null;
     account = null;
     askAccount = null;
@@ -423,6 +455,12 @@
     // A new import does not inherit the previous report.
     activity.clear();
     chosen = {};
+  }
+
+  function reset() {
+    clearReview();
+    moreAccounts = [];
+    fileImported = false;
     // Without this, "import another" with a loose file (DropZone) would inherit
     // the previous statement's hash coming from the watched folder.
     watchHash = undefined;
@@ -667,13 +705,23 @@
       class="material-chrome sticky bottom-0 -mx-8 px-8 py-3 mt-1 flex justify-end gap-2
              border-t border-border-subtle"
     >
-      <Button variant="ghost" onclick={reset}>{t("import.import_another")}</Button>
-      {#if watch.pendingCount > 0}
-        <Button variant="outline" onclick={openNextFromQueue} disabled={busy}>
-          {busy ? t("import.reading") : t("watch.queue_next", { n: watch.pendingCount })}
+      {#if moreAccounts.length > 0}
+        <!-- Leaving now would drop the file's other accounts, so the way
+             forward is the next one. It waits for the company lookup: only
+             one runs at a time. -->
+        <Button variant="ghost" onclick={reset}>{t("common.cancel")}</Button>
+        <Button onclick={nextAccount} disabled={busy || activity.busy}>
+          {t("import.next_account", { n: moreAccounts.length })}
         </Button>
+      {:else}
+        <Button variant="ghost" onclick={reset}>{t("import.import_another")}</Button>
+        {#if watch.pendingCount > 0}
+          <Button variant="outline" onclick={openNextFromQueue} disabled={busy}>
+            {busy ? t("import.reading") : t("watch.queue_next", { n: watch.pendingCount })}
+          </Button>
+        {/if}
+        <Button onclick={() => push("/transactions")}>{t("import.view_transactions")}</Button>
       {/if}
-      <Button onclick={() => push("/transactions")}>{t("import.view_transactions")}</Button>
     </div>
   {:else}
     <!-- ============ Review before importing ============ -->
@@ -802,6 +850,9 @@
              border-t border-border-subtle"
     >
       <Button variant="ghost" onclick={reset}>{t("common.cancel")}</Button>
+      {#if moreAccounts.length > 0 || fileImported}
+        <Button variant="outline" onclick={nextAccount} disabled={busy}>{t("import.skip_account")}</Button>
+      {/if}
       <Button onclick={confirmImport} disabled={busy || selected.size === 0 || !account || !!askAccount}>
         {#if !account || askAccount}
           {t("import.account_pick_first")}

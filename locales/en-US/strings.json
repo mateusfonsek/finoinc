@@ -377,6 +377,8 @@
     "create_rule": "Create rule",
     "choose_category_first": "Choose a category before creating the rule.",
     "delete_rule_confirm": "Delete rule \"{pattern}\"? Transactions categorized by it will become uncategorized.",
+    "next_account": "Review next account ({n} left)",
+    "skip_account": "Skip this account",
     "import_another": "Import another file",
     "view_transactions": "View transactions",
     "bank_unknown": "Unknown",

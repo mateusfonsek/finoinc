@@ -85,14 +85,18 @@ export function createWatchStore() {
             skip(f.content_hash);
             continue;
           }
-          const { parsed } = loaded;
+          const statements = [loaded.parsed, ...(loaded.more ?? [])];
+          const days = statements
+            .flatMap((s) => [s.summary.earliest, s.summary.latest])
+            .filter((d): d is string => !!d)
+            .sort();
           next.push({
             hash: f.content_hash,
             path: f.path,
             fileName: f.file_name,
-            txCount: parsed.transactions.length,
-            earliest: parsed.summary.earliest ?? null,
-            latest: parsed.summary.latest ?? null,
+            txCount: statements.reduce((n, s) => n + s.transactions.length, 0),
+            earliest: days[0] ?? null,
+            latest: days[days.length - 1] ?? null,
           });
         } catch (e) {
           await noteLoadFailure(f.content_hash, e);

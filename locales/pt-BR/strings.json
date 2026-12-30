@@ -377,6 +377,8 @@
     "create_rule": "Criar regra",
     "choose_category_first": "Escolha uma categoria antes de criar a regra.",
     "delete_rule_confirm": "Apagar regra \"{pattern}\"? As transações categorizadas por ela voltarão a ficar sem categoria.",
+    "next_account": "Revisar próxima conta (faltam {n})",
+    "skip_account": "Pular esta conta",
     "import_another": "Importar outro arquivo",
     "view_transactions": "Ver transações",
     "bank_unknown": "Desconhecido",

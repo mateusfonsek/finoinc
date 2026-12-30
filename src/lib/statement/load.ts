@@ -5,14 +5,21 @@ import { type CsvFormat, guessColumns, matchFormat } from "$lib/csv/formats";
 import { CsvMappingError, parseCsv, type SkippedRow } from "$lib/csv/parse";
 import { CsvEmptyError, type CsvTable, readCsv } from "$lib/csv/read";
 import { decodeOfxFile } from "$lib/ofx/normalize";
-import { parseOfx } from "$lib/ofx/parse";
+import { parseOfxAccounts } from "$lib/ofx/parse";
 import { StatementReadError } from "./errors";
 import type { ParsedStatement } from "./types";
 
 /** A statement ready for the preview, or a CSV whose layout Finoinc does not
  *  know yet — the mapping screen turns the second into the first. */
 export type LoadResult =
-  | { kind: "parsed"; file: File; parsed: ParsedStatement & { skipped?: SkippedRow[] }; formatId?: string }
+  | {
+      kind: "parsed";
+      file: File;
+      parsed: ParsedStatement & { skipped?: SkippedRow[] };
+      /** The file's other accounts, reviewed one by one after `parsed`. */
+      more?: ParsedStatement[];
+      formatId?: string;
+    }
   | {
       kind: "needs_mapping";
       file: File;
@@ -40,7 +47,8 @@ export function isStatementName(name: string): boolean {
  *  and the watched folder. `saved` are the user's CSV formats. */
 export async function loadStatement(file: File, saved: CsvFormat[]): Promise<LoadResult> {
   if (/\.ofx$/i.test(file.name)) {
-    return { kind: "parsed", file, parsed: parseOfx(await decodeOfxFile(file)) };
+    const [parsed, ...more] = parseOfxAccounts(await decodeOfxFile(file));
+    return { kind: "parsed", file, parsed, more };
   }
   if (!/\.csv$/i.test(file.name)) throw new UnsupportedFileError();
 

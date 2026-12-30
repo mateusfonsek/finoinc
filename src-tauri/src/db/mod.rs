@@ -66,7 +66,7 @@ fn copy_legacy_dir(legacy: &Path, dir: &Path) -> AppResult<()> {
 }
 
 /// SQLite's built-in `lower()` folds ASCII only, while matching elsewhere in
-/// Rust folds every letter; every rule-matching `LOWER(...) LIKE` goes through
+/// Rust folds every letter; every rule-matching `instr(LOWER(...), ...)` goes through
 /// this one instead, so "água" matches "ÁGUA" everywhere. No index uses
 /// `lower()`, which is what makes replacing it safe.
 pub fn register_functions(conn: &Connection) -> AppResult<()> {

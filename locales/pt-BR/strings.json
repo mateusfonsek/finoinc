@@ -601,7 +601,7 @@
     "backup_saved": "Backup salvo em {path}",
     "save_title": "Salvar backup do Finoinc",
     "restore_title": "Restaurar backup do Finoinc",
-    "restore_confirm": "Isso vai SUBSTITUIR seu banco de dados atual. Você precisa reiniciar o app depois. Continuar?",
+    "restore_confirm": "Isso vai SUBSTITUIR seu banco de dados atual. Uma cópia do atual fica salva na mesma pasta. Você precisa reiniciar o app depois. Continuar?",
     "restore_done_title": "Restauração concluída",
     "restore_done_msg": "Backup restaurado. Feche e abra o Finoinc de novo ({quit} e então abra) pra ver as transações restauradas.",
     "about": "Sobre",

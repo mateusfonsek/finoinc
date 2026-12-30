@@ -42,7 +42,8 @@ pub fn export_backup(db: State<'_, Db>, destination: String) -> AppResult<String
 #[specta::specta]
 pub fn restore_backup(db: State<'_, Db>, source: String) -> AppResult<()> {
     let mut conn = db.conn.lock().expect("db mutex poisoned");
-    restore_from(&mut conn, &db.path, &PathBuf::from(&source))
+    restore_from(&mut conn, &db.path, &PathBuf::from(&source))?;
+    Ok(())
 }
 
 fn export_to(conn: &Connection, db_path: &Path, dest: &Path) -> AppResult<()> {
@@ -64,13 +65,20 @@ fn export_to(conn: &Connection, db_path: &Path, dest: &Path) -> AppResult<()> {
 /// over the file: the connection keeps its cache and handles across a file
 /// copy, so a later write or checkpoint would mix the old database into the
 /// restored one.
-fn restore_from(conn: &mut Connection, db_path: &Path, src: &Path) -> AppResult<()> {
+///
+/// Returns where the data being replaced was saved: beside the database, one
+/// dated file per restore, so a second restore never overwrites the first copy.
+fn restore_from(conn: &mut Connection, db_path: &Path, src: &Path) -> AppResult<PathBuf> {
     refuse_live_file(db_path, src)?;
     validate_sqlite_file(src)?;
+    validate_finoinc_db(src)?;
+    let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S%.3f");
+    let safety_copy = db_path.with_file_name(format!("finoinc-before-restore-{stamp}.db"));
+    export_to(conn, db_path, &safety_copy)?;
     conn.restore(DatabaseName::Main, src, None::<fn(Progress)>)?;
     // A backup from an older release has an older schema.
     migrations::apply(conn)?;
-    Ok(())
+    Ok(safety_copy)
 }
 
 /// Copying the database onto itself truncates it to zero bytes.
@@ -94,6 +102,22 @@ fn validate_sqlite_file(path: &Path) -> AppResult<()> {
     if n < 16 || &header != SQLITE_HEADER {
         return Err(AppError::Invalid(format!(
             "{} is not a valid SQLite 3 file",
+            path.display()
+        )));
+    }
+    Ok(())
+}
+
+/// Restoring replaces every table, so any other app's SQLite file would wipe
+/// the user's data and report success. The first migration is recorded in
+/// every Finoinc database, however old.
+fn validate_finoinc_db(path: &Path) -> AppResult<()> {
+    let ours = Connection::open(path)?
+        .query_row("SELECT 1 FROM _migrations WHERE name = '0001_init'", [], |_| Ok(()))
+        .is_ok();
+    if !ours {
+        return Err(AppError::Invalid(format!(
+            "{} is not a Finoinc backup",
             path.display()
         )));
     }
@@ -167,7 +191,8 @@ mod tests {
         let mut live = db_with_account(&live_path, "old");
         drop(db_with_account(&backup_path, "restored"));
 
-        restore_from(&mut live, &live_path, &backup_path).unwrap();
+        let safety_copy = restore_from(&mut live, &live_path, &backup_path).unwrap();
+        let _ = fs::remove_file(&safety_copy);
         live.execute("INSERT INTO accounts (name, kind) VALUES ('after', 'checking')", [])
             .unwrap();
         assert_eq!(account_names(&live), ["restored", "after"]);
@@ -193,7 +218,8 @@ mod tests {
             .unwrap();
         }
 
-        restore_from(&mut live, &live_path, &backup_path).unwrap();
+        let safety_copy = restore_from(&mut live, &live_path, &backup_path).unwrap();
+        let _ = fs::remove_file(&safety_copy);
         let has_patterns: bool = live
             .query_row(
                 "SELECT 1 FROM sqlite_master WHERE name = 'rule_patterns'",
@@ -232,5 +258,34 @@ mod tests {
         export_to(&live, &live_path, &dest).unwrap();
         let copy = Connection::open(&dest).unwrap();
         assert_eq!(account_names(&copy), ["exported"]);
+    }
+
+    #[test]
+    fn restore_refuses_a_database_that_is_not_finoincs_and_keeps_the_data() {
+        let live_path = temp_path("live-foreign.db");
+        let foreign_path = temp_path("foreign.db");
+        let _ = fs::remove_file(&foreign_path);
+        let mut live = db_with_account(&live_path, "mine");
+        Connection::open(&foreign_path)
+            .unwrap()
+            .execute_batch("CREATE TABLE bookmarks (url TEXT);")
+            .unwrap();
+
+        assert!(restore_from(&mut live, &live_path, &foreign_path).is_err());
+        assert_eq!(account_names(&live), ["mine"]);
+    }
+
+    /// Picking the wrong backup must not be the end of the current data.
+    #[test]
+    fn restore_first_saves_a_copy_of_the_current_data() {
+        let live_path = temp_path("live-safety.db");
+        let backup_path = temp_path("backup-safety.db");
+        let mut live = db_with_account(&live_path, "current");
+        drop(db_with_account(&backup_path, "restored"));
+
+        let safety_copy = restore_from(&mut live, &live_path, &backup_path).unwrap();
+        assert_eq!(account_names(&live), ["restored"]);
+        assert_eq!(account_names(&Connection::open(&safety_copy).unwrap()), ["current"]);
+        let _ = fs::remove_file(&safety_copy);
     }
 }

@@ -601,7 +601,7 @@
     "backup_saved": "Backup saved to {path}",
     "save_title": "Save Finoinc backup",
     "restore_title": "Restore Finoinc backup",
-    "restore_confirm": "This will REPLACE your current database. You'll need to restart the app afterward. Continue?",
+    "restore_confirm": "This will REPLACE your current database. A copy of the current one is saved in the same folder. You'll need to restart the app afterward. Continue?",
     "restore_done_title": "Restore complete",
     "restore_done_msg": "Backup restored. Quit and reopen Finoinc ({quit}, then reopen) to see the restored transactions.",
     "about": "About",

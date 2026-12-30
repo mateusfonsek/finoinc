@@ -98,6 +98,9 @@ pub struct RuleMatches {
 pub struct RuleChoice {
     pub transaction_id: i64,
     pub category_id: i64,
+    /// The rule that proposed it, recorded as the one that categorized the
+    /// transaction.
+    pub rule_id: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]

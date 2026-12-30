@@ -101,12 +101,6 @@ async insertTransactions(accountId: number, txs: NewTransaction[]) : Promise<Res
     else return { status: "error", error: e  as any };
 }
 },
-/**
- * Given `(fitid, date, amount)` triples, returns the subset already present in
- * this account. The frontend uses the triple as the duplicate key because the
- * table's UNIQUE is composite — the same FITID with a different amount/date is a
- * distinct transaction (e.g. an original purchase vs its refund).
- */
 async checkExistingTxKeys(accountId: number, keys: TxKey[]) : Promise<Result<TxKey[], string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("check_existing_tx_keys", { accountId, keys }) };
@@ -193,6 +187,21 @@ async createRule(input: NewRule) : Promise<Result<Rule, string>> {
 async updateRule(ruleId: number, input: UpdateRule) : Promise<Result<Rule, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("update_rule", { ruleId, input }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Points a rule at another category and moves the transactions it had
+ * categorized along with it. What was filed by hand stays. `update_rule`
+ * leaves them in place, since the Rules screen reviews them before any
+ * change; this is for the import result, where the rule was just created and
+ * picking another category means correcting it.
+ */
+async changeRuleCategory(ruleId: number, categoryId: number) : Promise<Result<Rule, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_rule_category", { ruleId, categoryId }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -950,7 +959,12 @@ display_name: string | null; created_at: string }
  * The category is explicit rather than recomputed at apply time — if rules
  * change between review and click, what was reviewed is what gets written.
  */
-export type RuleChoice = { transaction_id: number; category_id: number }
+export type RuleChoice = { transaction_id: number; category_id: number; 
+/**
+ * The rule that proposed it, recorded as the one that categorized the
+ * transaction.
+ */
+rule_id: number }
 /**
  * The transactions a rule reaches, plus their total.
  * 

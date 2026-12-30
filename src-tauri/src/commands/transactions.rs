@@ -188,6 +188,40 @@ pub fn top_expenses(
 /// this account. The frontend uses the triple as the duplicate key because the
 /// table's UNIQUE is composite — the same FITID with a different amount/date is a
 /// distinct transaction (e.g. an original purchase vs its refund).
+///
+/// The FITID is matched in both forms the parser may give the same row (see
+/// [`fitid_forms`]), so rows stored by earlier versions are recognized too.
+pub fn existing_keys(conn: &Connection, account_id: i64, keys: Vec<TxKey>) -> AppResult<Vec<TxKey>> {
+    let mut stmt = conn.prepare(
+        "SELECT 1 FROM transactions
+         WHERE account_id = ?1 AND ofx_fitid IN (?2, ?3) AND date = ?4 AND amount = ?5
+         LIMIT 1",
+    )?;
+    let mut existing: Vec<TxKey> = Vec::new();
+    for k in keys {
+        let (plain, dated) = fitid_forms(&k.ofx_fitid, &k.date);
+        if stmt.exists(params![account_id, plain, dated, k.date, k.amount])? {
+            existing.push(k);
+        }
+    }
+    Ok(existing)
+}
+
+/// The two ids `parseOfx` may give one row: `X` or `X#<date>`, each followed
+/// by `#2`, `#3`… when the FITID repeats within the day. Which one depends on
+/// whether the file repeats the FITID on another day, so the same row can
+/// arrive as either.
+fn fitid_forms(fitid: &str, date: &str) -> (String, String) {
+    let (id, nth) = match fitid.rsplit_once('#') {
+        Some((id, n)) if !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()) => {
+            (id, format!("#{n}"))
+        }
+        _ => (fitid, String::new()),
+    };
+    let plain = id.strip_suffix(&format!("#{date}")).unwrap_or(id);
+    (format!("{plain}{nth}"), format!("{plain}#{date}{nth}"))
+}
+
 #[tauri::command]
 #[specta::specta]
 pub fn check_existing_tx_keys(
@@ -195,30 +229,8 @@ pub fn check_existing_tx_keys(
     account_id: i64,
     keys: Vec<TxKey>,
 ) -> AppResult<Vec<TxKey>> {
-    if keys.is_empty() {
-        return Ok(Vec::new());
-    }
     let conn = db.conn.lock().expect("db mutex poisoned");
-
-    let mut stmt = conn.prepare(
-        "SELECT 1 FROM transactions
-         WHERE account_id = ?1 AND ofx_fitid = ?2 AND date = ?3 AND amount = ?4
-         LIMIT 1",
-    )?;
-
-    let mut existing: Vec<TxKey> = Vec::new();
-    for k in keys {
-        let found: bool = stmt
-            .query_row(params![account_id, k.ofx_fitid, k.date, k.amount], |_| {
-                Ok(true)
-            })
-            .unwrap_or(false);
-        if found {
-            existing.push(k);
-        }
-    }
-
-    Ok(existing)
+    existing_keys(&conn, account_id, keys)
 }
 
 /// Keys from a CSV that probably repeat a transaction already stored under a
@@ -533,32 +545,52 @@ mod tests {
     }
 
     #[test]
-    fn check_existing_tx_keys_matches_triple() {
-        let mut conn = fresh_conn();
+    fn existing_keys_match_on_the_whole_triple() {
+        let conn = fresh_conn();
         let acc = insert_account(&conn, "test", Some("ACC1"));
-        let txs = vec![mk("F1", "10"), mk("F2", "20"), mk("F3", "30")];
-        raw_insert_batch(&mut conn, acc, &txs);
+        insert_tx(&conn, acc, Some("F1"), "2026-04-12", "10");
 
-        // Exact match on the triple. F4 does not exist; F1 with the wrong
-        // amount does not match; F1 with the right triple does.
-        let mut stmt = conn
-            .prepare(
-                "SELECT 1 FROM transactions
-                 WHERE account_id = ?1 AND ofx_fitid = ?2 AND date = ?3 AND amount = ?4
-                 LIMIT 1",
-            )
-            .unwrap();
-        let probes: &[(&str, &str, &str, bool)] = &[
-            ("F1", "2026-04-12", "10", true),
-            ("F1", "2026-04-12", "99", false),
-            ("F4", "2026-04-12", "10", false),
-        ];
-        for (fitid, date, amount, expected) in probes {
-            let found: bool = stmt
-                .query_row(params![acc, fitid, date, amount], |_| Ok(true))
-                .unwrap_or(false);
-            assert_eq!(found, *expected, "probe {fitid}/{date}/{amount}");
-        }
+        let found = super::existing_keys(
+            &conn,
+            acc,
+            vec![
+                key("F1", "2026-04-12", "10"),
+                key("F1", "2026-04-12", "99"),
+                key("F1", "2026-04-13", "10"),
+                key("F4", "2026-04-12", "10"),
+            ],
+        )
+        .unwrap();
+        assert_eq!(found.len(), 1);
+        assert_eq!((found[0].ofx_fitid.as_str(), found[0].amount.as_str()), ("F1", "10"));
+    }
+
+    /// The parser adds the date to a FITID only when the file repeats it on
+    /// another day, so one row is `X` in a short statement and `X#<date>` in
+    /// a longer one that overlaps it — in either import order.
+    #[test]
+    fn a_row_is_recognized_whether_or_not_its_fitid_carries_the_date() {
+        let conn = fresh_conn();
+        let acc = insert_account(&conn, "test", Some("ACC1"));
+        insert_tx(&conn, acc, Some("X"), "2026-01-05", "-100.00");
+        insert_tx(&conn, acc, Some("X#2"), "2026-01-05", "-3.50");
+        insert_tx(&conn, acc, Some("Y#2026-01-05"), "2026-01-05", "-7.00");
+        insert_tx(&conn, acc, Some("Y#2026-01-05#2"), "2026-01-05", "-8.00");
+
+        let found = super::existing_keys(
+            &conn,
+            acc,
+            vec![
+                key("X#2026-01-05", "2026-01-05", "-100.00"),
+                key("X#2026-01-05#2", "2026-01-05", "-3.50"),
+                key("Y", "2026-01-05", "-7.00"),
+                key("Y#2", "2026-01-05", "-8.00"),
+                key("X#2026-01-20", "2026-01-20", "100.00"),
+            ],
+        )
+        .unwrap();
+        let ids: Vec<_> = found.iter().map(|k| k.ofx_fitid.as_str()).collect();
+        assert_eq!(ids, ["X#2026-01-05", "X#2026-01-05#2", "Y", "Y#2"]);
     }
 
     #[test]

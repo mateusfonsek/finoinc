@@ -34,6 +34,7 @@ pub fn run() {
         commands::rules::apply_rule_to_transaction,
         commands::rules::create_rule,
         commands::rules::update_rule,
+        commands::rules::change_rule_category,
         commands::rules::delete_rule,
         commands::rules::delete_rule_with_cleanup,
         commands::rules::apply_rules_to_uncategorized,

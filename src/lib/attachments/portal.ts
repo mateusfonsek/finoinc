@@ -1,5 +1,5 @@
 /**
- * Moves the node to the end of `<body>`.
+ * Attachment that moves the node to the end of `<body>`.
  *
  * Exists because of a CSS rule that bites silently: an ancestor with
  * `backdrop-filter` (or `transform`, `filter`, `perspective`) becomes the
@@ -12,9 +12,5 @@
  */
 export function portal(node: HTMLElement) {
   document.body.appendChild(node);
-  return {
-    destroy() {
-      node.remove();
-    },
-  };
+  return () => node.remove();
 }

@@ -3,7 +3,7 @@
   import Icon from "$lib/components/ui/Icon.svelte";
   import { locale } from "$lib/i18n/locale.svelte";
   import { popover } from "$lib/motion";
-  import { portal } from "$lib/actions/portal";
+  import { portal } from "$lib/attachments/portal";
 
   const t = locale.t;
 
@@ -218,7 +218,7 @@
     <!-- Grows from the button that opened it, not from its own centre. -->
     <div
       bind:this={popoverEl}
-      use:portal
+      {@attach portal}
       transition:popover={{ origin: "top right" }}
       role="dialog"
       aria-label={t("month_stepper.calendar")}

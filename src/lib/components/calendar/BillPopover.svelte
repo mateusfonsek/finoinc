@@ -6,7 +6,7 @@
   import { locale } from "$lib/i18n/locale.svelte";
   import { formatMoney } from "$lib/format/money";
   import { popover } from "$lib/motion";
-  import { portal } from "$lib/actions/portal";
+  import { portal } from "$lib/attachments/portal";
   import { transactionsMatchingRule } from "$lib/api/rules";
   import { settleBill, unsettleBill } from "$lib/api/bills";
   import TransactionSearchDialog from "./TransactionSearchDialog.svelte";
@@ -158,7 +158,7 @@
 
 <div
   bind:this={panelEl}
-  use:portal
+  {@attach portal}
   transition:popover={{ origin: place.up ? "bottom left" : "top left" }}
   style={style}
   class="material-pop z-50 p-3 flex flex-col gap-2.5 overflow-hidden"

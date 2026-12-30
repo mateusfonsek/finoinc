@@ -3,7 +3,7 @@
   import Icon from "$lib/components/ui/Icon.svelte";
   import { locale } from "$lib/i18n/locale.svelte";
   import { popover } from "$lib/motion";
-  import { portal } from "$lib/actions/portal";
+  import { portal } from "$lib/attachments/portal";
   import { menuPosition } from "./menuPosition";
   import type { Category } from "$lib/bindings";
 
@@ -180,7 +180,7 @@
   {#if open}
     <div
       bind:this={menuEl}
-      use:portal
+      {@attach portal}
       style={menuStyle}
       transition:popover={{ origin: dropUp ? "bottom left" : "top left" }}
       class="material-pop z-90 w-60 overflow-hidden"

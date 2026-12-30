@@ -406,7 +406,7 @@
   <!-- Checking is the one request the user starts by hand; the automatic
        switch is off until they turn it on, and says who it talks to. -->
   <Card title={t("update.title")}>
-    {@const v = update.view}
+    {const v = $derived(update.view)}
     <div class="flex items-start justify-between gap-4">
       <div class="flex flex-col gap-0.5 min-w-0">
         <span class="text-body text-fg tabular">

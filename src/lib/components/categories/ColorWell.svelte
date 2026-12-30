@@ -40,7 +40,7 @@
      rely on colour alone to be seen. -->
 <div class="flex gap-2 flex-wrap" role="radiogroup" aria-label={t("categories.color")}>
   {#each COLOR_TOKENS as token (token)}
-    {@const selected = value === token}
+    {const selected = $derived(value === token)}
     <button
       type="button"
       role="radio"

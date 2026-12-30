@@ -7,7 +7,7 @@
 
 <div class="flex flex-wrap gap-2">
   {#each locales as l}
-    {@const active = locale.code === l.code}
+    {const active = $derived(locale.code === l.code)}
     <button
       type="button"
       onclick={() => locale.set(l.code)}

@@ -118,7 +118,7 @@
 </script>
 
 {#snippet ruleMeta(r: RuleWithCount)}
-  {@const cat = categoryOf(r.category_id)}
+  {const cat = $derived(categoryOf(r.category_id))}
   <div class="flex items-center gap-2 min-w-0">
     <span class="text-callout font-medium text-fg truncate" title={r.patterns.join(" · ")}>{labelOf(r)}</span>
     {#if cat}

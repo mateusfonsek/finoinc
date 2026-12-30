@@ -258,9 +258,9 @@
 
       <div class="grid grid-cols-3 gap-1">
         {#each locale.months as name, i}
-          {@const monthNum = i + 1}
-          {@const isSelected = selYear === pickerYear && selMonth === monthNum}
-          {@const isNow = pickerYear === currentYear() && monthNum === currentMonth()}
+          {const monthNum = $derived(i + 1)}
+          {const isSelected = $derived(selYear === pickerYear && selMonth === monthNum)}
+          {const isNow = $derived(pickerYear === currentYear() && monthNum === currentMonth())}
           <button
             type="button"
             onclick={() => pickMonth(pickerYear, monthNum)}

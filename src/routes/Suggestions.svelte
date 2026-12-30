@@ -137,8 +137,8 @@
       {:else}
         <div class="flex flex-col gap-2">
           {#each suggestions as s (s.key)}
-            {@const badge = badgeFor(s.key)}
-            {@const tone = toneColor(badge.tone)}
+            {const badge = $derived(badgeFor(s.key))}
+            {const tone = $derived(toneColor(badge.tone))}
             <article class="card-inset p-3 flex flex-col gap-2.5 min-w-0">
               <!-- Header: type, label and metrics -->
               <div class="flex items-start gap-2.5 min-w-0">

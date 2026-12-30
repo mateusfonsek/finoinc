@@ -129,9 +129,9 @@
 
   <div class="grid grid-cols-7">
     {#each cells as cell, i}
-      {@const flow = cell.day !== null ? dayFlows.get(cell.day) : undefined}
-      {@const outPct = flow ? intensityPct(flow.outflow, maxOut) : 0}
-      {@const inPct = flow ? intensityPct(flow.inflow, maxIn) : 0}
+      {const flow = $derived(cell.day !== null ? dayFlows.get(cell.day) : undefined)}
+      {const outPct = $derived(flow ? intensityPct(flow.outflow, maxOut) : 0)}
+      {const inPct = $derived(flow ? intensityPct(flow.inflow, maxIn) : 0)}
       <div
         class="min-h-[86px] border-r border-b border-border-subtle relative
                {cell.day === null ? 'bg-surface-2/35' : ''}
@@ -181,9 +181,9 @@
 
             <!-- Bills due this day (up to 2 visible, "+N" beyond). -->
             {#each cell.due.slice(0, 2) as e (e.rule_id)}
-              {@const state = billState(e, month, today)}
-              {@const due = dueDateOf(e, month)}
-              {@const overdueDays = due != null ? daysOverdue(due, today) : 0}
+              {const state = $derived(billState(e, month, today))}
+              {const due = $derived(dueDateOf(e, month))}
+              {const overdueDays = $derived(due != null ? daysOverdue(due, today) : 0)}
               <button
                 type="button"
                 onclick={(ev) => onSelectBill?.(e, ev.currentTarget)}

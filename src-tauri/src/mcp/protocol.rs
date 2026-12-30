@@ -108,6 +108,8 @@ pub fn handle(
             wrote: false,
         },
 
+        "ping" => Response { json: result(id, json!({})), wrote: false },
+
         "tools/list" => {
             let listed: Vec<Value> = tools::specs()
                 .iter()
@@ -451,5 +453,13 @@ mod tests {
         handle(&mut conn, &pack, &cfg_all_on(), &log, r#"{"jsonrpc":"2.0","id":10,"method":"tools/list"}"#);
 
         assert!(log.entries().is_empty());
+    }
+
+    /// The spec requires a prompt, empty result: a client that pings to check
+    /// the connection reads an error as a dead server.
+    #[test]
+    fn ping_is_answered_with_an_empty_result() {
+        let out = call(&cfg_defaults(), r#"{"jsonrpc":"2.0","id":7,"method":"ping"}"#);
+        assert_eq!(out, serde_json::json!({ "jsonrpc": "2.0", "id": 7, "result": {} }));
     }
 }

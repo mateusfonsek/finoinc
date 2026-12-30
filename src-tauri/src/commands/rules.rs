@@ -123,7 +123,7 @@ pub fn list_rules_with_count(db: State<'_, Db>) -> AppResult<Vec<RuleWithCount>>
                   WHERE EXISTS (
                       SELECT 1 FROM rule_patterns p
                        WHERE p.rule_id = r.id
-                         AND LOWER(t.description) LIKE '%' || LOWER(p.pattern) || '%'
+                         AND instr(LOWER(t.description), LOWER(p.pattern)) > 0
                   )) AS tx_count
          FROM rules r
          ORDER BY r.priority DESC, r.created_at DESC",
@@ -155,7 +155,7 @@ fn rule_with_count(conn: &rusqlite::Connection, id: i64) -> AppResult<Option<Rul
                   WHERE EXISTS (
                       SELECT 1 FROM rule_patterns p
                        WHERE p.rule_id = r.id
-                         AND LOWER(t.description) LIKE '%' || LOWER(p.pattern) || '%'
+                         AND instr(LOWER(t.description), LOWER(p.pattern)) > 0
                   ))
          FROM rules r WHERE r.id = ?1",
         params![id],
@@ -193,7 +193,7 @@ pub fn rules_for(conn: &rusqlite::Connection, transaction_id: i64) -> AppResult<
         "SELECT DISTINCT r.id FROM rules r
            JOIN rule_patterns p ON p.rule_id = r.id
            JOIN transactions t ON t.id = ?1
-          WHERE LOWER(t.description) LIKE '%' || LOWER(p.pattern) || '%'
+          WHERE instr(LOWER(t.description), LOWER(p.pattern)) > 0
           ORDER BY r.priority DESC, r.created_at DESC, r.id DESC",
     )?;
     let ids = stmt
@@ -229,7 +229,7 @@ pub fn apply_to_transaction(conn: &rusqlite::Connection, rule_id: i64, transacti
             AND EXISTS (
                 SELECT 1 FROM rule_patterns p
                  WHERE p.rule_id = ?1
-                   AND LOWER(transactions.description) LIKE '%' || LOWER(p.pattern) || '%'
+                   AND instr(LOWER(transactions.description), LOWER(p.pattern)) > 0
             )",
         params![rule_id, transaction_id],
     )?;
@@ -419,7 +419,7 @@ pub fn transactions_matching_rule(db: State<'_, Db>, rule_id: i64) -> AppResult<
           WHERE EXISTS (
                 SELECT 1 FROM rule_patterns p
                  WHERE p.rule_id = ?1
-                   AND LOWER(t.description) LIKE '%' || LOWER(p.pattern) || '%'
+                   AND instr(LOWER(t.description), LOWER(p.pattern)) > 0
           )
           ORDER BY t.date DESC, t.id DESC",
     )?;
@@ -484,7 +484,7 @@ pub fn preview_rule_application(
                  WHERE EXISTS (
                        SELECT 1 FROM rule_patterns p
                         WHERE p.rule_id = r2.id
-                          AND LOWER(t.description) LIKE '%' || LOWER(p.pattern) || '%'
+                          AND instr(LOWER(t.description), LOWER(p.pattern)) > 0
                  )
                  ORDER BY r2.priority DESC, r2.created_at DESC
                  LIMIT 1
@@ -628,7 +628,7 @@ pub fn apply_rules_since(
              WHERE EXISTS (
                  SELECT 1 FROM rule_patterns p
                  WHERE p.rule_id = r.id
-                   AND LOWER(transactions.description) LIKE '%' || LOWER(p.pattern) || '%'
+                   AND instr(LOWER(transactions.description), LOWER(p.pattern)) > 0
              )
              ORDER BY r.priority DESC, r.created_at DESC
              LIMIT 1
@@ -637,7 +637,7 @@ pub fn apply_rules_since(
            AND EXISTS (
                SELECT 1 FROM rules r
                JOIN rule_patterns p ON p.rule_id = r.id
-               WHERE LOWER(transactions.description) LIKE '%' || LOWER(p.pattern) || '%'
+               WHERE instr(LOWER(transactions.description), LOWER(p.pattern)) > 0
            )
            {scope_filter}",
     );
@@ -915,6 +915,30 @@ mod tests {
     // ── rules_for (the transaction panel) ──────────────────────────────────
     // Descriptions use made-up words: the locale pack seeds real rules
     // (transfers, card payments) that ordinary words would also match.
+
+    /// A snippet is text, not a pattern: `%` and `_` stand for themselves, as
+    /// they already did on the calendar.
+    #[test]
+    fn a_snippet_with_like_wildcards_matches_only_that_text() {
+        let mut conn = fresh_conn();
+        let acc = insert_account(&conn);
+        let market = category_id(&conn, "Mercado");
+        insert_rule(&conn, "zz50%off", market, 90);
+        insert_rule(&conn, "zz_loja", market, 90);
+        let literal = insert_tx(&conn, acc, "CUPOM ZZ50%OFF", None);
+        let spread = insert_tx(&conn, acc, "ZZ50 REAIS OFF", None);
+        let one_char = insert_tx(&conn, acc, "ZZXLOJA", None);
+
+        apply_rules_internal(&mut conn, None).unwrap();
+        let category = |id: i64| -> Option<i64> {
+            conn.query_row("SELECT category_id FROM transactions WHERE id = ?1", [id], |r| r.get(0))
+                .unwrap()
+        };
+        assert_eq!(category(literal), Some(market));
+        assert_eq!(category(spread), None);
+        assert_eq!(category(one_char), None);
+        assert!(super::rules_for(&conn, spread).unwrap().matching.is_empty());
+    }
 
     #[test]
     fn rules_for_reports_the_rule_that_categorized() {
@@ -1343,7 +1367,7 @@ mod tests {
                 "SELECT COUNT(*) FROM transactions t
                   WHERE EXISTS (SELECT 1 FROM rule_patterns p
                                  WHERE p.rule_id = ?1
-                                   AND LOWER(t.description) LIKE '%' || LOWER(p.pattern) || '%')",
+                                   AND instr(LOWER(t.description), LOWER(p.pattern)) > 0)",
                 params![rule],
                 |r| r.get(0),
             )
@@ -1364,7 +1388,7 @@ mod tests {
                          WHERE EXISTS (
                                SELECT 1 FROM rule_patterns p
                                 WHERE p.rule_id = r2.id
-                                  AND LOWER(t.description) LIKE '%' || LOWER(p.pattern) || '%'
+                                  AND instr(LOWER(t.description), LOWER(p.pattern)) > 0
                          )
                          ORDER BY r2.priority DESC, r2.created_at DESC
                          LIMIT 1
@@ -1482,7 +1506,7 @@ mod tests {
                 "SELECT COUNT(*) FROM transactions t
                   WHERE EXISTS (SELECT 1 FROM rule_patterns p
                                  WHERE p.rule_id = ?1
-                                   AND LOWER(t.description) LIKE '%' || LOWER(p.pattern) || '%')",
+                                   AND instr(LOWER(t.description), LOWER(p.pattern)) > 0)",
                 params![rule],
                 |r| r.get(0),
             )
@@ -1493,7 +1517,7 @@ mod tests {
                 "SELECT description FROM transactions t
                   WHERE EXISTS (SELECT 1 FROM rule_patterns p
                                  WHERE p.rule_id = ?1
-                                   AND LOWER(t.description) LIKE '%' || LOWER(p.pattern) || '%')
+                                   AND instr(LOWER(t.description), LOWER(p.pattern)) > 0)
                   ORDER BY t.date DESC, t.id DESC",
             )
             .unwrap()

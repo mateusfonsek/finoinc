@@ -191,7 +191,8 @@ mod tests {
         let mut live = db_with_account(&live_path, "old");
         drop(db_with_account(&backup_path, "restored"));
 
-        restore_from(&mut live, &live_path, &backup_path).unwrap();
+        let safety_copy = restore_from(&mut live, &live_path, &backup_path).unwrap();
+        let _ = fs::remove_file(&safety_copy);
         live.execute("INSERT INTO accounts (name, kind) VALUES ('after', 'checking')", [])
             .unwrap();
         assert_eq!(account_names(&live), ["restored", "after"]);
@@ -217,7 +218,8 @@ mod tests {
             .unwrap();
         }
 
-        restore_from(&mut live, &live_path, &backup_path).unwrap();
+        let safety_copy = restore_from(&mut live, &live_path, &backup_path).unwrap();
+        let _ = fs::remove_file(&safety_copy);
         let has_patterns: bool = live
             .query_row(
                 "SELECT 1 FROM sqlite_master WHERE name = 'rule_patterns'",

@@ -28,6 +28,7 @@ for (const country of folders(COUNTRIES)) {
         const loaded = await loadStatement(new File([readFileSync(join(dir, name))], name), []);
         if (loaded.kind !== "parsed") throw new Error(`${name} is not a known layout`);
         const accounts = [loaded.parsed, ...(loaded.more ?? [])].map(({ account, transactions }) => ({
+          bank: account.bank === "unknown" ? null : account.bank,
           id: account.ofxAcctid,
           type: account.type,
           transactions: transactions.map(({ fitid, date, amount, description }) => ({

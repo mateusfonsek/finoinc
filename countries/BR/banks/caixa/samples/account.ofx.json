@@ -1,6 +1,7 @@
 {
   "accounts": [
     {
+      "bank": "caixa",
       "id": "555500100055555",
       "type": "checking",
       "transactions": [

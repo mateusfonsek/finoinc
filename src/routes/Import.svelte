@@ -15,6 +15,7 @@
   import DropZone from "$lib/components/import/DropZone.svelte";
   import ImportPreview from "$lib/components/import/ImportPreview.svelte";
   import { formatMoney } from "$lib/format/money";
+  import { bankName } from "$lib/banks";
   import { createOrGetAccount, listAccounts } from "$lib/api/accounts";
   import { checkExistingTxKeys, insertTransactions, probableDuplicateKeys } from "$lib/api/transactions";
   import { listCategories } from "$lib/api/categories";
@@ -744,7 +745,7 @@
               {pending.formatId && account ? account.name : p.account.displayName}
             </span>
             <span class="text-cap text-fg-subtle truncate">
-              {p.account.bank === "unknown" ? t("import.bank_unknown") : p.account.bank}
+              {bankName(p.account.bank) ?? t("import.bank_unknown")}
               ·
               <span
                 title={p.account.type === "credit_card"

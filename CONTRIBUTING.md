@@ -77,7 +77,7 @@ The diagram and the main design decisions are in the
 | You want to… | Where |
 |---|---|
 | Change how a statement is read | `src/lib/ofx/` — parsing, encoding, normalization, reversal pairing. OFX is parsed in the frontend; only rows reach Rust |
-| Add or fix a bank's statement | a sample and its expected result in [`countries/BR/banks/`](countries/BR/banks/README.md) |
+| Add or fix a bank | its `bank.json`, a sample and its expected result in [`countries/BR/banks/`](countries/BR/banks/README.md) |
 | Add a backend feature | a module in `src-tauri/src/commands/`, registered in `collect_commands!` in `src-tauri/src/lib.rs` |
 | Call it from the UI | a typed wrapper in `src/lib/api/` over `src/lib/bindings.ts` |
 | Add a screen | `src/routes/` and `src/routes/routes.ts`; components live in `src/lib/components/<feature>/` |

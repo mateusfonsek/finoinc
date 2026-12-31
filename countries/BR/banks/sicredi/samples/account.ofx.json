@@ -1,6 +1,7 @@
 {
   "accounts": [
     {
+      "bank": "sicredi",
       "id": "1010000000101010",
       "type": "checking",
       "transactions": [

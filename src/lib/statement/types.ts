@@ -5,7 +5,7 @@ export interface ParsedStatement {
 }
 
 export interface ParsedAccount {
-  /** Normalized bank: 'itau' | 'nubank' | 'bradesco' | 'unknown' */
+  /** The bank's key (its folder in `countries/BR/banks/`), or `unknown`. */
   bank: string;
   ofxAcctid: string | null;
   ofxBankid: string | null;

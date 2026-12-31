@@ -1,6 +1,7 @@
 {
   "accounts": [
     {
+      "bank": "sicoob",
       "id": "12121-2",
       "type": "checking",
       "transactions": [

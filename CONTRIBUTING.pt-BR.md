@@ -77,7 +77,7 @@ O diagrama e as principais decisões de design estão no
 | Você quer… | Onde |
 |---|---|
 | Mudar como um extrato é lido | `src/lib/ofx/` — parsing, encoding, normalização, pareamento de estornos. O OFX é parseado no frontend; só as linhas chegam ao Rust |
-| Adicionar ou corrigir o extrato de um banco | uma amostra e o resultado esperado em [`countries/BR/banks/`](countries/BR/banks/README.md) |
+| Adicionar ou corrigir um banco | seu `bank.json`, uma amostra e o resultado esperado em [`countries/BR/banks/`](countries/BR/banks/README.md) |
 | Adicionar uma funcionalidade no backend | um módulo em `src-tauri/src/commands/`, registrado no `collect_commands!` de `src-tauri/src/lib.rs` |
 | Chamar isso da interface | um wrapper tipado em `src/lib/api/` sobre `src/lib/bindings.ts` |
 | Adicionar uma tela | `src/routes/` e `src/routes/routes.ts`; os componentes ficam em `src/lib/components/<feature>/` |

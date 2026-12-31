@@ -1,6 +1,7 @@
 {
   "accounts": [
     {
+      "bank": "c6",
       "id": "777777777",
       "type": "checking",
       "transactions": [

@@ -23,9 +23,7 @@ describe("parseOfx — Itaú minimal fixture", () => {
   });
 
   it("formats a sensible display name", () => {
-    expect(result.account.displayName).toContain("Itau");
-    expect(result.account.displayName).toContain("1234");
-    expect(result.account.displayName).toContain("56789-0");
+    expect(result.account.displayName).toBe("Itaú · ag 1234 · cc 56789-0");
   });
 
   it("extracts 3 transactions", () => {
@@ -230,5 +228,55 @@ describe("parseOfx — statements that used to fail", () => {
   it("reads a checking statement with no transactions", () => {
     const empty = itauFixture.replace(/<STMTTRN>[\s\S]*<\/STMTTRN>\s*/, "");
     expect(parseOfx(empty).transactions).toEqual([]);
+  });
+});
+
+describe("parseOfx — the account's bank", () => {
+  type Evidence = { org?: string; fid?: string; bankid?: string };
+  const account = ({ org, fid, bankid }: Evidence) =>
+    parseOfx(`<OFX>
+<SIGNONMSGSRSV1><SONRS><FI>${org ? `<ORG>${org}</ORG>` : ""}${fid ? `<FID>${fid}</FID>` : ""}</FI></SONRS></SIGNONMSGSRSV1>
+<BANKMSGSRSV1><STMTTRNRS><STMTRS>
+<BANKACCTFROM>${bankid ? `<BANKID>${bankid}</BANKID>` : ""}<ACCTID>77-7</ACCTID></BANKACCTFROM>
+<BANKTRANLIST>${stmttrn("A", "2026-03-03", "-10.00", "<MEMO>PADARIA</MEMO>")}</BANKTRANLIST>
+</STMTRS></STMTTRNRS></BANKMSGSRSV1>
+</OFX>`).account;
+
+  it.each(["1", "001", "0001"])("reads bank code %s as Banco do Brasil", (bankid) => {
+    expect(account({ bankid })).toMatchObject({ bank: "banco-do-brasil", displayName: "Banco do Brasil · cc 77-7" });
+  });
+
+  it("writes the bank's name properly", () => {
+    expect(account({ bankid: "336" }).displayName).toBe("C6 Bank · cc 77-7");
+  });
+
+  it.each<Evidence>([
+    // 341, 237 and 001 are inside these.
+    { bankid: "3410" },
+    { bankid: "12375" },
+    { bankid: "1001" },
+    { fid: "93411" },
+    { bankid: "0000" },
+    { bankid: "212", org: "Banco Modelo S.A." },
+    // Another bank's code wins over a placeholder FID.
+    { bankid: "212", fid: "1" },
+    // Holds "inter", but is not Inter.
+    { org: "International Bank" },
+    {},
+  ])("imports %o with a generic name", (evidence) => {
+    expect(account(evidence)).toMatchObject({ bank: "unknown", displayName: "Conta · cc 77-7" });
+  });
+
+  it.each<[Evidence, string]>([
+    [{ org: "BANCO ITAÚ S/A" }, "itau"],
+    [{ org: "nu_pagamentos" }, "nubank"],
+    [{ org: "Caixa Economica Federal" }, "caixa"],
+    [{ fid: "SICREDI" }, "sicredi"],
+    [{ fid: "077" }, "inter"],
+    // The account's own code is the best evidence.
+    [{ bankid: "756", org: "Banco do Brasil", fid: "1" }, "sicoob"],
+    [{ org: "SANTANDER", fid: "1" }, "santander"],
+  ])("recognizes %o as %s", (evidence, bank) => {
+    expect(account(evidence).bank).toBe(bank);
   });
 });

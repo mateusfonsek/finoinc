@@ -1,7 +1,8 @@
 use std::fs;
-use std::io::Read;
+use std::io::{ErrorKind, Read};
 use std::path::{Path, PathBuf};
 
+use chrono::{DateTime, Local};
 use rusqlite::backup::Progress;
 use rusqlite::{Connection, DatabaseName};
 use tauri::State;
@@ -42,7 +43,7 @@ pub fn export_backup(db: State<'_, Db>, destination: String) -> AppResult<String
 #[specta::specta]
 pub fn restore_backup(db: State<'_, Db>, source: String) -> AppResult<()> {
     let mut conn = db.conn.lock().expect("db mutex poisoned");
-    restore_from(&mut conn, &db.path, &PathBuf::from(&source))?;
+    restore_from(&mut conn, &db.path, &PathBuf::from(&source), Local::now())?;
     Ok(())
 }
 
@@ -67,18 +68,45 @@ fn export_to(conn: &Connection, db_path: &Path, dest: &Path) -> AppResult<()> {
 /// restored one.
 ///
 /// Returns where the data being replaced was saved: beside the database, one
-/// dated file per restore, so a second restore never overwrites the first copy.
-fn restore_from(conn: &mut Connection, db_path: &Path, src: &Path) -> AppResult<PathBuf> {
+/// dated file per restore, so a later restore never overwrites an earlier copy.
+fn restore_from(
+    conn: &mut Connection,
+    db_path: &Path,
+    src: &Path,
+    now: DateTime<Local>,
+) -> AppResult<PathBuf> {
     refuse_live_file(db_path, src)?;
     validate_sqlite_file(src)?;
     validate_finoinc_db(src)?;
-    let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S%.3f");
-    let safety_copy = db_path.with_file_name(format!("finoinc-before-restore-{stamp}.db"));
-    export_to(conn, db_path, &safety_copy)?;
+    let safety_copy = reserve_safety_copy(db_path, now)?;
+    if let Err(e) = export_to(conn, db_path, &safety_copy) {
+        let _ = fs::remove_file(&safety_copy);
+        return Err(e);
+    }
     conn.restore(DatabaseName::Main, src, None::<fn(Progress)>)?;
     // A backup from an older release has an older schema.
     migrations::apply(conn)?;
     Ok(safety_copy)
+}
+
+/// Creates the empty file the safety copy will replace. The time alone does not
+/// make a name unique, since the clock can go back, so a taken one gets a number.
+/// Creating the file is what claims the name: checking first would leave a gap.
+fn reserve_safety_copy(db_path: &Path, now: DateTime<Local>) -> AppResult<PathBuf> {
+    let stamp = now.format("%Y%m%d-%H%M%S%.3f");
+    let mut name = format!("finoinc-before-restore-{stamp}.db");
+    let mut n = 1;
+    loop {
+        let path = db_path.with_file_name(&name);
+        match fs::File::create_new(&path) {
+            Ok(_) => return Ok(path),
+            Err(e) if e.kind() == ErrorKind::AlreadyExists => {
+                n += 1;
+                name = format!("finoinc-before-restore-{stamp}-{n}.db");
+            }
+            Err(e) => return Err(e.into()),
+        }
+    }
 }
 
 /// Copying the database onto itself truncates it to zero bytes.
@@ -129,43 +157,40 @@ mod tests {
     use super::*;
     use std::io::Write;
 
-    fn temp_path(name: &str) -> PathBuf {
-        let mut p = std::env::temp_dir();
-        p.push(format!("finoinc-test-{}-{name}", std::process::id()));
-        p
+    /// A folder of its own for each test: restoring writes beside the database.
+    fn tmpdir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("finoinc-backup-test-{}-{name}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
     }
 
     #[test]
     fn validate_accepts_real_sqlite_file() {
-        let path = temp_path("ok.db");
-        let _ = fs::remove_file(&path);
+        let dir = tmpdir("valid");
+        let path = dir.join("ok.db");
         let conn = Connection::open(&path).unwrap();
         migrations::apply(&conn).unwrap();
         crate::db::seed_from_pack(&conn, &crate::locale::LocalePack::embedded_pt_br()).unwrap();
         drop(conn);
 
         validate_sqlite_file(&path).expect("valid sqlite should pass");
-        let _ = fs::remove_file(&path);
     }
 
     #[test]
     fn validate_rejects_random_file() {
-        let path = temp_path("nope.bin");
-        let _ = fs::remove_file(&path);
+        let dir = tmpdir("random");
+        let path = dir.join("nope.bin");
         let mut f = fs::File::create(&path).unwrap();
         f.write_all(b"not a sqlite file at all").unwrap();
         drop(f);
 
         let r = validate_sqlite_file(&path);
         assert!(r.is_err());
-        let _ = fs::remove_file(&path);
     }
 
     /// A WAL-mode database with one account named `name`, like the live one.
     fn db_with_account(path: &Path, name: &str) -> Connection {
-        for ext in ["", "-wal", "-shm"] {
-            let _ = fs::remove_file(format!("{}{ext}", path.display()));
-        }
         let conn = Connection::open(path).unwrap();
         conn.pragma_update(None, "journal_mode", "WAL").unwrap();
         migrations::apply(&conn).unwrap();
@@ -186,13 +211,13 @@ mod tests {
     /// checkpoint mix pages of the old database into the restored one.
     #[test]
     fn restore_replaces_the_live_database_and_later_writes_land_on_it() {
-        let live_path = temp_path("live.db");
-        let backup_path = temp_path("backup.db");
+        let dir = tmpdir("replace");
+        let live_path = dir.join("live.db");
+        let backup_path = dir.join("backup.db");
         let mut live = db_with_account(&live_path, "old");
         drop(db_with_account(&backup_path, "restored"));
 
-        let safety_copy = restore_from(&mut live, &live_path, &backup_path).unwrap();
-        let _ = fs::remove_file(&safety_copy);
+        restore_from(&mut live, &live_path, &backup_path, Local::now()).unwrap();
         live.execute("INSERT INTO accounts (name, kind) VALUES ('after', 'checking')", [])
             .unwrap();
         assert_eq!(account_names(&live), ["restored", "after"]);
@@ -204,11 +229,11 @@ mod tests {
 
     #[test]
     fn restore_brings_an_older_backup_up_to_the_current_schema() {
-        let live_path = temp_path("live-schema.db");
-        let backup_path = temp_path("old-schema.db");
+        let dir = tmpdir("schema");
+        let live_path = dir.join("live.db");
+        let backup_path = dir.join("backup.db");
         let mut live = db_with_account(&live_path, "live");
         {
-            let _ = fs::remove_file(&backup_path);
             let old = Connection::open(&backup_path).unwrap();
             old.execute_batch(include_str!("../../migrations/0001_init.sql")).unwrap();
             old.execute_batch(
@@ -218,8 +243,7 @@ mod tests {
             .unwrap();
         }
 
-        let safety_copy = restore_from(&mut live, &live_path, &backup_path).unwrap();
-        let _ = fs::remove_file(&safety_copy);
+        restore_from(&mut live, &live_path, &backup_path, Local::now()).unwrap();
         let has_patterns: bool = live
             .query_row(
                 "SELECT 1 FROM sqlite_master WHERE name = 'rule_patterns'",
@@ -233,15 +257,17 @@ mod tests {
     /// Copying a file onto itself truncates it to zero bytes.
     #[test]
     fn restore_refuses_the_live_database_itself() {
-        let live_path = temp_path("self-restore.db");
+        let dir = tmpdir("self-restore");
+        let live_path = dir.join("live.db");
         let mut live = db_with_account(&live_path, "keep");
-        assert!(restore_from(&mut live, &live_path, &live_path).is_err());
+        assert!(restore_from(&mut live, &live_path, &live_path, Local::now()).is_err());
         assert_eq!(account_names(&live), ["keep"]);
     }
 
     #[test]
     fn export_refuses_to_overwrite_the_live_database() {
-        let live_path = temp_path("self-export.db");
+        let dir = tmpdir("self-export");
+        let live_path = dir.join("live.db");
         let live = db_with_account(&live_path, "keep");
         assert!(export_to(&live, &live_path, &live_path).is_err());
         assert_eq!(account_names(&live), ["keep"]);
@@ -250,8 +276,9 @@ mod tests {
     /// The save dialog lets the user pick an existing file to replace.
     #[test]
     fn export_replaces_an_existing_file_with_a_full_copy() {
-        let live_path = temp_path("export-live.db");
-        let dest = temp_path("export-dest.db");
+        let dir = tmpdir("export");
+        let live_path = dir.join("live.db");
+        let dest = dir.join("dest.db");
         fs::write(&dest, b"previous backup").unwrap();
         let live = db_with_account(&live_path, "exported");
 
@@ -262,30 +289,66 @@ mod tests {
 
     #[test]
     fn restore_refuses_a_database_that_is_not_finoincs_and_keeps_the_data() {
-        let live_path = temp_path("live-foreign.db");
-        let foreign_path = temp_path("foreign.db");
-        let _ = fs::remove_file(&foreign_path);
+        let dir = tmpdir("foreign");
+        let live_path = dir.join("live.db");
+        let foreign_path = dir.join("foreign.db");
         let mut live = db_with_account(&live_path, "mine");
         Connection::open(&foreign_path)
             .unwrap()
             .execute_batch("CREATE TABLE bookmarks (url TEXT);")
             .unwrap();
 
-        assert!(restore_from(&mut live, &live_path, &foreign_path).is_err());
+        assert!(restore_from(&mut live, &live_path, &foreign_path, Local::now()).is_err());
         assert_eq!(account_names(&live), ["mine"]);
     }
 
     /// Picking the wrong backup must not be the end of the current data.
     #[test]
     fn restore_first_saves_a_copy_of_the_current_data() {
-        let live_path = temp_path("live-safety.db");
-        let backup_path = temp_path("backup-safety.db");
+        let dir = tmpdir("safety");
+        let live_path = dir.join("live.db");
+        let backup_path = dir.join("backup.db");
         let mut live = db_with_account(&live_path, "current");
         drop(db_with_account(&backup_path, "restored"));
 
-        let safety_copy = restore_from(&mut live, &live_path, &backup_path).unwrap();
+        let safety_copy = restore_from(&mut live, &live_path, &backup_path, Local::now()).unwrap();
         assert_eq!(account_names(&live), ["restored"]);
         assert_eq!(account_names(&Connection::open(&safety_copy).unwrap()), ["current"]);
-        let _ = fs::remove_file(&safety_copy);
+    }
+
+    /// The clock can show the same time twice: it goes back when daylight saving
+    /// ends or the time is corrected.
+    #[test]
+    fn restores_at_the_same_instant_each_keep_their_own_copy() {
+        let dir = tmpdir("same-instant");
+        let live_path = dir.join("live.db");
+        let backup_path = dir.join("backup.db");
+        let mut live = db_with_account(&live_path, "first");
+        drop(db_with_account(&backup_path, "second"));
+        let now = Local::now();
+
+        let first_copy = restore_from(&mut live, &live_path, &backup_path, now).unwrap();
+        let second_copy = restore_from(&mut live, &live_path, &backup_path, now).unwrap();
+
+        assert_eq!(account_names(&Connection::open(&first_copy).unwrap()), ["first"]);
+        assert_eq!(account_names(&Connection::open(&second_copy).unwrap()), ["second"]);
+    }
+
+    /// An empty file with a safety copy's name would pass for the user's data.
+    #[test]
+    fn a_restore_that_cannot_save_a_copy_keeps_the_data_and_leaves_no_empty_copy() {
+        let dir = tmpdir("no-copy");
+        let live_path = dir.join("live.db");
+        let backup_path = dir.join("backup.db");
+        let mut live = db_with_account(&live_path, "current");
+        drop(db_with_account(&backup_path, "restored"));
+        let now = Local::now();
+        // A folder where the copy is first written makes saving it fail.
+        let copy_name = format!("finoinc-before-restore-{}", now.format("%Y%m%d-%H%M%S%.3f"));
+        fs::create_dir(dir.join(format!("{copy_name}.partial"))).unwrap();
+
+        assert!(restore_from(&mut live, &live_path, &backup_path, now).is_err());
+        assert_eq!(account_names(&live), ["current"]);
+        assert!(!dir.join(format!("{copy_name}.db")).exists());
     }
 }

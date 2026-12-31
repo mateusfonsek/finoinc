@@ -31,7 +31,7 @@ export type LoadResult =
       failed?: "date" | "amount";
     };
 
-/** Neither `.ofx` nor `.csv`. */
+/** Neither `.ofx` nor `.csv`, or an `.ofx` with no statement inside. */
 export class UnsupportedFileError extends Error {
   constructor() {
     super(t("import.unsupported_file"));
@@ -48,6 +48,8 @@ export function isStatementName(name: string): boolean {
 export async function loadStatement(file: File, saved: CsvFormat[]): Promise<LoadResult> {
   if (/\.ofx$/i.test(file.name)) {
     const [parsed, ...more] = parseOfxAccounts(await decodeOfxFile(file));
+    // A web page saved as `.ofx`, an empty download.
+    if (!parsed) throw new UnsupportedFileError();
     return { kind: "parsed", file, parsed, more };
   }
   if (!/\.csv$/i.test(file.name)) throw new UnsupportedFileError();

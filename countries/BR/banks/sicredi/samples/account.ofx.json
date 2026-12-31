@@ -1,0 +1,13 @@
+{
+  "accounts": [
+    {
+      "id": "1010000000101010",
+      "type": "checking",
+      "transactions": [
+        { "id": "COB000001-1", "date": "2026-03-04", "amount": "560.25", "description": "LIQUIDACAO DE COBRANCA SIMPLES" },
+        { "id": " -2", "date": "2026-03-04", "amount": "-2.35", "description": "TARIFA COBRANCA" },
+        { "id": "PIX_DEB-3", "date": "2026-03-20", "amount": "-199.00", "description": "PAGAMENTO PIX OFICINA EXEMPLO" }
+      ]
+    }
+  ]
+}

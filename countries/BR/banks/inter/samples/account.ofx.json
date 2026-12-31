@@ -1,0 +1,13 @@
+{
+  "accounts": [
+    {
+      "id": "444444444",
+      "type": "checking",
+      "transactions": [
+        { "id": "20260302000001", "date": "2026-03-02", "amount": "-37.45", "description": "Compra no débito: \"No estabelecimento FARMÁCIA MODELO\"" },
+        { "id": "20260306000001", "date": "2026-03-06", "amount": "410.00", "description": "Pix recebido: \"MARIA MODELO DA CONCEIÇÃO\"" },
+        { "id": "20260306000002", "date": "2026-03-06", "amount": "-200.00", "description": "Aplicação: \"CDB EXEMPLO & CIA\"" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "accounts": [
+    {
+      "id": "3333033333333",
+      "type": "checking",
+      "transactions": [
+        { "id": "00000001", "date": "2026-03-09", "amount": "2300.00", "description": "TED RECEBIDA EMPRESA MODELO LTDA" },
+        { "id": "00000002", "date": "2026-03-11", "amount": "-145.08", "description": "PAGAMENTO DE BOLETO  ENERGIA MODELO" },
+        { "id": "00000003", "date": "2026-03-16", "amount": "-9.50", "description": "TARIFA AVULSA" }
+      ]
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 import type { NewTransaction } from "$lib/bindings";
-import { repeatedRows, rowKey } from "$lib/statement/key";
+import { repeatedRows, rowKey, rowKeys } from "$lib/statement/key";
 import type { ParsedTransaction } from "$lib/statement/types";
 import { detectReversalPairs, type ReversalInfo, type ReversalPhase } from "./reversals";
 
@@ -18,13 +18,14 @@ export function planImport(
   const isProbable = isIn(probable);
   // Pairing runs on new rows only: a refund whose purchase came in with an
   // earlier statement has nothing left to cancel against, so it must import.
-  const fresh = txs.filter((t) => !isDuplicate(t));
+  // A repeated row is never stored, so it has nothing to cancel either.
+  const repeated = repeatedRows(txs);
+  const fresh = txs.filter((t, i) => !repeated.has(i) && !isDuplicate(t));
   const reversals = detectReversalPairs(fresh.filter((t) => !isProbable(t)), phases);
-  const keysOf = (rows: ParsedTransaction[]) => new Set(rows.map(rowKey).filter((k) => k !== null));
   return {
     reversals,
-    selected: keysOf(fresh.filter((t) => !isProbable(t) && !reversals.has(rowKey(t) ?? ""))),
-    probable: keysOf(fresh.filter(isProbable)),
+    selected: rowKeys(fresh.filter((t) => !isProbable(t) && !reversals.has(rowKey(t) ?? ""))),
+    probable: rowKeys(fresh.filter(isProbable)),
   };
 }
 

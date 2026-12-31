@@ -104,6 +104,14 @@ describe("rows identical in id, date and amount", () => {
     expect(repeatedRows([noId, noId]).size).toBe(0);
   });
 
+  it("never cancels a refund out against a row that is left out", () => {
+    const repeatOfOther = { ...purchase, fitid: "O", date: other.date, amount: other.amount };
+    const itsRefund = { ...refund, amount: "9.90" };
+    const plan = planImport([other, repeatOfOther, itsRefund], new Set(), PHASES);
+    expect(plan.reversals.size).toBe(0);
+    expect([...plan.selected].sort()).toEqual(keys(other, itsRefund));
+  });
+
   it("imports the first and leaves the others out", () => {
     const plan = planImport([other, again], new Set(), PHASES);
     expect(rowsToImport([other, again], plan.selected).map((t) => t.description)).toEqual(["PADARIA"]);

@@ -1,5 +1,6 @@
 use rusqlite::params;
 use rusqlite::Connection;
+use rust_decimal::Decimal;
 use tauri::State;
 
 use crate::db::Db;
@@ -251,7 +252,8 @@ pub fn check_existing_tx_keys(
 /// rarely match. `from_csv` says what `keys` were read from. Two things don't
 /// count:
 ///
-/// - A row stored by this same batch (its fitid is among `keys`). That is an
+/// - A row stored by this same batch (its fitid, date and amount are among
+///   `keys`; a fitid alone may be on several rows). That is an
 ///   exact duplicate, and two different coffees of the same price on the same
 ///   day must not shadow each other. A row stored under the key's own id counts
 ///   when only the amount's text differs (`-50`, `-50.00`): the exact check
@@ -263,8 +265,9 @@ pub fn probable_duplicates(
     keys: &[TxKey],
     from_csv: bool,
 ) -> AppResult<Vec<TxKey>> {
-    let batch: std::collections::HashSet<&str> =
-        keys.iter().map(|k| k.ofx_fitid.as_str()).collect();
+    let cents = |amount: &str| amount.parse::<Decimal>().ok().map(|a| a.round_dp(2));
+    let batch: std::collections::HashSet<_> =
+        keys.iter().map(|k| (k.ofx_fitid.as_str(), k.date.as_str(), cents(&k.amount))).collect();
     let mut stmt = conn.prepare(
         // Amounts are compared in cents: an OFX keeps the bank's `-50`, a CSV
         // row arrives as `-50.00`.
@@ -284,7 +287,8 @@ pub fn probable_duplicates(
         if stored.iter().any(|(fitid, amount)| match fitid.as_deref() {
             None => true,
             Some(f) if f == k.ofx_fitid => *amount != k.amount,
-            Some(f) => !batch.contains(f),
+            // Its date and cents are `k`'s, or the query would not return it.
+            Some(f) => !batch.contains(&(f, k.date.as_str(), cents(&k.amount))),
         }) {
             out.push(k.clone());
         }
@@ -499,6 +503,27 @@ mod tests {
             super::probable_duplicates(&conn, acc, &[key("csv:1#1", "2026-10-01", "-10.00")], true)
                 .unwrap();
         assert!(found.is_empty());
+    }
+
+    #[test]
+    fn an_id_the_batch_has_on_another_row_does_not_hide_a_probable_duplicate() {
+        // A Nubank CSV stored a purchase and its refund under one id. The OFX
+        // gives the refund an id of its own.
+        let mut conn = fresh_conn();
+        let acc = insert_account(&conn, "test", Some("ACC1"));
+        let stored = [row("X", "2026-11-02", "-80.00"), row("X", "2026-11-04", "80.00")];
+        super::insert_batch(&mut conn, acc, &stored, true).unwrap();
+        let batch = [("X", "2026-11-02", "-80.00"), ("R", "2026-11-04", "80.00")];
+        assert_eq!(probable_ids(&conn, acc, &batch, false), ["R"]);
+    }
+
+    #[test]
+    fn a_stored_row_the_batch_has_with_the_amount_written_differently_is_only_its_own_duplicate() {
+        let mut conn = fresh_conn();
+        let acc = insert_account(&conn, "test", Some("ACC1"));
+        super::insert_batch(&mut conn, acc, &[row("X", "2026-11-02", "-80.00")], true).unwrap();
+        let batch = [("X", "2026-11-02", "-80"), ("Y", "2026-11-02", "-80")];
+        assert_eq!(probable_ids(&conn, acc, &batch, false), ["X"]);
     }
 
     /// Re-importing an overlapping CSV: a coffee already stored from this same

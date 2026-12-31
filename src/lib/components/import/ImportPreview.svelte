@@ -72,7 +72,7 @@
       <!-- No key: rows identical in everything are still two rows to show. -->
       {#each transactions as t, i}
         {const key = $derived(rowKey(t))}
-        <!-- It has the key of an earlier row, whose state is not its own. -->
+        <!-- A repeated row shares an earlier row's key, but not its state. -->
         {const isRepeat = $derived(repeated.has(i))}
         {const own = $derived(isRepeat ? null : key)}
         {const isDup = $derived(own !== null && duplicateKeys.has(own))}

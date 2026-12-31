@@ -10,6 +10,10 @@ export function rowKey(t: ParsedTransaction): string | null {
   return t.fitid ? txKeyString({ ofx_fitid: t.fitid, date: t.date, amount: t.amount }) : null;
 }
 
+export function rowKeys(txs: ParsedTransaction[]): Set<string> {
+  return new Set(txs.map(rowKey).filter((k) => k !== null));
+}
+
 /** The positions of rows with the key of an earlier one. The database keeps
  *  only the first, so the review has to say these are left out. */
 export function repeatedRows(txs: ParsedTransaction[]): Set<number> {

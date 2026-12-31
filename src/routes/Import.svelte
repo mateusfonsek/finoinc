@@ -51,7 +51,7 @@
   import { describeSkipped, nothingReadable } from "$lib/statement/skipped";
   import type { ReversalInfo } from "$lib/ofx/reversals";
   import { planImport, rowsToImport } from "$lib/ofx/selection";
-  import { rowKey } from "$lib/statement/key";
+  import { rowKeys } from "$lib/statement/key";
   import type {
     Account,
     Category,
@@ -331,9 +331,7 @@
 
   function toggleAll(checked: boolean) {
     if (!pending) return;
-    selected = checked
-      ? new Set(pending.parsed.transactions.map(rowKey).filter((k) => k !== null))
-      : new Set();
+    selected = checked ? rowKeys(pending.parsed.transactions) : new Set();
   }
 
   async function confirmImport() {

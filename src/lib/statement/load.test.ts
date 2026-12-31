@@ -491,7 +491,7 @@ CHARSET:1252
   it("nubank_csv_with_a_refund_under_its_purchase_id_adds_nothing_when_imported_again", async () => {
     const r = await loadStatement(file("NU_2026-11.csv", bytes("../../countries/BR/banks/nubank/samples/account-refund-same-id.csv")), []);
     if (r.kind !== "parsed") throw new Error("expected a parsed statement");
-    // What every version has stored for these rows, as id|date|amount.
+    // What the database holds for these rows, as id|date|amount.
     const stored = [
       "6a1f0c2e-0000-4000-8000-000000000011|2026-11-02|-80.00",
       "6a1f0c2e-0000-4000-8000-000000000012|2026-11-03|-12.00",

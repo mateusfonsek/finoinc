@@ -495,13 +495,18 @@ mod tests {
     }
 
     /// The two tests above read the config; this one reads what Tauri did with
-    /// it. `tauri-build` stages the resources beside the binary (`target/debug`
-    /// here) with the same mapping the bundler uses, so a file that lands
+    /// it. `tauri-build` stages the resources in the target folder with the same mapping the bundler uses, so a file that lands
     /// elsewhere is missing from this folder.
     #[test]
     fn staged_resources_hold_every_country_and_language() {
+        // How deep the test binary sits depends on the Cargo version, so look
+        // upwards. Stop at the crate: the source folders are just above it.
         let exe = std::env::current_exe().unwrap();
-        let resources = exe.parent().and_then(Path::parent).unwrap();
+        let resources = exe
+            .ancestors()
+            .take_while(|dir| !Path::new(env!("CARGO_MANIFEST_DIR")).starts_with(dir))
+            .find(|dir| BUNDLED.iter().all(|name| dir.join(name).is_dir()))
+            .unwrap_or_else(|| panic!("no staged {BUNDLED:?} above {}", exe.display()));
 
         let folders = |dir: &str| -> Vec<PathBuf> {
             let found: Vec<PathBuf> = std::fs::read_dir(repo_root().join(dir))

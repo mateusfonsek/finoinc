@@ -1,0 +1,16 @@
+{
+  "accounts": [
+    {
+      "bank": "nubank",
+      "id": null,
+      "type": "checking",
+      "transactions": [
+        { "id": "6a1f0c2e-0000-4000-8000-000000000001", "date": "2026-10-01", "amount": "5000.00", "description": "Transferência recebida pelo Pix - EMPRESA EXEMPLO LTDA" },
+        { "id": "6a1f0c2e-0000-4000-8000-000000000002", "date": "2026-10-02", "amount": "-120.50", "description": "Compra no débito - MERCADO EXEMPLO" },
+        { "id": "6a1f0c2e-0000-4000-8000-000000000003", "date": "2026-10-03", "amount": "-45.90", "description": "Transferência enviada pelo Pix - FULANO DE TAL" },
+        { "id": "6a1f0c2e-0000-4000-8000-000000000004", "date": "2026-10-05", "amount": "-1500.00", "description": "Pagamento de fatura" },
+        { "id": "6a1f0c2e-0000-4000-8000-000000000005", "date": "2026-10-07", "amount": "-23.40", "description": "Compra no débito - PADARIA EXEMPLO" }
+      ]
+    }
+  ]
+}

@@ -59,7 +59,9 @@ Notes per layout:
 
 - **Inter, account.** `Histórico` is the kind of movement (`Compra no débito`); the merchant is in
   `Descrição`. Descriptions can hold literal quotes.
-- **Inter, card.** The payment row's sign differs between the 2025 and 2026 files.
+- **Inter, card.** The payment row's sign differs between the 2025 and 2026 files. It reads
+  `PAGAMENTO ON LINE`, `PAGAMENTO DE FATURA` or `PAGTO DEBITO AUTOMATICO`. `Tipo` holds the
+  installment (`Parcela 3/12`, or `Parcela 3/12 da compra` in 2025), and the date is the purchase's.
 - **C6, account.** The counterparty can be in `Título` or in `Descrição`.
 - **C6, card.** An older header reads `Data;Nome Cartão;Final Cartão;…`, with a decimal comma.
 - **Banco do Brasil.** The counterparty is in `Detalhes`. Balance lines have no `Tipo Lançamento`,

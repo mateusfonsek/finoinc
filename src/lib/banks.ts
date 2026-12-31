@@ -1,3 +1,5 @@
+import type { LayoutData } from "$lib/csv/layouts";
+
 /** A bank's data file, `countries/BR/banks/<key>/bank.json`. Its fields are
  *  documented in the README beside those folders. */
 export type BankData = {
@@ -5,6 +7,8 @@ export type BankData = {
   code: string;
   namesInStatements: string[];
   balanceLines?: string[];
+  /** The CSVs the bank exports. */
+  layouts?: LayoutData[];
 };
 
 /** `key` is the folder name. Accounts are stored with it, so it never changes. */
@@ -13,7 +17,7 @@ export type Bank = BankData & { key: string };
 // Only the data files: the samples beside them stay out of the packaged app.
 const files = import.meta.glob<BankData>("/countries/BR/banks/*/bank.json", { eager: true, import: "default" });
 
-const BANKS: Bank[] = Object.entries(files).map(([path, data]) => ({ ...data, key: path.split("/")[4] }));
+export const BANKS: Bank[] = Object.entries(files).map(([path, data]) => ({ ...data, key: path.split("/")[4] }));
 
 /** The name a bank goes by, or `null` when the key is not a known bank's. */
 export function bankName(key: string): string | null {
@@ -65,7 +69,7 @@ function named(text: string | null): Bank | null {
 
 /** The text's words between spaces, without case, accents or punctuation, so
  *  that a name is only found as whole words: `Inter`, not `International`. */
-function words(text: string): string {
+export function words(text: string): string {
   return ` ${plain(text).replace(/[^a-z0-9]+/g, " ").trim()} `;
 }
 

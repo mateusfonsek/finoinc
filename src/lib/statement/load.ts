@@ -1,7 +1,8 @@
 import { readFileBytes } from "$lib/api/files";
 import { t } from "$lib/i18n/locale.svelte";
 import { withSyntheticFitids } from "$lib/csv/fitid";
-import { type CsvFormat, guessColumns, matchFormat } from "$lib/csv/formats";
+import { type CsvFormat, guessColumns, layoutSeed, matchFormat } from "$lib/csv/formats";
+import { layoutReading, matchLayout } from "$lib/csv/layouts";
 import { CsvMappingError, parseCsv } from "$lib/csv/parse";
 import { CsvEmptyError, type CsvTable, readCsv } from "$lib/csv/read";
 import { decodeOfxFile } from "$lib/ofx/normalize";
@@ -60,25 +61,33 @@ export async function loadStatement(file: File, saved: CsvFormat[]): Promise<Loa
 
   let table: CsvTable;
   try {
-    table = readCsv(new Uint8Array(await file.arrayBuffer()));
+    table = readCsv(
+      new Uint8Array(await file.arrayBuffer()),
+      (header) => matchFormat(header, saved) !== null || matchLayout(header) !== null,
+    );
   } catch (e) {
     if (e instanceof CsvEmptyError) throw new CsvEmptyError(t("import.csv_empty"));
     throw e;
   }
+  // The user's own mapping beats the bank's layout.
   const format = matchFormat(table.header, saved);
-  if (!format) return { kind: "needs_mapping", file, table, guess: guessColumns(table.header) };
+  const layout = matchLayout(table.header);
+  const known = format
+    ? { reading: format, seed: format }
+    : layout && { reading: layoutReading(layout, table.header), seed: layoutSeed(layout, table.header) };
+  if (!known) return { kind: "needs_mapping", file, table, guess: guessColumns(table.header) };
   let parsed: ReturnType<typeof parseCsv>;
   try {
-    parsed = parseCsv(table, format);
+    parsed = parseCsv(table, known.reading);
   } catch (e) {
     if (!(e instanceof CsvMappingError)) throw e;
-    return { kind: "needs_mapping", file, table, guess: guessColumns(table.header), seed: format, failed: e.column };
+    return { kind: "needs_mapping", file, table, guess: guessColumns(table.header), seed: known.seed, failed: e.column };
   }
   return {
     kind: "parsed",
     file,
     parsed: await withFitids(parsed),
-    formatId: format.id,
+    formatId: known.seed.id,
   };
 }
 

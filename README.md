@@ -119,7 +119,7 @@ Turn on **Check automatically** to have it ask once a day — it is off until yo
 Drag the `.ofx` or `.csv` in, open it with Finoinc from your file manager, or point the app at a folder and
 let it find new statements on its own. Nothing is written until you say so.
 
-A CSV from Nubank (account or card) is recognized as is. For any other bank, Finoinc shows
+A CSV from Nubank or Inter (account or card) is recognized as is. For any other bank, Finoinc shows
 the file's columns once and asks which is the date, the description and the amount; the
 mapping is saved and the next CSV in that layout goes straight to the review. A CSV doesn't
 say which account it belongs to, so the first import asks, and Finoinc remembers.

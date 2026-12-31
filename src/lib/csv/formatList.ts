@@ -1,5 +1,6 @@
 import type { Account } from "$lib/bindings";
-import { BUILTIN_FORMATS, type CsvFormat } from "./formats";
+import type { CsvFormat } from "./formats";
+import { LAYOUTS } from "./layouts";
 
 export type FormatListItem = {
   id: string;
@@ -18,7 +19,7 @@ export function formatListItems(
   remembered: Record<string, number | null>,
 ): FormatListItem[] {
   const byName = [...saved].sort((a, b) => a.name.localeCompare(b.name));
-  return [...BUILTIN_FORMATS, ...byName].map((f) => ({
+  return [...LAYOUTS.map((l) => ({ ...l, builtin: true })), ...byName].map((f) => ({
     id: f.id,
     name: f.name,
     bank: f.bank,

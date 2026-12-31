@@ -10,6 +10,8 @@ banks/
     samples/
       account.ofx                  ← a made-up statement
       account.ofx.json             ← what Finoinc must read from it
+      account.csv
+      account.csv.json
       card.ofx
       card.ofx.json
       card-without-list.ofx        ← an older layout of the card bill
@@ -43,9 +45,62 @@ A bank that lists balances among its transactions also declares them:
 - `balanceLines` are the descriptions of lines that report a balance. They are left out of the import
   and listed as ignored. The whole description has to match, whatever the case, accents and spacing,
   so `Transferencia saldo poupanca` stays a transaction. Leave it out when the bank has none.
+- `layouts` are the CSVs the bank exports. Leave it out when none is known.
 
 `src/lib/banks.ts` loads these files and `src/lib/banks.test.ts` checks them. Only `bank.json`
 goes into the app; samples don't.
+
+## CSV layouts
+
+One entry per header the bank uses, for one kind of account. Adding one needs no code:
+
+```json
+{
+  "id": "inter-card",
+  "file": "csv",
+  "kind": "credit_card",
+  "header": ["Data", "Lançamento", "Categoria", "Tipo", "Valor"],
+  "columns": {
+    "date": "Data",
+    "description": ["Lançamento"],
+    "installment": "Tipo",
+    "amount": "Valor"
+  },
+  "dateFormat": "dd/mm/yyyy",
+  "decimal": ",",
+  "spending": "positive",
+  "payments": ["Pagamento On Line"],
+  "status": "from public examples",
+  "sources": ["https://github.com/…"]
+}
+```
+
+- `id` starts with the bank's folder name. Never change it: the app remembers accounts by it.
+- `kind` is `checking` or `credit_card`.
+- `header` is every column name. It is what recognizes the file, wherever it is in it, ignoring order,
+  case, accents and anything in parentheses. Lines above it are skipped.
+- `columns` names, from `header`, the ones to read:
+  - `date`.
+  - `description`, a list. Several are joined with ` - `, so put the kind of movement first and the
+    merchant last: `Compra no débito - PADARIA`. An empty one, or one the next repeats, is left out.
+  - `amount`, or both `inflow` and `outflow` when money in and money out have their own columns.
+  - `installment`, if a column says `3/12`. It ends the description as ` - Parcela 3/12`. Card bills
+    repeat the purchase's date, so without it the next month's installment looks like a duplicate.
+  - `bankId`, if the bank gives each transaction an id.
+- `dateFormat` is `dd/mm/yyyy`, `dd-mm-yyyy`, `yyyy-mm-dd` or `mm/dd/yyyy`.
+- `decimal` is the decimal mark, `,` or `.`. An amount written another way is then listed as not read,
+  never misread. Leave it out only when the bank's files use both.
+- `spending` is the sign money out has in `amount`: `negative` in most accounts, `positive` in most card
+  bills. Getting it wrong turns purchases into income, so check it against a purchase. Leave it out
+  with `inflow` and `outflow`.
+- `payments` are the exact descriptions of a card bill's payment, for a bank that does not always give
+  it the opposite sign of a purchase. They count as money in either way.
+- `status` is `from public examples` or `confirmed`, as defined in the [glossary](../../../GLOSSARY.md).
+- `sources` are links to where the layout was seen.
+- `confirmedOn` is the date a `confirmed` layout was checked, as `2026-12-31`.
+
+A row with no `bankId` is stored under its date, amount and description. Once a layout has shipped,
+changing how those three are read makes every row people already imported come in again.
 
 ## Samples
 
@@ -81,6 +136,7 @@ What each bank does is in the [research](../../../docs/research/brazilian-bank-s
 
 - `accounts` has one entry per account in the file, in order. `type` is `checking` or `credit_card`.
 - `bank` is the folder's name, or `null` when nothing in the file says which bank it is from.
+- `id` is `null` for an account in a CSV, which does not name it.
 - `id` and `amount` are exact text, because duplicates are matched on them: `-50` in the file is
   `-50` here, not `-50.00`. A decimal comma becomes a point and grouping goes away.
 - When an id repeats within a day, the later ones end in `#2`, `#3`. When it repeats on other days,

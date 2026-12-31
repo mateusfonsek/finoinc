@@ -80,17 +80,6 @@ function pickInitial(): string {
   return Object.keys(packs)[0] ?? DEFAULT_LOCALE;
 }
 
-/** Matches the webview's OS language against discovered packs: exact code
- *  first (`en-US`), then bare language prefix (`en` matches `en-US`). */
-function matchNavigatorLanguage(): string | null {
-  if (typeof navigator === "undefined" || !navigator.language) return null;
-  const nav = navigator.language;
-  if (packs[nav]) return nav;
-  const prefix = nav.split("-")[0].toLowerCase();
-  const match = Object.keys(packs).find((code) => code.split("-")[0].toLowerCase() === prefix);
-  return match ?? null;
-}
-
 function lookup(obj: unknown, path: string): unknown {
   return path.split(".").reduce<unknown>((o, k) => {
     if (o && typeof o === "object") return (o as Record<string, unknown>)[k];
@@ -164,17 +153,12 @@ function createLocale() {
         // backend not available (e.g. web preview) — localStorage still holds it
       }
     },
-    /** Sync from the backend's persisted choice on boot; on a genuine first
-     *  run (nothing stored yet), pre-select from the OS language instead of
-     *  always landing on the default. Never overrides a stored choice. */
+    /** Sync from the backend's persisted choice on boot. A first run has none
+     *  and starts in the default language, whatever the computer's: the user
+     *  picks another on the first screen. */
     async init(): Promise<void> {
-      // Webview storage alone is not enough: it starts empty again whenever
-      // the app identifier changes, while the database keeps the choice.
-      const chosen = await commands
-        .getAppSetting(LOCALE_CHOSEN_KEY)
-        .then((r) => r.status === "ok" && r.data === "1", () => false);
-      const firstRun = storageGet() === null && !chosen;
-
+      // The backend decides, not the webview's storage: that one starts empty
+      // again whenever the app identifier changes.
       try {
         const active = await commands.getActiveLocale();
         if (active && packs[active]) {
@@ -183,13 +167,6 @@ function createLocale() {
         }
       } catch {
         // ignore — fall back to localStorage/default already chosen
-      }
-
-      if (firstRun) {
-        const guess = matchNavigatorLanguage();
-        if (guess && guess !== code) {
-          await this.set(guess);
-        }
       }
     },
   };

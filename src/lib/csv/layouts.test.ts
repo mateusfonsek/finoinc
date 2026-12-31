@@ -16,7 +16,9 @@ describe("LAYOUTS", () => {
   it("ids_never_change", () => {
     const ids = LAYOUTS.map((l) => l.id);
     expect(ids).toEqual(expect.arrayContaining([
-      "inter-card", "inter-checking", "inter-checking-without-type", "nubank-card", "nubank-checking",
+      "banco-do-brasil-checking", "c6-card", "c6-checking", "inter-card",
+      "inter-checking", "inter-checking-without-type", "itau-checking", "mercado-pago-checking", "nubank-card",
+      "nubank-checking", "santander-checking",
     ]));
     expect(new Set(ids).size).toBe(ids.length);
   });

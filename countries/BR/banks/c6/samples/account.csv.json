@@ -1,0 +1,17 @@
+{
+  "accounts": [
+    {
+      "bank": "c6",
+      "id": null,
+      "type": "checking",
+      "transactions": [
+        { "id": "csv:bdbd7784cabc63ae#1", "date": "2026-03-02", "amount": "4200.00", "description": "Pix recebido de MARIA MODELO DA CONCEIÇÃO" },
+        { "id": "csv:f5c7aa0641fd73fa#1", "date": "2026-03-03", "amount": "-18.75", "description": "Pix enviado para PADARIA MODELO LTDA - TRANSF ENVIADA PIX" },
+        { "id": "csv:f5c7aa0641fd73fa#2", "date": "2026-03-03", "amount": "-18.75", "description": "Pix enviado para PADARIA MODELO LTDA - TRANSF ENVIADA PIX" },
+        { "id": "csv:e49879c1c94db21d#1", "date": "2026-03-05", "amount": "-1234.56", "description": "DEBITO DE CARTAO - RESTAURANTE MODELO, FILIAL CIDADE BRA" },
+        { "id": "csv:5e744ff1d4828150#1", "date": "2026-03-10", "amount": "-500.00", "description": "CDB C6 EXEMPLO" },
+        { "id": "csv:3ce8dc83b789910a#1", "date": "2026-03-12", "amount": "0.37", "description": "RECEBIMENTO DE TED - 00000000000000-EMPRESA EXEMPLO S.A." }
+      ]
+    }
+  ]
+}

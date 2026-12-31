@@ -1,4 +1,5 @@
 import { type Bank, isBalanceLine, recognizeBank } from "$lib/banks";
+import { uniqueIds } from "$lib/statement/ids";
 import { isDecimal } from "$lib/format/money";
 import { t } from "$lib/i18n/locale.svelte";
 import type {
@@ -37,33 +38,12 @@ function toParsedStatement({ org, fid }: OfxFile, statement: OfxStatement): Pars
     type,
   };
 
-  // Some banks reuse one FITID across distinct transactions. Nubank does it
-  // within a day (the IOF fee and its purchase); others repeat a constant
-  // FITID on every row. Each row still needs an id unique in the file (the
-  // keyed `{#each}`, the selection) and the SAME id in every statement that
-  // contains it, or re-importing an overlapping statement inserts it twice.
-  // So repeats are numbered within their day ("#2", "#3" — what Nubank rows
-  // have always been stored as), and a FITID that recurs on other days also
-  // carries its date. Lines left out below still count here: the ids of the
-  // ones that stay are stored, and must not depend on what is ignored.
   const dated = statement.transactions.map((t) => ({ t, date: writtenDate(t.dtposted) }));
-  const daysOf = new Map<string, Set<string>>();
-  for (const { t, date } of dated) {
-    if (t.fitid) daysOf.set(t.fitid, (daysOf.get(t.fitid) ?? new Set()).add(date));
-  }
-  const seenThatDay = new Map<string, number>();
+  const fitids = uniqueIds(dated.map(({ t, date }) => ({ id: t.fitid, date })));
   const transactions: ParsedTransaction[] = [];
   const skipped: SkippedRow[] = [];
-  for (const { t, date } of dated) {
-    const rawFitid = t.fitid || null;
-    let fitid = rawFitid;
-    if (rawFitid) {
-      if (daysOf.get(rawFitid)!.size > 1) fitid = `${rawFitid}#${date}`;
-      const dayKey = `${rawFitid}|${date}`;
-      const count = seenThatDay.get(dayKey) ?? 0;
-      if (count > 0) fitid = `${fitid}#${count + 1}`;
-      seenThatDay.set(dayKey, count + 1);
-    }
+  for (const [i, { t, date }] of dated.entries()) {
+    const fitid = fitids[i];
     const amount = parseOfxAmount(t.trnamt ?? "");
     // Decoded once more because some banks escape the text twice.
     const description = decodeEntities((t.memo?.trim() ? t.memo : t.name) ?? "");

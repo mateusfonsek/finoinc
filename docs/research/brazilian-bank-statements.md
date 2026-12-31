@@ -48,7 +48,7 @@ Quirks a reader has to survive:
 | Nubank, card | `,` | nothing | `date,title,amount` | `yyyy-mm-dd` | purchases positive |
 | Inter, account | `;` | account, period, balance | `Data Lançamento;Histórico;Descrição;Valor;Saldo`; also without `Histórico` | `dd/mm/yyyy` | signed, decimal comma |
 | Inter, card | `,` | nothing, BOM | `Data,Lançamento,Categoria,Tipo,Valor` | `dd/mm/yyyy` | `R$ 15,00`; purchases positive |
-| C6, account | `,` | title, account, dates, BOM | `Data Lançamento,Data Contábil,Título,Descrição,Entrada(R$),Saída(R$)`; also with `Saldo do Dia(R$)` | `dd/mm/yyyy` | two unsigned columns, decimal point |
+| C6, account | `,` | title, account, dates, BOM | `Data Lançamento,Data Contábil,Título,Descrição,Entrada(R$),Saída(R$)`; also with `Saldo do Dia(R$)` | `dd/mm/yyyy` | two unsigned columns, decimal point; two files use `;` and a decimal comma |
 | C6, card | `;` | nothing | `Data de Compra;Nome no Cartão;Final do Cartão;Categoria;Descrição;Parcela;Valor (em US$);Cotação (em R$);Valor (em R$)` | `dd/mm/yyyy` | last column, decimal point; purchases positive |
 | Banco do Brasil, account | `,` | nothing, Windows-1252 | `Data,Lançamento,Detalhes,N° documento,Valor,Tipo Lançamento` (`N°` or `Nº`) | `dd/mm/yyyy` | signed, decimal comma |
 | Santander, account | `;` | title, holder, account, period | `Data;Descrição;Valor;Saldo` | `dd/mm/yyyy` | signed, decimal comma |
@@ -62,12 +62,19 @@ Notes per layout:
 - **Inter, card.** The payment row's sign differs between the 2025 and 2026 files. It reads
   `PAGAMENTO ON LINE`, `PAGAMENTO DE FATURA` or `PAGTO DEBITO AUTOMATICO`. `Tipo` holds the
   installment (`Parcela 3/12`, or `Parcela 3/12 da compra` in 2025), and the date is the purchase's.
-- **C6, account.** The counterparty can be in `Título` or in `Descrição`.
-- **C6, card.** An older header reads `Data;Nome Cartão;Final Cartão;…`, with a decimal comma.
+- **C6, account.** `Título` says the kind of movement and, for a Pix, who it was with; for a card
+  purchase the merchant is in `Descrição`. The variant with no `Saldo do Dia(R$)` has one source,
+  pulodogato, so Finoinc does not recognize it yet.
+- **C6, card.** An older header reads `Data;Nome Cartão;Final Cartão;…`, with a decimal comma. It has
+  one source, c6bank-transactions, so Finoinc does not recognize it yet.
 - **Banco do Brasil.** The counterparty is in `Detalhes`. Balance lines have no `Tipo Lançamento`,
-  and some are dated `00/00/0000`.
+  and some are dated `00/00/0000`. In ofx-reader and in
+  [mohit-1710/fecho](https://github.com/mohit-1710/fecho/tree/HEAD/fixtures/statements) money out has no
+  minus sign, and only `Tipo Lançamento` says `Saída`. `N° documento` repeats across transactions.
 - **Santander.** Descriptions span two lines inside quotes. The file lists the newest first.
-- **Itaú.** Balance lines leave `valor (R$)` empty.
+- **Itaú.** Balance lines leave `valor (R$)` empty. A `LANÇAMENTO FUTURO` line, in treasury, has not
+  happened yet; in Itaú's spreadsheet and PDF those lines come under a `lançamentos futuros` title.
+- **Mercado Pago.** `REFERENCE_ID` is the operation's id. It is unique in the three files found.
 
 Sources: [B0RGESdaniel/dnheiro](https://github.com/B0RGESdaniel/dnheiro/tree/HEAD/src/features/import/parsers/__fixtures__),
 [hhenriqu/pulodogato](https://github.com/hhenriqu/pulodogato/tree/HEAD/scripts/fixtures),

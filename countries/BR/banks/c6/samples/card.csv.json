@@ -1,0 +1,19 @@
+{
+  "accounts": [
+    {
+      "bank": "c6",
+      "id": null,
+      "type": "credit_card",
+      "transactions": [
+        { "id": "csv:655ea5c7063997d5#1", "date": "2026-01-08", "amount": "-1284.01", "description": "LOJA MODELO MOVEIS - Parcela 3/12" },
+        { "id": "csv:704ebf74a933bcd4#1", "date": "2026-03-10", "amount": "2500.00", "description": "Inclusao de Pagamento" },
+        { "id": "csv:c2d3ed36ac553daa#1", "date": "2026-03-12", "amount": "-108.00", "description": "SOFTWARE* MODELO SA" },
+        { "id": "csv:fecdf75f2b209abe#1", "date": "2026-03-12", "amount": "-3.78", "description": "SOFTWARE* MODELO SA" },
+        { "id": "csv:70ebcbb14dc0bef9#1", "date": "2026-03-14", "amount": "-24.96", "description": "CORRIDA; MODELO" },
+        { "id": "csv:70ebcbb14dc0bef9#2", "date": "2026-03-14", "amount": "-24.96", "description": "CORRIDA; MODELO" },
+        { "id": "csv:f742119562a7652a#1", "date": "2026-03-20", "amount": "-50.00", "description": "Anuidade Exemplo - Parcela 1/12" },
+        { "id": "csv:467f3e70b21aa068#1", "date": "2026-03-20", "amount": "50.00", "description": "Estorno Tarifa" }
+      ]
+    }
+  ]
+}

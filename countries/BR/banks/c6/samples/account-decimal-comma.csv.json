@@ -1,0 +1,17 @@
+{
+  "accounts": [
+    {
+      "bank": "c6",
+      "id": null,
+      "type": "checking",
+      "transactions": [
+        { "id": "csv:f689ee3e5ce4c0a3#1", "date": "2026-03-04", "amount": "-23.80", "description": "Pix enviado - CAFÉ MODELO" },
+        { "id": "csv:21e6aa76b1d03d34#1", "date": "2026-03-05", "amount": "1800.00", "description": "TED recebida - CLIENTE EXEMPLO" },
+        { "id": "csv:7df31c7de75fa1bf#1", "date": "2026-03-06", "amount": "-1040.10", "description": "Pagamento de fatura - CARTÃO EXEMPLO" }
+      ],
+      "ignored": [
+        { "date": "2026-03-05", "amount": "", "description": "Saldo do dia", "reason": "balance" }
+      ]
+    }
+  ]
+}

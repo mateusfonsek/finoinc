@@ -1,0 +1,28 @@
+{
+  "name": "Mercado Pago",
+  "code": "323",
+  "namesInStatements": ["Mercado Pago"],
+  "layouts": [
+    {
+      "id": "mercado-pago-checking",
+      "file": "csv",
+      "kind": "checking",
+      "header": ["RELEASE_DATE", "TRANSACTION_TYPE", "REFERENCE_ID", "TRANSACTION_NET_AMOUNT", "PARTIAL_BALANCE"],
+      "columns": {
+        "date": "RELEASE_DATE",
+        "description": ["TRANSACTION_TYPE"],
+        "amount": "TRANSACTION_NET_AMOUNT",
+        "bankId": "REFERENCE_ID"
+      },
+      "dateFormat": "dd-mm-yyyy",
+      "decimal": ",",
+      "spending": "negative",
+      "status": "from public examples",
+      "sources": [
+        "https://github.com/aishiteirai/yipe-personal-finance/blob/HEAD/backend/src/test/resources/extratos/mercadopago.csv",
+        "https://github.com/hhenriqu/pulodogato/blob/HEAD/scripts/fixtures/mercadopago-conta.csv",
+        "https://github.com/YagoOliveira852/FinanceTracker/blob/HEAD/backend/tests/fixtures/csv_mercadopago/extrato.csv"
+      ]
+    }
+  ]
+}

@@ -36,6 +36,10 @@ _Avoid_: Format, mapping, template
 A line in a statement that reports a balance instead of a transaction.
 _Avoid_: Summary row, footer
 
+**Future line**:
+A line in a statement for something the bank expects but that has not happened yet.
+_Avoid_: Scheduled transaction, pending
+
 ### Bank support
 
 **Sample**:

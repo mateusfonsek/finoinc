@@ -1,0 +1,22 @@
+{
+  "accounts": [
+    {
+      "bank": "banco-do-brasil",
+      "id": null,
+      "type": "checking",
+      "transactions": [
+        { "id": "csv:de0878b3a2d42f27#1", "date": "2026-03-02", "amount": "-1007.59", "description": "Compra com Cartão - 01/03 13:39 MERCADO MODELO" },
+        { "id": "csv:22928b8e1c015168#1", "date": "2026-03-02", "amount": "1351.05", "description": "Pix - Recebido - 02/03 08:58 00000000000000 MARIA MODELO DA CONCEIÇÃO" },
+        { "id": "csv:2586cf907cb31c10#1", "date": "2026-03-05", "amount": "42.15", "description": "BB Rende Fácil - Rende Facil" },
+        { "id": "csv:b5e141e4ab6d091f#1", "date": "2026-03-06", "amount": "94.55", "description": "Movimento do Dia" },
+        { "id": "csv:b2db8feb1008ecf7#1", "date": "2026-03-10", "amount": "-133.80", "description": "Pagamento de Boleto - CONTA, LUZ EXEMPLO" }
+      ],
+      "ignored": [
+        { "date": "2026-02-27", "amount": "1500.00", "description": "Saldo Anterior", "reason": "balance" },
+        { "date": "00/00/0000", "amount": "1843.46", "description": "Saldo do dia", "reason": "balance" },
+        { "date": "2026-03-10", "amount": "0.00", "description": "Saldo do dia", "reason": "balance" },
+        { "date": "2026-03-31", "amount": "1846.36", "description": "S A L D O", "reason": "balance" }
+      ]
+    }
+  ]
+}

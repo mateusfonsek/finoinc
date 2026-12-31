@@ -1,0 +1,19 @@
+{
+  "accounts": [
+    {
+      "bank": "itau",
+      "id": null,
+      "type": "checking",
+      "transactions": [
+        { "id": "csv:833a77f0b9fa0484#1", "date": "2026-03-02", "amount": "-87.30", "description": "RSHOP-AÇOUGUE MOD-02/03" },
+        { "id": "csv:714ce33595da9b97#1", "date": "2026-03-05", "amount": "8500.00", "description": "SISPAG SALÁRIO EXEMPLO" },
+        { "id": "csv:b7352566f4ef89ec#1", "date": "2026-03-09", "amount": "-1032.50", "description": "TAR PACOTE EXEMPLO" }
+      ],
+      "ignored": [
+        { "date": "2026-02-27", "amount": "", "description": "SALDO ANTERIOR", "reason": "balance" },
+        { "date": "2026-03-05", "amount": "", "description": "SALDO DO DIA", "reason": "balance" },
+        { "date": "2026-03-31", "amount": "-", "description": "LANÇAMENTO FUTURO", "reason": "future" }
+      ]
+    }
+  ]
+}

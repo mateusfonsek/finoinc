@@ -2,5 +2,32 @@
   "name": "Banco do Brasil",
   "code": "001",
   "namesInStatements": ["Banco do Brasil"],
-  "balanceLines": ["Saldo Anterior", "Saldo do dia", "S A L D O"]
+  "balanceLines": ["Saldo Anterior", "Saldo do dia", "S A L D O"],
+  "layouts": [
+    {
+      "id": "banco-do-brasil-checking",
+      "file": "csv",
+      "kind": "checking",
+      "header": ["Data", "Lançamento", "Detalhes", "N° documento", "Valor", "Tipo Lançamento"],
+      "columns": {
+        "date": "Data",
+        "description": ["Lançamento", "Detalhes"],
+        "amount": "Valor",
+        "direction": "Tipo Lançamento"
+      },
+      "dateFormat": "dd/mm/yyyy",
+      "decimal": ",",
+      "direction": {
+        "in": ["Entrada"],
+        "out": ["Saída"]
+      },
+      "status": "from public examples",
+      "sources": [
+        "https://github.com/gustavoz65/Fyapp/blob/HEAD/backend/test/fixtures/bb_sample.csv",
+        "https://github.com/jcsouza-tech/extrato-api/blob/HEAD/src/test/resources/test-data/extrato-sucesso.csv",
+        "https://github.com/leogregianin/ofx-reader/blob/HEAD/tests/fixtures/csv/banco-brasil.csv",
+        "https://github.com/lucasherrerods/hds-finance/blob/HEAD/api/tests/samples/bancodobrasil-conta.csv"
+      ]
+    }
+  ]
 }

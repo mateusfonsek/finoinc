@@ -1,7 +1,9 @@
 import { normalizeTransactionText } from "$lib/ofx/normalize";
 import { computeSummary } from "$lib/statement/summary";
 import type { ParsedStatement, ParsedTransaction, SkippedRow } from "$lib/statement/types";
-import { words } from "$lib/banks";
+import { uniqueIds } from "$lib/statement/ids";
+import { isUnreadable } from "$lib/statement/skipped";
+import { bankWithKey, isBalanceLine, words } from "$lib/banks";
 import type { CsvTable } from "./read";
 
 /** How to read a CSV's rows. Columns are indexes into the header. */
@@ -19,14 +21,24 @@ export type CsvReading = {
     inflow?: number;
     outflow?: number;
     bankId?: number;
+    /** Says whether the money came in or went out. */
+    direction?: number;
   };
   dateFormat: "dd/mm/yyyy" | "dd-mm-yyyy" | "yyyy-mm-dd" | "mm/dd/yyyy";
-  /** The decimal mark every amount uses. Without it, each amount is guessed. */
-  decimal?: "," | ".";
+  /** The decimal mark every amount uses, or `either`. Without it, each amount
+   *  is guessed. */
+  decimal?: "," | "." | "either";
   /** Card bills list purchases as positive; flip them to spending. */
   invertSign: boolean;
   /** Descriptions of a card bill's payment: money in, whatever its sign. */
   payments?: string[];
+  /** What the `direction` column says for money in and for money out. */
+  direction?: { in: string[]; out: string[] };
+  /** Descriptions of what has not happened yet. */
+  futureLines?: string[];
+  /** How many columns a row may have. In one with more, an unquoted delimiter
+   *  pushed the amounts out of place. */
+  strictWidth?: number;
 };
 
 /** No row parsed: the mapping is wrong, and `column` says where. */
@@ -49,8 +61,12 @@ export class CsvMappingError extends Error {
  *
  * `decimal` says which mark the file uses. Then nothing is guessed, and an
  * amount written another way is refused instead of read a hundred times off.
+ * With `either`, so is one that both marks could explain (`1.234`).
  */
-export function parseAmount(raw: string, decimal?: "," | "."): string | null {
+export function parseAmount(raw: string, decimal?: CsvReading["decimal"]): string | null {
+  if (decimal === "either") {
+    return /^\D*\d{1,3}[.,]\d{3}\D*$/.test(raw) ? null : (parseAmount(raw, ",") ?? parseAmount(raw, "."));
+  }
   let s = raw.replace(/R\$/gi, "").replace(/\s/g, "");
   let negative = false;
   if (/^\(.*\)$/.test(s)) {
@@ -134,6 +150,8 @@ function rowAmount(row: string[], f: CsvReading): string | null {
     const cell = (i: number | undefined) => (i === undefined ? "" : (row[i] ?? "").trim());
     // A number that can't be read must not leave the other side to stand alone.
     if ([cell(c.inflow), cell(c.outflow)].some((v) => /\d/.test(v) && parseAmount(v, f.decimal) === null)) return null;
+    // Its sign would be dropped, and money out would become income.
+    if (f.decimal && /^\D*-/.test(cell(c.inflow)) && sideAmount(cell(c.inflow), f.decimal) !== null) return null;
     const inflow = sideAmount(cell(c.inflow), f.decimal);
     const outflow = sideAmount(cell(c.outflow), f.decimal);
     if (inflow === null && outflow === null) {
@@ -148,6 +166,16 @@ function rowAmount(row: string[], f: CsvReading): string | null {
   }
   if (amount !== null && f.invertSign) amount = negate(amount);
   return amount;
+}
+
+/** The row's amount with the sign the `direction` column gives it: banks may
+ *  write money out unsigned there. `null` when that column says neither, or
+ *  says money in for a negative amount. */
+function directed(amount: string, row: string[], f: CsvReading): string | null {
+  if (!f.direction || f.columns.direction === undefined) return amount;
+  const says = words(row[f.columns.direction] ?? "");
+  if (f.direction.out.some((w) => words(w) === says)) return amount.startsWith("-") ? amount : negate(amount);
+  return f.direction.in.some((w) => words(w) === says) && !amount.startsWith("-") ? amount : null;
 }
 
 /**
@@ -173,39 +201,79 @@ function rowInstallment(row: string[], f: CsvReading): string {
 
 /**
  * Turns a CSV into the statement the import preview reads. A row without a
- * valid date or amount (footers such as "Saldo final", blank cells) is left
- * out and reported, never fatal — unless every row fails, which means the
- * mapping itself is wrong.
+ * valid date or amount is left out and reported, never fatal — unless every row
+ * fails, which means the mapping itself is wrong. So are balance lines and what
+ * has not happened yet, which alone make a statement with no transactions.
  */
 export function parseCsv(table: CsvTable, reading: CsvReading): ParsedStatement {
   const transactions: ParsedTransaction[] = [];
   const skipped: SkippedRow[] = [];
+  const bank = bankWithKey(reading.bank);
   const payments = (reading.payments ?? []).map(words);
+  const futureLines = (reading.futureLines ?? []).map(words);
+  const { columns, strictWidth } = reading;
+  const cell = (row: string[], i: number | undefined) => (i === undefined ? "" : (row[i] ?? "").trim());
+  const rows = table.rows.map((row) => ({
+    row,
+    date: parseDate(cell(row, columns.date), reading.dateFormat),
+    id: cell(row, columns.bankId) || null,
+  }));
+  const ids =
+    strictWidth === undefined
+      ? rows.map((r) => r.id)
+      : uniqueIds(rows.map(({ row, date, id }) => ({ id, date: date ?? cell(row, columns.date) })));
   let anyDate = false;
-  table.rows.forEach((row, i) => {
+  let inFuture = false;
+  for (const [i, { row, date }] of rows.entries()) {
     const line = table.preamble + 2 + i;
-    const date = parseDate(row[reading.columns.date] ?? "", reading.dateFormat);
+    const written = cell(row, columns.date);
+    const description = rowDescription(row, reading);
+    const misplaced = strictWidth !== undefined && row.slice(strictWidth).some((v) => v.trim() !== "");
+    const read = misplaced ? null : rowAmount(row, reading);
+
+    // A line with nothing but a title has it in the first column.
+    const title = description === "" && !date;
+    const what = title ? written : description;
+    const leaveOut = (reason: "balance" | "future") =>
+      skipped.push({
+        date: title ? "" : (date ?? written),
+        amount: read ?? cell(row, columns.amount),
+        description: what,
+        reason,
+      });
+    if (isBalanceLine(bank, what)) {
+      leaveOut("balance");
+      continue;
+    }
+    const future = futureLines.includes(words(what));
+    // With no date it is the title of the lines below it.
+    if (future && !date) inFuture = true;
+    if (future || inFuture) {
+      leaveOut("future");
+      continue;
+    }
+
     if (!date) {
       skipped.push({ line, reason: "date" });
-      return;
+      continue;
     }
     anyDate = true;
-    let amount = rowAmount(row, reading);
+    let amount = read === null ? null : directed(read, row, reading);
     if (amount === null) {
       skipped.push({ line, reason: "amount" });
-      return;
+      continue;
     }
-    const description = rowDescription(row, reading);
     if (payments.includes(words(description))) amount = amount.replace("-", "");
-    const bankId = reading.columns.bankId !== undefined ? (row[reading.columns.bankId] ?? "").trim() : "";
     transactions.push({
-      fitid: bankId || null,
+      fitid: ids[i],
       date,
       amount,
       description: description + rowInstallment(row, reading),
     });
-  });
-  if (transactions.length === 0) throw new CsvMappingError(anyDate ? "amount" : "date");
+  }
+  if (transactions.length === 0 && (skipped.length === 0 || skipped.some(isUnreadable))) {
+    throw new CsvMappingError(anyDate ? "amount" : "date");
+  }
   return {
     account: {
       bank: reading.bank ?? "unknown",

@@ -1,0 +1,15 @@
+{
+  "accounts": [
+    {
+      "bank": "santander",
+      "id": null,
+      "type": "checking",
+      "transactions": [
+        { "id": "csv:1b5a7eec28ab39f8#1", "date": "2026-03-23", "amount": "-45.76", "description": "Pix enviado Padaria modelo" },
+        { "id": "csv:2b5eeea331589e89#1", "date": "2026-03-18", "amount": "-1000.00", "description": "Aplicacao cdb/rdb" },
+        { "id": "csv:7f45ba2165cea208#1", "date": "2026-03-16", "amount": "-86.10", "description": "Tarifa mensalidade pacote servicos Fevereiro / 2026" },
+        { "id": "csv:bf53f4bd42e688d8#1", "date": "2026-03-05", "amount": "3363.21", "description": "Pix recebido Maria modelo da conceição" }
+      ]
+    }
+  ]
+}

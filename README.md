@@ -8,7 +8,7 @@
 
 ### O dinheiro é seu. Os dados também.
 
-**Finanças pessoais para quem tem conta em banco brasileiro, guardadas no seu computador.**
+**Finanças pessoais guardadas no seu computador.**
 Sem nuvem. Sem conta. Sem telemetria. Um arquivo SQLite que é seu.
 
 <br>
@@ -27,7 +27,6 @@ Sem nuvem. Sem conta. Sem telemetria. Um arquivo SQLite que é seu.
 <br>
 
 <a href="https://mateusfonsek.github.io/finoinc/"><strong>Site</strong></a> ·
-<a href="#-quais-bancos-funcionam">Bancos</a> ·
 <a href="#-instalação">Instalação</a> ·
 <a href="#-o-que-ele-faz">O que ele faz</a> ·
 <a href="#-privacidade">Privacidade</a> ·
@@ -39,10 +38,9 @@ Sem nuvem. Sem conta. Sem telemetria. Um arquivo SQLite que é seu.
 
 <br>
 
-O Finoinc é um app de finanças pessoais para quem tem conta em banco brasileiro. Você exporta o
-extrato que o banco já oferece, de preferência em OFX, solta no app e revisa antes de salvar. O Finoinc
-marca o que você já importou, aponta os estornos que reconhece, aplica as suas regras e mostra o mês
-num painel.
+O Finoinc é um app de finanças pessoais. Você exporta o extrato que o banco já oferece, de preferência
+em OFX, solta no app e revisa antes de salvar. O Finoinc marca o que você já importou, aponta os
+estornos que reconhece, aplica as suas regras e mostra o mês num painel.
 
 Tudo fica num arquivo só, no seu computador. Você sabe onde ele está, pode copiar para onde quiser e
 abrir com qualquer cliente SQLite.
@@ -50,30 +48,6 @@ abrir com qualquer cliente SQLite.
 <br>
 
 ![Dashboard](docs/screenshots/pt/dashboard.png)
-
-<br>
-
-## 🏦 Quais bancos funcionam
-
-| | Conta | Cartão |
-|---|---|---|
-| Nubank | OFX, CSV | OFX, CSV |
-| Inter, C6 Bank | OFX, CSV | CSV |
-| Banco do Brasil, Itaú, Santander | OFX, CSV | — |
-| Bradesco, Caixa, Sicoob, Sicredi | OFX | — |
-| Mercado Pago | CSV | — |
-
-**Só a conta do Nubank em OFX já foi conferida com extratos baixados do banco. Os outros arquivos
-conhecemos por exemplos que outros projetos publicaram.** Devem funcionar, mas confira a primeira
-importação com o app do seu banco. O "—" quer dizer que não achamos exemplos suficientes para afirmar
-nada. A [tabela dos bancos](docs/banks.md) traz a situação atual de cada arquivo e de onde veio a
-informação.
-
-- **Seu banco não está na lista?** O OFX dele ainda pode ser lido, porque o leitor é o mesmo para todos.
-- **O que o Finoinc não faz:** não se conecta ao banco nem usa Open Finance, e não lê PDF nem Excel.
-- **Você pode ajudar.** Um comando confere o extrato do seu banco
-  [sem o arquivo sair do seu computador](CONTRIBUTING.md#conferindo-o-seu-banco). Também dá para
-  [acrescentar um banco](CONTRIBUTING.md#acrescentando-um-banco).
 
 <br>
 

@@ -92,21 +92,6 @@ describe("the two pages", () => {
   });
 });
 
-/** Bank names and what the README's short table says of each: `[account, card]`. */
-function shortTable(readme: string) {
-  const rows = [...readme.matchAll(/^\| ([^|*`]+?) \| ((?:OFX|CSV|, )+|—) \| ((?:OFX|CSV|, )+|—) \|$/gm)];
-  return Object.fromEntries(rows.flatMap(([, names, account, card]) => names.split(", ").map((name) => [name, [account, card]])));
-}
-
-describe.each(["README.md", "README.en.md"])("the short table in %s", (path) => {
-  it("lists every bank with the files there are examples of", () => {
-    const files = (b: ReturnType<typeof readBanks>[number], kind: string) =>
-      ["ofx", "csv"].filter((file) => b.layouts?.some((l) => l.kind === kind && l.file === file)).join(", ").toUpperCase() || "—";
-    const expected = Object.fromEntries(readBanks().map((b) => [b.name, [files(b, "checking"), files(b, "credit_card")]]));
-    expect(shortTable(readFileSync(join(ROOT, path), "utf-8"))).toEqual(expected);
-  });
-});
-
 it.each(["pt", "en"])("the site in %s names every bank", (language) => {
   const { body } = JSON.parse(readFileSync(join(ROOT, `site/src/i18n/${language}.json`), "utf-8")).banks;
   expect(readBanks().map((b) => b.name).filter((name) => !body.includes(name))).toEqual([]);

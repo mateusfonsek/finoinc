@@ -8,7 +8,7 @@
 
 ### Your money. Your data too.
 
-**Personal finance for people who bank in Brazil, kept on your own computer.**
+**Personal finance, kept on your own computer.**
 No cloud. No account. No telemetry. One SQLite file you own.
 
 <br>
@@ -27,7 +27,6 @@ No cloud. No account. No telemetry. One SQLite file you own.
 <br>
 
 <a href="https://mateusfonsek.github.io/finoinc/en/"><strong>Website</strong></a> ·
-<a href="#-which-banks-work">Banks</a> ·
 <a href="#-install">Install</a> ·
 <a href="#-what-it-does">What it does</a> ·
 <a href="#-privacy--the-actual-claim">Privacy</a> ·
@@ -39,11 +38,9 @@ No cloud. No account. No telemetry. One SQLite file you own.
 
 <br>
 
-Finoinc is a personal finance app for people who bank in Brazil. Export the statement your bank
-already offers, preferably as OFX, drop it in, and review it before anything is saved. Finoinc marks
+Finoinc is a personal finance app. Export the statement your bank already offers, preferably as OFX, drop it in, and review it before anything is saved. Finoinc marks
 what you already have, points out the refunds it recognizes, applies your rules and lays the month out on
-a dashboard. The interface is in Portuguese or English; the currency and the rules are Brazilian
-either way.
+a dashboard. The interface is in Portuguese or English.
 
 Everything lives in one file on your computer. You know exactly where it is, you can copy
 it anywhere, and any SQLite client can open it.
@@ -51,30 +48,6 @@ it anywhere, and any SQLite client can open it.
 <br>
 
 ![Dashboard](docs/screenshots/en/dashboard.png)
-
-<br>
-
-## 🏦 Which banks work
-
-| | Account | Card |
-|---|---|---|
-| Nubank | OFX, CSV | OFX, CSV |
-| Inter, C6 Bank | OFX, CSV | CSV |
-| Banco do Brasil, Itaú, Santander | OFX, CSV | — |
-| Bradesco, Caixa, Sicoob, Sicredi | OFX | — |
-| Mercado Pago | CSV | — |
-
-**Only the Nubank account in OFX has been checked against statements downloaded from the bank. We know
-the other files from examples other projects published.** They should work, but check the first import
-against your bank's app. The "—" means we did not find enough examples to say anything. The
-[bank table](docs/banks.en.md) has where each file stands today and where the information came from.
-
-- **Bank not listed?** Its OFX may still be read, because the reader is the same for every bank.
-- **What Finoinc doesn't do:** it doesn't connect to your bank or use Open Finance, and it doesn't read
-  PDF or Excel files.
-- **You can help.** One command checks your bank's statement
-  [without the file leaving your computer](CONTRIBUTING.en.md#checking-your-bank). You can also
-  [add a bank](CONTRIBUTING.en.md#adding-a-bank).
 
 <br>
 

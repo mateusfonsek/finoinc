@@ -5,10 +5,10 @@
 //! - `locales/<code>/` — interface text and category names, so a new language is
 //!   "copy a folder + translate JSON", no code edits.
 //!
-//! Both are loaded at startup from the bundled resources dir and kept together
-//! in [`LocaleState`]. Whatever can't be read there (e.g. `cargo test`, or a
-//! broken bundle) falls back to the copy embedded at compile time, so the app
-//! always has valid data.
+//! The country is compiled into the binary. The language is loaded at startup
+//! from the bundled resources dir; when it can't be read there (e.g. `cargo
+//! test`, or a broken bundle) we fall back to the `pt-BR` one embedded at
+//! compile time, so the app always has valid text. [`LocaleState`] keeps both.
 
 #[cfg(test)]
 mod contract;
@@ -210,8 +210,9 @@ impl Country {
         })
     }
 
-    /// Load a country from `countries/<code>/` on disk. Reads its own three
-    /// files by name, so anything else in the folder is ignored.
+    /// Load any country in `countries/`, for the contract test. Reads its own
+    /// three files by name, so anything else in the folder is ignored.
+    #[cfg(test)]
     pub fn load_from_dir(dir: &Path) -> AppResult<Country> {
         Self::from_parts(
             &std::fs::read_to_string(dir.join("manifest.json"))?,
@@ -220,7 +221,11 @@ impl Country {
         )
     }
 
-    fn embedded_br() -> Country {
+    /// The country the app uses. Compiled in rather than bundled as resources:
+    /// there is nothing to pick at runtime, no file that can land in the wrong
+    /// place unnoticed, and the bank samples beside these files stay out of the
+    /// packaged app.
+    fn brazil() -> Country {
         Self::from_parts(
             include_str!("../../../countries/BR/manifest.json"),
             include_str!("../../../countries/BR/categories.json"),
@@ -288,7 +293,7 @@ impl LocalePack {
     #[cfg(test)]
     pub fn embedded_pt_br() -> LocalePack {
         LocalePack {
-            country: Country::embedded_br(),
+            country: Country::brazil(),
             language: Language::embedded_pt_br(),
         }
     }
@@ -310,7 +315,6 @@ impl LocalePack {
     }
 }
 
-const COUNTRY: &str = "BR";
 const DEFAULT_LOCALE: &str = "pt-BR";
 const ACTIVE_FILE: &str = "active_locale";
 
@@ -330,41 +334,27 @@ fn write_active_locale(data_dir: &Path, code: &str) -> AppResult<()> {
     Ok(())
 }
 
-/// Loads `dir`, or the embedded copy when the folder is missing or unreadable.
-fn load_or_embedded<T>(
-    dir: Option<PathBuf>,
-    load: fn(&Path) -> AppResult<T>,
-    embedded: fn() -> T,
-) -> T {
-    let Some(dir) = dir else {
-        return embedded();
-    };
-    load(&dir).unwrap_or_else(|e| {
-        // The path in the text is not ornament: without it this warning said
-        // only "No such file or directory" and passed for a dev quirk for a
-        // long time, while in truth the on-disk pack never loaded because the
-        // files were being bundled one level to the side.
-        eprintln!(
-            "[finoinc] failed to load {}: {e}; using the embedded copy",
-            dir.display()
-        );
-        embedded()
-    })
-}
-
-/// The country's data plus the language `code`, both from `resources`.
+/// The country plus the language `code` from `resources/locales/<code>`,
+/// falling back to the embedded pt-BR when the folder is missing or unreadable.
 pub(crate) fn load_pack(resources: Option<&Path>, code: &str) -> LocalePack {
+    let language = resources.and_then(|root| {
+        let dir = root.join("locales").join(code);
+        Language::load_from_dir(&dir)
+            // The path in the text is not ornament: without it this warning said
+            // only "No such file or directory" and passed for a dev quirk for a
+            // long time, while in truth the on-disk pack never loaded because the
+            // files were being bundled one level to the side.
+            .inspect_err(|e| {
+                eprintln!(
+                    "[finoinc] language '{code}' failed to load from {}: {e}; using embedded pt-BR",
+                    dir.display()
+                )
+            })
+            .ok()
+    });
     LocalePack {
-        country: load_or_embedded(
-            resources.map(|r| r.join("countries").join(COUNTRY)),
-            Country::load_from_dir,
-            Country::embedded_br,
-        ),
-        language: load_or_embedded(
-            resources.map(|r| r.join("locales").join(code)),
-            Language::load_from_dir,
-            Language::embedded_pt_br,
-        ),
+        country: Country::brazil(),
+        language: language.unwrap_or_else(Language::embedded_pt_br),
     }
 }
 
@@ -428,14 +418,12 @@ pub fn set_active_locale(
 mod tests {
     use super::*;
 
-    const BUNDLED: [&str; 2] = ["countries", "locales"];
-
     fn repo_root() -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("..")
     }
 
-    /// Countries and locales must be bundled EXACTLY where [`load_pack`] looks:
-    /// `<resources>/countries` and `<resources>/locales`.
+    /// Locales must be bundled EXACTLY where [`load_pack`] looks:
+    /// `<resources>/locales`.
     ///
     /// This test exists because of a bug that went unnoticed for so long that the
     /// fallback hid it perfectly. The config was a LIST with a path escaping the
@@ -452,7 +440,7 @@ mod tests {
     /// `.json` files of `pt-BR/` would collide at the root and a second locale
     /// would overwrite the first.
     #[test]
-    fn data_is_bundled_where_the_app_looks_for_it() {
+    fn locales_are_bundled_where_the_app_looks_for_them() {
         let cfg: serde_json::Value =
             serde_json::from_str(include_str!("../../tauri.conf.json")).unwrap();
         let resources = &cfg["bundle"]["resources"];
@@ -463,13 +451,10 @@ mod tests {
              derives the destination from the source and `..` becomes `_up_`. \
              Got: {resources}"
         );
-        for dir in BUNDLED {
-            assert_eq!(
-                resources[format!("../{dir}")],
-                dir,
-                "the {dir} directory must land in <resources>/{dir}"
-            );
-        }
+        assert_eq!(
+            resources["../locales"], "locales",
+            "the locales directory must land in <resources>/locales"
+        );
         for (src, _) in resources.as_object().unwrap() {
             assert!(
                 !src.contains('*'),
@@ -479,7 +464,7 @@ mod tests {
     }
 
     /// `tauri.<os>.conf.json` is merged over the main config, so a `resources`
-    /// there could move or drop the data on that system alone.
+    /// there could move or drop the languages on that system alone.
     #[test]
     fn no_platform_config_overrides_the_bundled_resources() {
         for (os, raw) in [
@@ -495,36 +480,43 @@ mod tests {
     }
 
     /// The two tests above read the config; this one reads what Tauri did with
-    /// it. `tauri-build` stages the resources in the target folder with the same mapping the bundler uses, so a file that lands
-    /// elsewhere is missing from this folder.
+    /// it. `tauri-build` stages the resources in the target folder with the
+    /// mapping the bundler uses, so a file that lands elsewhere is missing there.
     #[test]
-    fn staged_resources_hold_every_country_and_language() {
+    fn staged_resources_hold_every_language() {
         // How deep the test binary sits depends on the Cargo version, so look
-        // upwards. Stop at the crate: the source folders are just above it.
+        // upwards. Stop at the crate: the source folder is just above it.
         let exe = std::env::current_exe().unwrap();
-        let resources = exe
+        let staged = exe
             .ancestors()
             .take_while(|dir| !Path::new(env!("CARGO_MANIFEST_DIR")).starts_with(dir))
-            .find(|dir| BUNDLED.iter().all(|name| dir.join(name).is_dir()))
-            .unwrap_or_else(|| panic!("no staged {BUNDLED:?} above {}", exe.display()));
+            .map(|dir| dir.join("locales"))
+            .find(|dir| dir.is_dir())
+            .unwrap_or_else(|| panic!("no staged locales above {}", exe.display()));
 
-        let folders = |dir: &str| -> Vec<PathBuf> {
-            let found: Vec<PathBuf> = std::fs::read_dir(repo_root().join(dir))
-                .unwrap()
-                .flatten()
-                .filter(|e| e.path().is_dir())
-                .map(|e| resources.join(dir).join(e.file_name()))
-                .collect();
-            assert!(!found.is_empty(), "no folder under {dir}/");
-            found
-        };
-        for dir in folders("countries") {
-            Country::load_from_dir(&dir)
-                .unwrap_or_else(|e| panic!("{} is not bundled: {e}", dir.display()));
+        for entry in std::fs::read_dir(repo_root().join("locales")).unwrap().flatten() {
+            if entry.path().is_dir() {
+                Language::load_from_dir(&staged.join(entry.file_name()))
+                    .unwrap_or_else(|e| panic!("{:?} is not bundled: {e}", entry.file_name()));
+            }
         }
-        for dir in folders("locales") {
-            Language::load_from_dir(&dir)
-                .unwrap_or_else(|e| panic!("{} is not bundled: {e}", dir.display()));
+    }
+
+    /// The country must be in the app even when no resource can be read, and
+    /// `countries/` must not be bundled: it holds samples of bank statements.
+    #[test]
+    fn the_country_ships_inside_the_binary() {
+        for resources in [None, Some(Path::new("/nonexistent"))] {
+            let country = load_pack(resources, "en-US").country;
+            assert_eq!(country.manifest.code, "BR");
+            assert_eq!(country.manifest.currency.code, "BRL");
+            assert!(country.rules.seed_rules.iter().any(|r| r.pattern == "IFOOD"));
+        }
+
+        let cfg: serde_json::Value =
+            serde_json::from_str(include_str!("../../tauri.conf.json")).unwrap();
+        for (src, _) in cfg["bundle"]["resources"].as_object().unwrap() {
+            assert!(!src.contains("countries"), "{src} would ship bank samples");
         }
     }
 

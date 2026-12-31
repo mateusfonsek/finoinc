@@ -11,6 +11,7 @@ countries/
     manifest.json   ← currency, first day of the week, tax id (regex + lookup provider)
     categories.json ← default categories: key, colour, kind (names are in locales/)
     rules.json      ← activity code → category map, seed rules, description normalization, reversals
+    banks/          ← how to recognize each bank, with made-up samples (see its README)
 ```
 
 **Brazil is the only country, and the app always uses it.** There is no selector, because
@@ -22,7 +23,7 @@ of its folder and samples from its banks; a way to choose it comes with that con
 Open an issue first, so we can agree on how the app will offer it.
 
 1. **Copy** `BR/` to a folder named after your country's two-letter code, e.g. `PT/`.
-   Nothing registers it: the app bundle and the contract test pick up every folder here.
+   Nothing registers it: the contract test checks every folder here.
 2. **`manifest.json`**
    - `code`: the folder name.
    - `currency`: the ISO code, and the `Intl` locale that writes money the way your banks do.
@@ -48,11 +49,12 @@ Open an issue first, so we can agree on how the app will offer it.
      `quoted_merchant` — and supplies the prefix, the window in days and the two roles
      (`reversal`/`reversed`, `refund`/`refunded`). Phases run in order, and an earlier one
      wins a contested transaction. An empty list disables detection.
-5. **Try it.** To run the app with your country, point `COUNTRY` in
-   `src-tauri/src/locale/mod.rs` and the two imports in `src/lib/country.ts` at your folder.
+5. **Try it.** To run the app with your country, point the paths in
+   `Country::brazil` (`src-tauri/src/locale/mod.rs`) and the two imports in
+   `src/lib/country.ts` at your folder.
    Leave that out of the pull request.
-6. **Samples.** Add made-up statements with the exact structure your banks export. Never
-   commit a real statement.
+6. **Samples.** Add each bank to `banks/`, as [Brazil does](BR/banks/README.md), with
+   made-up statements in the exact structure it exports. Never commit a real statement.
 
 Ship what you can verify and leave the rest empty: each empty field turns off one feature
 and nothing else.

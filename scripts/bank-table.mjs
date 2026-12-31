@@ -15,7 +15,7 @@ const BANKS = join(ROOT, "countries/BR/banks");
 
 /** Where each language's page is.
  *  @type {Record<string, string>} */
-export const PAGES = { "pt-BR": "docs/banks.pt-BR.md", en: "docs/banks.md" };
+export const PAGES = { "pt-BR": "docs/banks.md", en: "docs/banks.en.md" };
 
 const COLUMNS = [
   { kind: "checking", file: "ofx" },
@@ -28,7 +28,7 @@ const COLUMNS = [
  *  @type {Record<string, Record<string, string>>} */
 const TEXT = {
   "pt-BR": {
-    other: '<sub><a href="banks.md">🇺🇸 Read in English</a></sub>',
+    other: '<sub><a href="banks.en.md">Read in English</a></sub>',
     title: "Quais bancos funcionam",
     intro:
       "O que o Finoinc lê de cada banco, e como sabemos. Prefira o OFX quando o banco oferecer: é um formato padrão e já diz de qual conta é.",
@@ -45,18 +45,18 @@ const TEXT = {
     dueMeans:
       "**Precisa de nova conferência**: confirmado há mais de seis meses, e o banco pode ter mudado o arquivo. Marcas calculadas em {date}.",
     examplesMeans:
-      "**Por exemplos públicos**: deve funcionar. Conhecemos o arquivo por exemplos que outros projetos publicaram, e ninguém conferiu ainda com um extrato baixado do banco.",
+      "**Por exemplos públicos**: deve funcionar. Conhecemos o arquivo por exemplos que outros projetos publicaram, e ninguém conferiu ainda com um extrato baixado do banco. Se você tem conta nele, [ajude a conferir](../CONTRIBUTING.md#conferindo-o-seu-banco): o extrato não sai do seu computador.",
     notAvailableMeans: "**Não disponível**: uma fonte mostra que o banco não oferece esse arquivo.",
     unknownMeans:
       "**Sem amostra ainda**: não sabemos. Não achamos exemplos suficientes para dizer se o banco oferece o arquivo ou se o Finoinc o lê.",
     missing:
-      "**Seu banco não está aqui?** O OFX dele ainda pode ser lido, porque o leitor é o mesmo para todos. Um CSV que não está na tabela não é reconhecido. Para acrescentar um banco, veja [como fazer](../countries/BR/banks/README.md) (em inglês).",
+      "**Seu banco não está aqui?** O OFX dele ainda pode ser lido, porque o leitor é o mesmo para todos. Um CSV que não está na tabela não é reconhecido. Veja [como acrescentar um banco](../CONTRIBUTING.md#acrescentando-um-banco).",
     sources: "De onde vem cada informação",
     source: "fontes",
     again: "conferir de novo depois de {date}",
   },
   en: {
-    other: '<sub><a href="banks.pt-BR.md">🇧🇷 Leia em português</a></sub>',
+    other: '<sub><a href="banks.md">Leia em português</a></sub>',
     title: "Which banks work",
     intro:
       "What Finoinc reads from each bank, and how we know. Prefer OFX when your bank offers it: it is a standard format and names its own account.",
@@ -73,12 +73,12 @@ const TEXT = {
     dueMeans:
       "**Due for another check**: confirmed more than six months ago, and the bank may have changed the file. Marks computed on {date}.",
     examplesMeans:
-      "**From public examples**: should work. We know the file from examples other projects published, and nobody has checked it against a statement downloaded from the bank yet.",
+      "**From public examples**: should work. We know the file from examples other projects published, and nobody has checked it against a statement downloaded from the bank yet. If you bank there, [help check it](../CONTRIBUTING.en.md#checking-your-bank): the statement does not leave your computer.",
     notAvailableMeans: "**Not available**: a source shows the bank does not offer this file.",
     unknownMeans:
       "**No sample yet**: we don't know. We haven't found enough examples to say whether the bank offers the file or Finoinc reads it.",
     missing:
-      "**Your bank is not here?** Its OFX may still be read, because the reader is the same for every bank. A CSV that is not in the table is not recognized. To add a bank, see [how to](../countries/BR/banks/README.md).",
+      "**Your bank is not here?** Its OFX may still be read, because the reader is the same for every bank. A CSV that is not in the table is not recognized. See [how to add a bank](../CONTRIBUTING.en.md#adding-a-bank).",
     sources: "Where each answer comes from",
     source: "sources",
     again: "check again after {date}",

@@ -2,6 +2,9 @@ name: Feature request
 description: Suggest something the app should do.
 labels: [enhancement]
 body:
+  - type: markdown
+    attributes:
+      value: Pode escrever em português. / Portuguese or English, as you prefer.
   - type: textarea
     id: problem
     attributes:
@@ -19,4 +22,4 @@ body:
     attributes:
       label: Local-first
       options:
-        - label: This works without sending data off the Mac, or the network part is opt-in.
+        - label: This works without sending data off the computer, or the network part is opt-in.

@@ -21,13 +21,53 @@ test("en and pt carry exactly the same keys", () => {
   assert.deepEqual(flatKeys(json("src/i18n/pt.json")), flatKeys(json("src/i18n/en.json")));
 });
 
-test("build writes both languages and the 404 page", () => {
+const built = () => {
   const out = mkdtempSync(join(tmpdir(), "finoinc-site-"));
   build(out);
-  assert.match(readFileSync(join(out, "index.html"), "utf8"), /<html lang="en"/);
-  assert.match(readFileSync(join(out, "pt/index.html"), "utf8"), /<html lang="pt-BR"/);
-  assert.ok(existsSync(join(out, "404.html")));
-  assert.doesNotMatch(readFileSync(join(out, "pt/index.html"), "utf8"), /\{\{/);
+  return (path) => readFileSync(join(out, path), "utf8");
+};
+
+test("the site opens in Portuguese, with English under en/ and a 404 page", () => {
+  const page = built();
+  assert.match(page("index.html"), /<html lang="pt-BR"/);
+  assert.match(page("en/index.html"), /<html lang="en"/);
+  assert.match(page("404.html"), /<html lang="pt-BR"/);
+  for (const path of ["index.html", "en/index.html", "pt/index.html", "404.html"]) assert.doesNotMatch(page(path), /\{\{/);
+});
+
+test("search engines get one address per language, and each page names both", () => {
+  const page = built();
+  const SITE = "https://mateusfonsek.github.io/finoinc/";
+  assert.match(page("index.html"), new RegExp(`rel="canonical" href="${SITE}"`));
+  assert.match(page("en/index.html"), new RegExp(`rel="canonical" href="${SITE}en/"`));
+  for (const path of ["index.html", "en/index.html"]) {
+    assert.match(page(path), new RegExp(`hreflang="pt-BR" href="${SITE}"`));
+    assert.match(page(path), new RegExp(`hreflang="en" href="${SITE}en/"`));
+    // Neither Portuguese nor English: English is the likelier second language.
+    assert.match(page(path), new RegExp(`hreflang="x-default" href="${SITE}en/"`));
+  }
+});
+
+test("links to the old Portuguese address still arrive", () => {
+  const old = built()("pt/index.html");
+  assert.match(old, /http-equiv="refresh" content="0; url=\.\.\/"/);
+  assert.match(old, /rel="canonical" href="https:\/\/mateusfonsek\.github\.io\/finoinc\/"/);
+  assert.match(old, /<a href="\.\.\/">/);
+});
+
+test("each language shares its own picture", () => {
+  const page = built();
+  assert.match(page("index.html"), /property="og:image" content="[^"]+\/assets\/og-image\.png"/);
+  assert.match(page("en/index.html"), /property="og:image" content="[^"]+\/assets\/og-image-en\.png"/);
+});
+
+test("both languages link to the bank table and to how to check a bank", () => {
+  const page = built();
+  const REPO = "https://github.com/MateusFonseK/finoinc/blob/main/";
+  assert.ok(page("index.html").includes(`href="${REPO}docs/banks.md"`));
+  assert.ok(page("index.html").includes(`href="${REPO}CONTRIBUTING.md#conferindo-o-seu-banco"`));
+  assert.ok(page("en/index.html").includes(`href="${REPO}docs/banks.en.md"`));
+  assert.ok(page("en/index.html").includes(`href="${REPO}CONTRIBUTING.en.md#checking-your-bank"`));
 });
 
 test("every local link in the built site resolves", () => {
@@ -124,7 +164,7 @@ test("phones_get_no_desktop_package", () => {
 test("the download button works without JavaScript and every OS is linked", () => {
   const out = mkdtempSync(join(tmpdir(), "finoinc-site-"));
   build(out);
-  const html = readFileSync(join(out, "index.html"), "utf8");
+  const html = readFileSync(join(out, "en/index.html"), "utf8");
   const cta = html.match(/<a\b[^>]*\sdata-download\b[^>]*>/)[0];
   assert.match(cta, /href="https:\/\/github\.com\/MateusFonseK\/finoinc\/releases\/latest"/);
   for (const file of ["Finoinc_universal.dmg", "Finoinc_x64-setup.exe", "Finoinc_amd64.AppImage", "Finoinc_amd64.deb"]) {

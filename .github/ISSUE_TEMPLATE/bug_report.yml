@@ -5,6 +5,8 @@ body:
   - type: markdown
     attributes:
       value: |
+        Pode escrever em português. Nunca cole linhas, valores ou números de conta de um extrato real: esta issue é pública.
+
         Never paste real statement lines, amounts or account numbers here — this issue is public.
         Replace them with made-up values. Security problems go to the [private report](https://github.com/MateusFonseK/finoinc/security/advisories/new) instead.
   - type: textarea
@@ -49,5 +51,5 @@ body:
     attributes:
       label: Language
       options:
-        - pt-BR
-        - en-US
+        - Português (Brasil)
+        - English

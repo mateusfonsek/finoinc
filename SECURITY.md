@@ -27,7 +27,7 @@ you turn them on, so watch the repository's releases if you want to hear about a
 The claims the app makes are the security boundary:
 
 - **No network by default.** Any request the app makes that the
-  [privacy table](README.md#-privacy--the-actual-claim) does not list.
+  [privacy table](README.en.md#-privacy--the-actual-claim) does not list.
 - **Updates.** The app must refuse any update package its built-in public key does not
   verify.
 - **The MCP server.** It must be reachable only from `127.0.0.1`, must refuse
@@ -43,7 +43,7 @@ The claims the app makes are the security boundary:
 ## What is out of scope
 
 - The Gatekeeper and SmartScreen warnings on first launch: the app is not notarized or
-  code-signed, and that is documented in the [install steps](README.md#-install).
+  code-signed, and that is documented in the [install steps](README.en.md#-install).
 - Another process running as your user on the same computer. It can already read the
   database file directly, so the MCP server having no token is a deliberate
   trade, not a vulnerability.

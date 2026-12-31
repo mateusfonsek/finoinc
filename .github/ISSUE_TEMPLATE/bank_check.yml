@@ -6,13 +6,14 @@ body:
   - type: markdown
     attributes:
       value: |
-        **Never attach a statement or paste its lines, not even with the names changed.** This issue is public.
         **Nunca anexe um extrato nem cole linhas dele, nem com os nomes trocados.** Esta issue é pública.
+        **Never attach a statement or paste its lines, not even with the names changed.** This issue is public.
 
+        Se foi o Finoinc que abriu esta página, o relatório já está preenchido: responda o resto e envie. Pode escrever em português.
         If Finoinc opened this page, the report is already filled in: answer the rest and submit.
-        Se foi o Finoinc que abriu esta página, o relatório já está preenchido: responda o resto e envie.
 
-        Otherwise, run `pnpm bank:check "path/to/statement.ofx"` as the [guide](https://github.com/MateusFonseK/finoinc/blob/main/CONTRIBUTING.md#checking-your-bank) explains ([em português](https://github.com/MateusFonseK/finoinc/blob/main/CONTRIBUTING.pt-BR.md#conferindo-o-seu-banco)). The file does not leave your computer.
+        Senão, rode `pnpm bank:check "caminho/do/extrato.ofx"`, como explica o [guia](https://github.com/MateusFonseK/finoinc/blob/main/CONTRIBUTING.md#conferindo-o-seu-banco). O arquivo não sai do seu computador.
+        Otherwise, run `pnpm bank:check "path/to/statement.ofx"` as the [guide](https://github.com/MateusFonseK/finoinc/blob/main/CONTRIBUTING.en.md#checking-your-bank) explains. The file does not leave your computer.
   - type: input
     id: bank
     attributes:

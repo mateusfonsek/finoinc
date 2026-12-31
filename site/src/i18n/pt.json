@@ -1,12 +1,13 @@
 {
   "meta": {
-    "title": "Finoinc — Finanças pessoais que ficam com você",
-    "description": "Finanças pessoais grátis e open source pro macOS, Windows e Linux. Importe o extrato OFX do seu banco, categorize com regras e guarde tudo num arquivo SQLite que é seu.",
+    "title": "Finoinc — Finanças pessoais para quem tem conta no Brasil",
+    "description": "Finanças pessoais, grátis e open source, para macOS, Windows e Linux. Importe o extrato OFX do seu banco brasileiro, ou os CSVs que o app conhece, e guarde tudo num arquivo no seu computador.",
     "og_locale": "pt_BR"
   },
   "nav": {
     "skip": "Pular para o conteúdo",
     "features": "Recursos",
+    "banks": "Bancos",
     "privacy": "Privacidade",
     "ai": "IA",
     "github": "GitHub",
@@ -15,9 +16,9 @@
     "lang_switch": "Read in English"
   },
   "hero": {
-    "eyebrow": "Grátis e open source",
+    "eyebrow": "Grátis e open source, feito no Brasil",
     "title": "O dinheiro é seu.<br>Os dados também.",
-    "subtitle": "Finanças pessoais que ficam com você. Sem nuvem, sem conta.",
+    "subtitle": "Finanças pessoais para quem tem conta em banco brasileiro. Sem nuvem, sem conta para criar.",
     "cta": "Baixar grátis",
     "secondary": "Ver no GitHub",
     "cta_mac": "Baixar pro macOS",
@@ -41,7 +42,7 @@
     "steps": {
       "import": {
         "title": "Você revisa antes de salvar",
-        "body": "Arraste o .ofx, abra pelo gerenciador de arquivos ou deixe o app observando uma pasta. Duplicatas vêm marcadas e desmarcadas, estornos aparecem junto da compra, e nada é gravado até você confirmar.",
+        "body": "Arraste o .ofx, abra pelo gerenciador de arquivos ou deixe o app observando uma pasta. Duplicatas vêm marcadas e desmarcadas para importar, os estornos que ele reconhece aparecem em par com a compra, e nada é gravado até você confirmar.",
         "alt": "A revisão da importação, com linhas duplicadas marcadas e um estorno pareado com a compra"
       },
       "rules": {
@@ -51,13 +52,13 @@
       },
       "suggestions": {
         "title": "Ele mostra as regras que faltam",
-        "body": "O Finoinc acha os gastos recorrentes que caíram sem categoria e já preenche a regra. Você escolhe a categoria: o app aponta o padrão, nunca adivinha o que ele significa.",
+        "body": "O Finoinc acha os gastos repetidos que caíram sem categoria e já preenche a regra. Você escolhe a categoria: o app aponta o padrão, nunca adivinha o que ele significa.",
         "alt": "Sugestões de regra para gastos recorrentes sem categoria"
       },
       "dashboard": {
         "title": "Um mês que dá pra ler",
         "body": "Renda, gastos, saldo, gastos por categoria e de onde vem a sua renda. Transferência entre suas contas nunca conta duas vezes, e investimento tem painel próprio.",
-        "alt": "O dashboard com os totais do mês, a rosca de categorias e onze meses de tendência"
+        "alt": "O dashboard com os totais do mês, os gastos por categoria e as fontes de renda"
       },
       "calendar": {
         "title": "Contas no calendário, não na cabeça",
@@ -69,15 +70,23 @@
   "flow": {
     "kicker": "Como funciona",
     "title": "Do arquivo do banco a respostas claras.",
-    "body": "Seu banco já exporta OFX. O Finoinc faz o resto.",
+    "body": "Exporte em OFX sempre que o banco oferecer: é um formato padrão e já diz de qual conta é. CSV também entra, quando o Finoinc conhece o arquivo daquele banco. Não há colunas para explicar.",
     "s1_title": "Exporte o .ofx",
-    "s1_body": "O arquivo de extrato que o seu banco já oferece.",
+    "s1_body": "O arquivo de extrato que o seu banco já oferece, no site ou no app.",
     "s2_title": "Revise",
-    "s2_body": "Duplicatas e estornos já vêm marcados. Nada é salvo até você confirmar.",
+    "s2_body": "O que você já tem vem marcado, e o que não deu para ler aparece com o motivo. Nada é salvo até você confirmar.",
     "s3_title": "As regras organizam",
     "s3_body": "O que bate com uma regra cai na categoria certa; o que não bate, você ensina num clique.",
     "s4_title": "Um arquivo seu",
     "s4_body": "finoinc.db, SQLite puro. Faça backup, leve, abra onde quiser."
+  },
+  "banks": {
+    "kicker": "Bancos",
+    "title": "Quais bancos funcionam.",
+    "body": "Banco do Brasil, Bradesco, C6 Bank, Caixa, Inter, Itaú, Mercado Pago, Nubank, Santander, Sicoob e Sicredi. Nem todos com OFX e CSV; fatura de cartão, só de Nubank, Inter e C6 Bank.",
+    "evidence": "Conhecemos esses arquivos por exemplos públicos. Até 31 de dezembro de 2026, nenhum foi confirmado com um extrato baixado do banco. A tabela mostra a situação de cada um. PDF, Excel e Open Finance não são lidos.",
+    "table": "Ver a tabela dos bancos",
+    "check": "Confira o seu banco, sem enviar o extrato"
   },
   "privacy": {
     "kicker": "Privacidade",
@@ -92,7 +101,11 @@
     "r2": "Servidor MCP ligado",
     "r2v": "Nunca chama ninguém. Só escuta em 127.0.0.1",
     "r3": "Consulta de CNPJ (desligada por padrão)",
-    "r3v": "Só os dígitos do CNPJ, pra BrasilAPI, depois que você liga"
+    "r3v": "Só os dígitos do CNPJ, pra BrasilAPI, depois que você liga",
+    "r4": "Verificar atualizações (automático desligado por padrão)",
+    "r4v": "Lê um arquivo do GitHub, quando você clica ou depois que liga a verificação automática",
+    "r5": "Pedir suporte para um CSV",
+    "r5v": "O app não envia nada. Abre o GitHub no navegador, com um texto que você lê antes e que não tem lançamentos"
   },
   "ai": {
     "badge": "Novo",
@@ -106,12 +119,12 @@
   "specs": {
     "kicker": "Por dentro",
     "title": "Pequeno, nativo, seu.",
-    "size_value": "5–14 MB",
+    "size_value": "5–15 MB",
     "size": "downloads do macOS, Windows e .deb, sem Electron",
     "chips_value": "Universal",
     "chips": "Apple Silicon + Intel no Mac",
     "langs_value": "2",
-    "langs": "idiomas inclusos",
+    "langs": "idiomas: português e inglês",
     "systems_value": "3",
     "systems": "macOS 12+, Windows 10+, Linux",
     "stack_value": "Rust + Svelte",

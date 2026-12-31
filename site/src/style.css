@@ -168,6 +168,8 @@ section { padding: clamp(80px, 12vw, 160px) var(--gutter); max-width: var(--max)
   .pipeline.is-tracking .stage-card:has(+ .stage-card:not(.is-lit))::after { background: var(--border); }
 }
 
+.banks .body { max-width: 68ch; margin: 0 0 16px; }
+
 .privacy { display: grid; grid-template-columns: .8fr 1.2fr; gap: 48px; align-items: start; }
 .manifesto { margin: 8px 0 32px; font: 680 clamp(26px, 3.4vw, 40px)/1.15 var(--font-display); letter-spacing: -0.025em; }
 .net { width: 100%; border-collapse: collapse; margin: 0 0 28px; font-size: 15px; }

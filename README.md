@@ -1,351 +1,382 @@
 <div align="center">
 
-<sub><a href="README.pt-BR.md">🇧🇷 Leia em português</a></sub>
+<sub><a href="README.en.md">Read in English</a></sub>
 
 <img src="src-tauri/icons/icon.png" width="116" alt="Finoinc" />
 
 # Finoinc
 
-### Your money. Your data too.
+### O dinheiro é seu. Os dados também.
 
-**Personal finance that never leaves your computer.**
-No cloud. No account. No telemetry. One SQLite file you own.
+**Finanças pessoais para quem tem conta em banco brasileiro, guardadas no seu computador.**
+Sem nuvem. Sem conta. Sem telemetria. Um arquivo SQLite que é seu.
 
 <br>
 
 <div>
-<a href="https://github.com/MateusFonseK/finoinc/releases/latest/download/Finoinc_universal.dmg"><img src="https://img.shields.io/badge/⬇%20macOS-.dmg-3fa34d?logo=apple&logoColor=white" alt="Download for macOS" /></a>
-<a href="https://github.com/MateusFonseK/finoinc/releases/latest/download/Finoinc_x64-setup.exe"><img src="https://img.shields.io/badge/⬇%20Windows-.exe-3fa34d?logo=windows&logoColor=white" alt="Download for Windows" /></a>
-<a href="https://github.com/MateusFonseK/finoinc/releases/latest/download/Finoinc_amd64.AppImage"><img src="https://img.shields.io/badge/⬇%20Linux-.AppImage%20·%20.deb-3fa34d?logo=linux&logoColor=white" alt="Download for Linux" /></a>
+<a href="https://github.com/MateusFonseK/finoinc/releases/latest/download/Finoinc_universal.dmg"><img src="https://img.shields.io/badge/⬇%20macOS-.dmg-3fa34d?logo=apple&logoColor=white" alt="Baixar para macOS" /></a>
+<a href="https://github.com/MateusFonseK/finoinc/releases/latest/download/Finoinc_x64-setup.exe"><img src="https://img.shields.io/badge/⬇%20Windows-.exe-3fa34d?logo=windows&logoColor=white" alt="Baixar para Windows" /></a>
+<a href="https://github.com/MateusFonseK/finoinc/releases/latest/download/Finoinc_amd64.AppImage"><img src="https://img.shields.io/badge/⬇%20Linux-.AppImage%20·%20.deb-3fa34d?logo=linux&logoColor=white" alt="Baixar para Linux" /></a>
 <br>
 <img src="https://img.shields.io/badge/macOS%2012%2B%20·%20Windows%2010%2B%20·%20Linux-111111" alt="macOS 12+, Windows 10+, Linux" />
-<img src="https://img.shields.io/badge/network%20calls-0%20by%20default-3fa34d" alt="Zero network calls by default" />
-<img src="https://img.shields.io/badge/license-MIT-3fa34d" alt="MIT license" />
-<img src="https://img.shields.io/badge/built%20with-Tauri%20%2B%20Svelte%20%2B%20Rust-ff3e00" alt="Tauri + Svelte + Rust" />
+<img src="https://img.shields.io/badge/chamadas%20de%20rede-0%20por%20padrão-3fa34d" alt="Zero chamadas de rede por padrão" />
+<img src="https://img.shields.io/badge/licença-MIT-3fa34d" alt="Licença MIT" />
+<img src="https://img.shields.io/badge/feito%20com-Tauri%20%2B%20Svelte%20%2B%20Rust-ff3e00" alt="Tauri + Svelte + Rust" />
 </div>
 
 <br>
 
-<a href="https://mateusfonsek.github.io/finoinc/"><strong>Website</strong></a> ·
-<a href="#-install">Install</a> ·
-<a href="#-what-it-does">What it does</a> ·
-<a href="#-privacy--the-actual-claim">Privacy</a> ·
-<a href="#-ask-an-ai-agent-about-your-money">MCP</a> ·
-<a href="#-speak-your-language">Languages</a> ·
-<a href="#-under-the-hood">Under the hood</a>
+<a href="https://mateusfonsek.github.io/finoinc/"><strong>Site</strong></a> ·
+<a href="#-quais-bancos-funcionam">Bancos</a> ·
+<a href="#-instalação">Instalação</a> ·
+<a href="#-o-que-ele-faz">O que ele faz</a> ·
+<a href="#-privacidade">Privacidade</a> ·
+<a href="#-pergunte-a-uma-ia-sobre-o-seu-dinheiro">MCP</a> ·
+<a href="#-como-contribuir">Contribuir</a> ·
+<a href="#-por-dentro">Por dentro</a>
 
 </div>
 
 <br>
 
-Export the `.ofx` or `.csv` statement your bank already offers, drop it in, and Finoinc does the
-rest: it deduplicates what you already have, spots reversals, applies your rules, and lays
-the month out on a dashboard that answers *where did the money go* without you building a
-single spreadsheet formula.
+O Finoinc é um app de finanças pessoais para quem tem conta em banco brasileiro. Você exporta o
+extrato que o banco já oferece, de preferência em OFX, solta no app e revisa antes de salvar. O Finoinc
+marca o que você já importou, aponta os estornos que reconhece, aplica as suas regras e mostra o mês
+num painel.
 
-Everything lives in one file on your computer. You know exactly where it is, you can copy
-it anywhere, and any SQLite client can open it.
-
-<br>
-
-![Dashboard](docs/screenshots/en/dashboard.png)
+Tudo fica num arquivo só, no seu computador. Você sabe onde ele está, pode copiar para onde quiser e
+abrir com qualquer cliente SQLite.
 
 <br>
 
-## 📥 Install
+![Dashboard](docs/screenshots/pt/dashboard.png)
 
-### macOS 12+ (Apple Silicon and Intel)
+<br>
 
-**With Homebrew:**
+## 🏦 Quais bancos funcionam
+
+| | Conta | Cartão |
+|---|---|---|
+| Nubank | OFX, CSV | OFX, CSV |
+| Inter, C6 Bank | OFX, CSV | CSV |
+| Banco do Brasil, Itaú, Santander | OFX, CSV | — |
+| Bradesco, Caixa, Sicoob, Sicredi | OFX | — |
+| Mercado Pago | CSV | — |
+
+**Conhecemos esses arquivos por exemplos que outros projetos publicaram. Até 31 de dezembro de 2026,
+nenhum foi confirmado com um extrato baixado do banco.** Devem funcionar, mas confira a primeira
+importação com o app do seu banco. O "—" quer dizer que não achamos exemplos suficientes para afirmar
+nada. A [tabela dos bancos](docs/banks.md) traz a situação atual de cada arquivo e de onde veio a
+informação.
+
+- **Seu banco não está na lista?** O OFX dele ainda pode ser lido, porque o leitor é o mesmo para todos.
+- **O que o Finoinc não faz:** não se conecta ao banco nem usa Open Finance, e não lê PDF nem Excel.
+- **Você pode ajudar.** Um comando confere o extrato do seu banco
+  [sem o arquivo sair do seu computador](CONTRIBUTING.md#conferindo-o-seu-banco). Também dá para
+  [acrescentar um banco](CONTRIBUTING.md#acrescentando-um-banco).
+
+<br>
+
+## 📥 Instalação
+
+### macOS 12+ (Apple Silicon e Intel)
+
+**Com Homebrew:**
 
 ```sh
 brew install --cask mateusfonsek/tap/finoinc
 ```
 
-**Or by hand:**
+**Ou na mão:**
 
-1. Download **[Finoinc_universal.dmg](https://github.com/MateusFonseK/finoinc/releases/latest/download/Finoinc_universal.dmg)**, open it and drag **Finoinc** into **Applications**.
-2. **First launch.** The app is not signed with a paid Apple Developer certificate, so macOS blocks it once with *"Apple could not verify 'Finoinc' is free of malware…"*. Click **OK** — never *Move to Trash* — then run this in Terminal:
+1. Baixe o **[Finoinc_universal.dmg](https://github.com/MateusFonseK/finoinc/releases/latest/download/Finoinc_universal.dmg)**, abra e arraste o **Finoinc** para **Aplicativos**.
+2. **Primeira abertura.** O app não é assinado com certificado pago da Apple, então o macOS bloqueia uma vez com *"não foi possível verificar se o 'Finoinc' está livre de malware…"*. Clique em **OK** — nunca em *Mover para o Lixo* — e rode no Terminal:
 
    ```sh
    xattr -dr com.apple.quarantine "/Applications/Finoinc.app"
    ```
 
-   Open it normally from then on.
+   Daí em diante, abra normalmente.
 
    <details>
-   <summary>Prefer not to use the Terminal?</summary>
+   <summary>Prefere não usar o Terminal?</summary>
 
-   **System Settings → Privacy & Security → Security → "Open Anyway"**. The button only
-   appears right after you try to open the app, so try to open it first.
+   **Ajustes do Sistema → Privacidade e Segurança → Segurança → "Abrir Mesmo Assim"**. O
+   botão só aparece logo depois que você tenta abrir o app, então tente abrir primeiro.
    </details>
 
-> Your browser tags every download with a `quarantine` flag. Without Apple notarization —
-> which needs a paid developer account — Gatekeeper asks for this one manual confirmation.
-> Homebrew removes the flag for you. The source is right here: audit it, or build it yourself.
+> O navegador marca todo download com o atributo `quarantine`. Sem a notarização da Apple — que
+> exige conta paga de desenvolvedor —, o Gatekeeper pede essa confirmação manual uma vez. O
+> Homebrew tira essa marca por você. O código está aqui: leia, ou compile você mesmo.
 
 ### Windows 10+
 
-1. Download **[Finoinc_x64-setup.exe](https://github.com/MateusFonseK/finoinc/releases/latest/download/Finoinc_x64-setup.exe)** and run it. It installs for your user only — no administrator needed.
-2. **First launch.** The installer is not code-signed, so SmartScreen may say *"Windows protected your PC"*. Click **More info → Run anyway**.
+1. Baixe o **[Finoinc_x64-setup.exe](https://github.com/MateusFonseK/finoinc/releases/latest/download/Finoinc_x64-setup.exe)** e rode. Ele instala só para o seu usuário — não precisa de administrador.
+2. **Primeira abertura.** O instalador não é assinado, então o SmartScreen pode dizer *"O Windows protegeu o computador"*. Clique em **Mais informações → Executar assim mesmo**.
 
 ### Linux (x86-64)
 
-- **AppImage**, any distribution with glibc 2.35 or newer (Ubuntu 22.04+, Debian 12+, Fedora 36+): download **[Finoinc_amd64.AppImage](https://github.com/MateusFonseK/finoinc/releases/latest/download/Finoinc_amd64.AppImage)**, then
+- **AppImage**, em qualquer distribuição com glibc 2.35 ou mais nova (Ubuntu 22.04+, Debian 12+, Fedora 36+): baixe o **[Finoinc_amd64.AppImage](https://github.com/MateusFonseK/finoinc/releases/latest/download/Finoinc_amd64.AppImage)** e rode
 
   ```sh
   chmod +x Finoinc_amd64.AppImage
   ./Finoinc_amd64.AppImage
   ```
 
-- **Debian / Ubuntu**: download **[Finoinc_amd64.deb](https://github.com/MateusFonseK/finoinc/releases/latest/download/Finoinc_amd64.deb)**, then
+- **Debian / Ubuntu**: baixe o **[Finoinc_amd64.deb](https://github.com/MateusFonseK/finoinc/releases/latest/download/Finoinc_amd64.deb)** e rode
 
   ```sh
   sudo apt install ./Finoinc_amd64.deb
   ```
 
-### Staying up to date
+### Sempre atualizado
 
-**Settings → Updates → Check now** tells you whether a newer version exists and installs it
-in place (macOS, Windows and the AppImage; a `.deb` install gets a link to the download).
-Turn on **Check automatically** to have it ask once a day — it is off until you do.
+**Configurações → Atualizações → Verificar agora** diz se há versão nova e instala no lugar
+(macOS, Windows e AppImage; quem instalou pelo `.deb` recebe o link do download). Ligue
+**Verificar automaticamente** para ele perguntar uma vez por dia — fica desligado até você ligar.
 
 <br>
 
-## ✨ What it does
+## ✨ O que ele faz
 
-### Import a statement, review before anything is saved
+### Importe o extrato e revise antes de salvar qualquer coisa
 
-Drag the `.ofx` or `.csv` in, open it with Finoinc from your file manager, or point the app at a folder and
-let it find new statements on its own. Nothing is written until you say so.
+Arraste o `.ofx` ou o `.csv`, abra com o Finoinc pelo gerenciador de arquivos, ou aponte uma
+pasta e deixe o app achar os extratos novos sozinho. Nada é gravado até você mandar.
 
-A CSV from Nubank, Inter or C6 (account or card), or from a Banco do Brasil, Santander, Itaú or
-Mercado Pago account, is recognized as is. Any other CSV is refused: export the statement as
-OFX instead, or request support for the file on GitHub, with a text you read first and that has
-nothing from your transactions. A CSV doesn't
-say which account it belongs to: Finoinc uses your only account of that bank and kind, or creates
-one when you import, and asks when it can't be sure. You can change the account before importing.
+**Prefira o OFX.** É um formato padrão e já diz de qual conta é. Quando uma linha não pode ser lida, ou
+é só um saldo, o Finoinc a deixa de fora e mostra qual foi e por quê.
 
-An OFX names its account by number. If you already have one of that bank and kind made from a
-CSV, which has no number, Finoinc asks whether it is the same, so the two don't become two accounts.
+**O CSV só é lido quando o Finoinc conhece o arquivo daquele banco**, e não há nada para configurar:
+nenhuma tela pergunta o que é cada coluna. A [tabela dos bancos](docs/banks.md) diz quais ele conhece.
+Qualquer outro CSV é recusado: exporte o extrato em OFX, ou peça suporte para o arquivo no GitHub, com
+um texto que você lê antes e que não tem nada dos seus lançamentos.
 
-Re-importing an overlapping statement is safe and expected: every row you already have is
-flagged **duplicate** and left unchecked, so only genuinely new transactions are selected.
-Charges and their refunds are paired up and shown together.
+O CSV não diz de qual conta é. O Finoinc usa a sua única conta daquele banco e tipo, ou cria uma quando
+você importa, e pergunta se houver dúvida. Dá para trocar a conta antes de importar. Se depois você
+importar um OFX e já tiver uma conta criada por um CSV, que não tem número, o Finoinc pergunta se é a
+mesma, para as duas não virarem duas contas.
 
-![Import](docs/screenshots/en/import.png)
+Reimportar um extrato que se sobrepõe é seguro e esperado: toda linha que você já tem é
+marcada como **duplicada** e fica desmarcada, então só o que é realmente novo vem
+selecionado. Quando o Finoinc reconhece uma cobrança e o estorno dela no mesmo extrato, ele marca o
+par e deixa os dois desmarcados, porque a soma é zero.
 
-### Rules that categorize for you
+![Importar](docs/screenshots/pt/import.png)
 
-A rule is *"if the description contains X — or Y, or Z — file it under this category"*.
-Rules run on every import, and manual categorization always wins over them. Give a rule a
-due day and it also becomes a bill on the calendar.
+### Regras que categorizam por você
 
-The app ships with a full set of Brazilian rules, so the very first import already
-lands mostly categorized.
+Uma regra é *"se a descrição contém X — ou Y, ou Z — joga nessa categoria"*. As regras rodam
+em toda importação, e a categoria que você escolhe à mão sempre ganha delas. Dê um dia de
+vencimento para uma regra e ela também vira uma conta no calendário.
 
-![Rules](docs/screenshots/en/rules.png)
+O app já vem com mais de cem regras para lojas e descrições comuns em extratos brasileiros. O que
+elas não reconhecem fica sem categoria até você dizer para onde vai.
 
-### It shows you which rules you're missing
+![Regras](docs/screenshots/pt/rules.png)
 
-Finoinc finds the recurring charges that landed with no category and pre-fills the
-description snippet, ready to become a rule. **You pick the category** — the app points at
-the pattern, it never guesses what it means. One dropdown, one click, and the rule applies
-to the past occurrences as well as the next ones.
+### Ele te mostra quais regras estão faltando
 
-![Suggestions](docs/screenshots/en/suggestions.png)
+O Finoinc encontra os gastos repetidos que caíram sem categoria e deixa o trecho da
+descrição já preenchido, pronto para virar regra. **A categoria quem escolhe é você** — o app
+aponta o padrão, não adivinha o que ele significa. Você escolhe na lista, clica, e a regra vale para as
+ocorrências passadas e para as próximas.
 
-### A month you can actually read
+![Sugestões](docs/screenshots/pt/suggestions.png)
 
-Income, expenses, balance and transaction count. Spending by category. **Income sources**,
-with the recurring ones flagged — so a client who quietly stopped paying is visible.
-Investments tracked apart from spending, because moving money to a brokerage is not an
-expense. Eleven months of trend to see whether things are drifting.
+### Um mês que dá para ler
 
-Transfers between your own accounts — paying a card bill, funding an investment — are
-excluded from the totals, so the card statement and the checking statement never
-double-count the same money.
+Renda, gastos, saldo e número de transações. Gastos por categoria. **Fontes de renda**, com
+as recorrentes marcadas. Investimentos acompanhados à parte dos gastos, porque mandar
+dinheiro para a corretora não é despesa. Os últimos doze meses lado a lado, para perceber se o
+gasto está subindo.
 
-![Transactions](docs/screenshots/en/transactions.png)
+Transferências entre contas suas — pagar a fatura, aplicar num investimento — ficam fora dos
+totais, então o extrato do cartão e o da conta corrente nunca contam o mesmo dinheiro duas
+vezes.
 
-### Bills on a calendar, not in your head
+![Transações](docs/screenshots/pt/transactions.png)
 
-Every rule with a due day becomes a recurring bill. The calendar shows what is paid, what
-is pending, and what is overdue, and lets you settle an occurrence against the exact
-transaction that paid it — or mark it paid outside the statement, in cash.
+### Contas no calendário, não na sua cabeça
 
-![Calendar](docs/screenshots/en/calendar.png)
+Toda regra com dia de vencimento vira uma conta recorrente. O calendário mostra o que está
+pago, o que está pendente e o que está vencido, e deixa você amarrar uma ocorrência à
+transação que pagou aquela conta — ou marcar como paga fora do extrato, em dinheiro.
 
-### Categories that bend to you
+![Calendário](docs/screenshots/pt/calendar.png)
 
-Thirteen come pre-made, and every category has a **type** — that is what decides how it
-enters the maths:
+### Categorias do seu jeito
 
-| Type | What it is | What it does to the numbers |
+Treze já vêm prontas, e toda categoria tem um **tipo** — é ele que decide como ela entra nas
+contas:
+
+| Tipo | O que é | O que faz com os números |
 |---|---|---|
-| **Expense** | What you spend | Adds to Expenses, shows up in the category donut, pulls the month's balance down |
-| **Income** | What you receive | Adds to Income, pushes the month's balance up |
-| **Transfer** | Money merely moving: a card bill, a move between your own accounts, a contribution to a brokerage | **Excluded from everything** — income, expenses and balance |
+| **Despesa** | O que você gasta | Soma em Gastos, aparece no gráfico por categoria e derruba o saldo do mês |
+| **Receita** | O que você recebe | Soma em Renda e levanta o saldo do mês |
+| **Transferência** | Dinheiro só mudando de lugar: fatura do cartão, entre contas suas, aporte em investimento | **Fica fora de tudo** — renda, gastos e saldo |
 
-That third type exists to kill the most common distortion for anyone tracking a checking
-account and a card in one place: the bill payment leaves the checking account looking like
-an expense, while that card's purchases were already counted one by one — the month doubles.
-Marked as a transfer, the payment drops out of the totals and only the purchases count.
+O terceiro tipo existe para evitar a distorção mais comum de quem junta conta corrente e
+cartão no mesmo lugar: o pagamento da fatura sai da corrente como se fosse gasto, enquanto
+as compras daquele cartão já foram contadas uma por uma — a mesma despesa entra duas vezes. Marcado
+como transferência, o pagamento some dos totais e só as compras contam.
 
-**Investments** is a transfer with its own treatment: it gets a dedicated dashboard panel
-with contributed, redeemed and invested balance for the month — because moving money to a
-brokerage is not spending, but it is not something you want out of sight either. That
-treatment is part of the starting categories; every other transfer simply stays out of the way.
+**Investimentos** é uma transferência com tratamento próprio: ganha painel separado no
+dashboard, com aplicado no mês, resgatado e saldo — porque mandar dinheiro para a corretora não
+é despesa, mas também não é algo que você queira perder de vista. Esse tratamento vem
+marcado nas categorias iniciais; as demais transferências apenas ficam de fora.
 
-Rename them, recolor them, change their type, delete the ones you don't want, add your own.
-Deleting a category leaves its transactions intact and uncategorized, and removes the rules that filed into it.
+Renomeie, troque a cor, mude o tipo, apague as que não quer, crie as suas. Apagar uma
+categoria deixa as transações dela intactas e sem categoria, e remove as regras que
+caíam nela.
 
-![Categories](docs/screenshots/en/categories.png)
+![Categorias](docs/screenshots/pt/categories.png)
 
 <br>
 
-## 🔒 Privacy — the actual claim
+## 🔒 Privacidade
 
-No account. No login. No telemetry. No ads. No analytics SDK. Everything lives in one file:
+Sem conta. Sem login. Sem telemetria. Sem anúncio. Sem rastreamento de uso. Tudo mora num arquivo só:
 
-| | Your data |
+| | Seus dados |
 |---|---|
 | macOS | `~/Library/Application Support/app.finoinc/finoinc.db` |
 | Windows | `%APPDATA%\app.finoinc\finoinc.db` |
 | Linux | `~/.local/share/app.finoinc/finoinc.db` |
 
-**Settings → Database** takes you straight to it. Back it up, copy it to another computer,
-open it with any SQLite client. It is yours.
+**Configurações → Banco de dados** te leva direto lá. Faça backup, copie para outro computador,
+abra com qualquer cliente SQLite. É seu.
 
-Specific about the network, because "local-first" is a word people abuse:
+E a rede? Estes são todos os casos:
 
-| | Network request? |
+| | Faz requisição de rede? |
 |---|---|
-| Launching, importing, categorizing, browsing, backing up | **Never** |
-| Tax-id lookup **off** (the default) | **Never** |
-| Tax-id lookup **on** (you turn it on) | Sends only the **CNPJ digits** — public registry data — to [BrasilAPI](https://brasilapi.com.br), to resolve a company name and suggest a category. Never amounts, never descriptions, never anything personal. |
-| MCP server **on** | The server itself still dials out **never**. It listens. See below. |
-| Checking for updates | **Never**, unless you click **Check now** or turn on automatic checks. Then it reads one file from GitHub and sends only what any download sends (IP, user agent). |
+| Abrir, importar, categorizar, navegar, fazer backup | **Nunca** |
+| Consulta de CNPJ **desligada** (o padrão) | **Nunca** |
+| Consulta de CNPJ **ligada** (você que liga) | Manda só os **dígitos do CNPJ** — dado público de registro — para a [BrasilAPI](https://brasilapi.com.br), para descobrir o nome da empresa e sugerir categoria. Nunca valores, nunca descrições, nunca nada pessoal. |
+| Pedir suporte para um CSV | O app, **nunca**. Ele abre no navegador um formulário do GitHub com a estrutura do arquivo preenchida: nomes das colunas e quantas linhas, nunca os seus lançamentos. Ao abrir, o GitHub recebe esse texto; ele só fica público se você enviar. |
+| Servidor MCP **ligado** | O servidor **nunca** chama ninguém: ele só escuta. Veja abaixo. |
+| Verificar atualizações | **Nunca**, a não ser que você clique em **Verificar agora** ou ligue a verificação automática. Aí ele lê um arquivo do GitHub e envia só o que qualquer download envia (IP, user agent). Instalar a versão nova, quando você clica, baixa o pacote de lá. |
 
 <br>
 
-## 🔌 Ask an AI agent about your money
+## 🔌 Pergunte a uma IA sobre o seu dinheiro
 
-Turn on the **MCP server** and an AI agent running on this same computer can query your finances
-in plain language — *how much did I spend on dining last month, and is it going up?*
+Ligue o **servidor MCP** e um agente de IA rodando neste mesmo computador passa a consultar suas
+finanças em português — *quanto gastei com restaurante mês passado, e está subindo?*
 
-It binds to `127.0.0.1` only. A cloud-hosted agent cannot reach it; the port is not on the
-network. There is no token, because there is no remote surface to protect: the server
-refuses any request carrying a web `Origin`, which is what stops a page open in your
-browser from talking to it.
+Ele escuta só em `127.0.0.1`. Um agente hospedado na nuvem não alcança; a porta não está na
+rede. Não existe token, porque não existe superfície remota a proteger: o servidor recusa
+qualquer requisição que traga um `Origin` de web, que é o que impede uma página aberta no
+seu navegador de conversar com ele.
 
-![MCP server](docs/screenshots/en/mcp.png)
+![Servidor MCP](docs/screenshots/pt/mcp.png)
 
-You choose every tool, one switch at a time. The six **read** tools start on; the three
-**write** tools start off:
+Você escolhe cada ferramenta, uma por uma. As seis de **leitura** começam ligadas; as três
+de **escrita** começam desligadas:
 
-| Read | Write |
+| Leitura | Escrita |
 |---|---|
 | `list_transactions` · `get_month_summary` · `get_trend` | `categorize_transactions` |
 | `list_bills` · `list_categories` · `list_rules` | `create_rule` · `settle_bill` |
 
-You also choose how far back the agent can see, and every call it makes is listed on screen
-while the app is open.
+Você também escolhe até onde no passado o agente enxerga, e toda chamada que ele faz aparece
+na tela enquanto o app está aberto.
 
-Be clear-eyed about the trade, though. **The server sends nothing anywhere — but the agent
-you connect does.** Whatever it reads, it forwards to its own provider. That is the deal,
-and it is yours to make; that is exactly why this ships off, why writing starts off, and
-why you pick the tools one by one.
-
-<br>
-
-## 🌍 Speak your language
-
-The interface and the names of the starting categories live in
-[languages](locales/README.md) — plain JSON folders, no code. Ships with **Português
-(Brasil)** and **English (US)**.
-
-A language changes only the text. The currency, the first day of the week, the tax id and
-the classification rules belong to the [country](countries/README.md), and that is always
-Brazil. Pull requests welcome.
+Mas sem ilusão sobre a troca. **O servidor não manda nada para lugar nenhum — o agente que
+você conecta manda.** Tudo que ele ler, ele repassa para o provedor dele. O acordo é esse, e a
+decisão é sua; é exatamente por isso que isso vem desligado, que escrita começa desligada, e
+que você liga as ferramentas uma por uma.
 
 <br>
 
-## 🪶 Why it's this small
+## 🌍 Idiomas
 
-No Electron, no bundled Chromium: the interface is [Svelte 5](https://svelte.dev) running in
-the web view your system already ships, and everything underneath is Rust.
+A interface e os nomes das categorias iniciais moram nos [idiomas](locales/README.md) —
+pastas de JSON puro, sem código. Já vem com **Português (Brasil)** e **English**.
+
+O idioma só muda o texto. A moeda, o primeiro dia da semana, o CNPJ e as regras de
+classificação são do [país](countries/README.md), que é sempre o Brasil. Se o seu banco é de
+outro lugar, [há um espaço para outros países](CONTRIBUTING.md#acrescentando-um-país), à espera de
+quem possa conferir os bancos de lá.
+
+<br>
+
+## 🪶 Por que ele é tão pequeno
+
+Sem Electron, sem Chromium embutido: a interface é [Svelte 5](https://svelte.dev) rodando na
+web view que o seu sistema já tem, e tudo por baixo é Rust.
 
 | | Download | Web view |
 |---|---|---|
-| macOS `.dmg` | 14 MB | WebKit, built into macOS |
-| Windows `.exe` | 5 MB | WebView2, built into Windows 10 and 11 |
-| Linux `.deb` | 6 MB | WebKitGTK, installed as a dependency |
-| Linux `.AppImage` | 84 MB | WebKitGTK, carried inside so it runs anywhere |
+| macOS `.dmg` | 15 MB | WebKit, que já vem no macOS |
+| Windows `.exe` | 5 MB | WebView2, que já vem no Windows 10 e 11 |
+| Linux `.deb` | 7 MB | WebKitGTK, instalada como dependência |
+| Linux `.AppImage` | 85 MB | WebKitGTK, levada dentro para rodar em qualquer lugar |
 
-The macOS binary is universal, so that single file carries both Apple Silicon and Intel. The
-interface code, both languages and every icon come to about 120 KB compressed — only the
-logo image weighs more: 55 hand-picked icons embedded as data rather than a library of
-~1,500.
+O binário do macOS é universal, ou seja, carrega Apple Silicon e Intel no mesmo arquivo. O
+código da interface, os dois idiomas e todos os ícones somam cerca de 180 KB
+comprimidos — só a imagem do logo pesa mais: são 55 ícones escolhidos a dedo e embutidos como
+dado, em vez de uma biblioteca de ~1.500.
 
 <br>
 
-## 🧱 Under the hood
+## 🧱 Por dentro
 
 [Tauri 2](https://tauri.app) · [Svelte 5](https://svelte.dev) (runes) · Rust · SQLite via
-`rusqlite`. No backend, no ORM, no state-management library.
+`rusqlite`. Sem backend, sem ORM, sem biblioteca de gerenciamento de estado.
 
 <details>
-<summary><b>How it fits together</b></summary>
+<summary><b>Como as peças se encaixam</b></summary>
 
 <br>
 
 ```
 ┌─ Svelte 5 (webview) ────────────────────┐
 │  routes/ · components/ · stores         │
-│  lib/ofx/ · lib/csv/ — parse, dedupe    │  statements are parsed in the
-│  lib/api/ — typed wrappers              │  frontend; only rows
-└───────────────┬─────────────────────────┘  reach Rust
-                │  tauri-specta: Rust types generated into TypeScript,
-                │  so a command signature cannot drift from its caller
+│  lib/ofx/ · lib/csv/ — parse, dedupe    │  o extrato é lido no
+│  lib/api/ — wrappers tipados            │  frontend; só as linhas
+└───────────────┬─────────────────────────┘  chegam no Rust
+                │  tauri-specta: tipos do Rust gerados em TypeScript,
+                │  então um comando não muda sem quem o chama saber
 ┌───────────────┴─────────────────────────┐
 │  Rust                                   │
-│  commands/  — one module per feature    │
+│  commands/  — um módulo por feature     │
 │  domain/    — Account, Rule, Summary…   │
-│  db/        — forward-only migrations   │
-│  locale/    — country + language data   │
-│  enrich/    — tax-id lookup (opt-in)    │
-│  mcp/       — server, tools, audit log  │
+│  db/        — migrations só para frente  │
+│  locale/    — dados de país e idioma    │
+│  enrich/    — consulta de CNPJ (opt-in) │
+│  mcp/       — servidor, tools, log      │
 └───────────────┬─────────────────────────┘
                 │
-        finoinc.db, in the OS's app data folder
+        finoinc.db, na pasta de dados de apps do sistema
 ```
 
-A few decisions worth knowing about:
+Algumas decisões que valem conhecer:
 
-- **Money is `TEXT`, never a float.** Amounts are parsed into `Decimal`. A cent never
-  evaporates into binary floating point.
-- **Deduplication is `(account, FITID, date, amount)`, not the FITID alone.** Some banks
-  reuse one FITID across genuinely different transactions — a purchase and its refund, a
-  fee and its principal, instalments 3/12 and 4/12. Keying on FITID alone silently drops
-  half of them.
-- **Rules reference a category `key`, never its name.** That is what lets you rename
-  "Groceries" without breaking classification, and what lets one rule set work in any
-  language.
-- **A contract test asserts no dead UI strings exist.** Every key in a language must be
-  reachable from code, or `cargo test` fails.
-- **Migrations are forward-only and never seed rows.** A fresh database is seeded from the
-  country's data instead, with the category names in the language you pick.
+- **Dinheiro é `TEXT`, nunca float.** Os valores viram `Decimal` na leitura. Nenhum centavo
+  evapora em ponto flutuante binário.
+- **A deduplicação é `(conta, FITID, data, valor)`, não só o FITID.** Alguns bancos reusam
+  um FITID em transações genuinamente diferentes — uma compra e o estorno dela, o IOF e o
+  principal, as parcelas 3/12 e 4/12. Usar só o FITID descarta metade delas em
+  silêncio.
+- **As regras apontam para `key` da categoria, nunca para o nome.** É isso que deixa você
+  renomear "Mercado" sem quebrar a classificação, e que faz um conjunto de regras funcionar
+  em qualquer idioma.
+- **Um teste de contrato garante que não sobra texto de interface sem uso.** Toda chave de um
+  idioma precisa ser alcançável pelo código, ou o `cargo test` falha.
+- **As migrations são só para frente e nunca inserem linhas.** Um banco novo é preenchido a
+  partir dos dados do país, com os nomes das categorias no idioma que você escolher.
 
 </details>
 
-### Build it yourself
+### Compile você mesmo
 
-Prerequisites: [Rust](https://rustup.rs), [Node 22 (22.22+) or 24](https://nodejs.org),
-[pnpm](https://pnpm.io), plus each OS's [Tauri prerequisites](https://tauri.app/start/prerequisites/):
+Pré-requisitos: [Rust](https://rustup.rs), [Node 22 (22.22+) ou 24](https://nodejs.org),
+[pnpm](https://pnpm.io) e os [pré-requisitos do Tauri](https://tauri.app/start/prerequisites/) de cada sistema:
 
 - **macOS:** Xcode Command Line Tools (`xcode-select --install`).
-- **Windows:** Microsoft C++ Build Tools and WebView2 (already on Windows 10 and 11).
+- **Windows:** Microsoft C++ Build Tools e WebView2 (já vem no Windows 10 e 11).
 - **Linux (Debian/Ubuntu):**
   ```sh
   sudo apt install libwebkit2gtk-4.1-dev build-essential libxdo-dev libssl-dev \
@@ -354,37 +385,47 @@ Prerequisites: [Rust](https://rustup.rs), [Node 22 (22.22+) or 24](https://nodej
 
 ```sh
 pnpm install
-pnpm tauri dev      # development
-pnpm tauri build    # this OS's packages, in src-tauri/target/release/bundle/
+pnpm tauri dev      # desenvolvimento
+pnpm tauri build    # os pacotes deste sistema, em src-tauri/target/release/bundle/
 
-# macOS universal build (Apple Silicon + Intel):
+# build universal do macOS (Apple Silicon + Intel):
 rustup target add aarch64-apple-darwin x86_64-apple-darwin
 pnpm tauri build --target universal-apple-darwin
 ```
 
 ```sh
 pnpm test        # frontend (vitest)
-cargo test       # backend, from src-tauri/
+cargo test       # backend, dentro de src-tauri/
 ```
 
 <br>
 
-## 🤝 Contributing
+## 🤝 Como contribuir
 
-Commit format, how versions are computed and how releases ship: **[CONTRIBUTING.md](CONTRIBUTING.md)**.
+O que mais ajuda hoje é **conferir um banco**, e não precisa programar:
 
-Every contribution is welcome: a fix, an idea, an issue, documentation, code. If you want to
-translate the app, a [language](locales/README.md) is plain JSON and needs no code at all.
+- **[Confira o seu banco](CONTRIBUTING.md#conferindo-o-seu-banco).** Rode `pnpm bank:check` num extrato
+  que você baixou. Ele é lido no seu computador, e o relatório não tem nomes, valores, datas nem números
+  de conta.
+- **[Acrescente um banco](CONTRIBUTING.md#acrescentando-um-banco).** Um arquivo JSON e um extrato
+  inventado.
+- **[Traga um país](CONTRIBUTING.md#acrescentando-um-país)** ou um [idioma](locales/README.md) (guia em
+  inglês). Também é JSON.
+- **Achou um problema ou tem uma ideia?** [Abra uma issue](https://github.com/MateusFonseK/finoinc/issues),
+  em português mesmo.
+
+Para mexer no código, o [guia de contribuição](CONTRIBUTING.md) tem o formato de commit, a arquitetura e
+como sai uma versão.
 
 <br>
 
-## 📄 License
+## 📄 Licença
 
 [MIT](LICENSE) © 2026 Mateus Fonseca
 
 <div align="center">
 <br>
-<sub>Made with care. 🌱</sub>
+<sub>Feito com carinho. 🌱</sub>
 <br>
-<sub>Screenshots use fictitious data.</sub>
+<sub>As telas usam dados fictícios.</sub>
 </div>

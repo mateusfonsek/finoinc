@@ -10,7 +10,7 @@ A language never changes the currency, the rules or the tax id. Those belong to 
 ```
 locales/
   pt-BR/            ← BCP-47 code, e.g. pt-BR, en-US, es-419
-    manifest.json   ← name, flag, how dates are written
+    manifest.json   ← name, flag (may be empty), how dates are written
     categories.json ← name of each default category, by its stable key
     strings.json    ← all UI text + native menu labels
 ```
@@ -18,7 +18,10 @@ locales/
 ## How to add your language
 
 1. **Copy** `pt-BR/` to a new folder named with your BCP-47 code, e.g. `es-419/`.
-2. **`manifest.json`** — set `code` (the folder name), `name`, `flag` and `dateLocale`, the
+2. **`manifest.json`** — set `code` (the folder name), `name`, `flag` and `dateLocale`. `name`
+   is what the language picker shows. Name a country in it, and give its `flag`, only when the
+   text is that country's own, as in `Português (Brasil)`; otherwise leave `flag` as `""`, as
+   English does. `dateLocale` is the
    `Intl` locale that writes dates. It must put the day before the month, as Brazilian
    statements do: `en-US` uses `en-GB` for this reason.
 3. **`categories.json`** — translate the names. **Keep the keys** (`market`, `restaurant`,

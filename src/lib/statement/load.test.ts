@@ -10,8 +10,9 @@ import { loadStatement, loadStatementFromPath, UnsupportedFileError } from "./lo
 import type { CsvFormat } from "$lib/csv/formats";
 import { signatureOf } from "$lib/csv/layouts";
 import { CsvEmptyError } from "$lib/csv/read";
+import { country } from "$lib/country";
 import { txKeyString } from "$lib/api/transactions";
-import { planImport } from "$lib/ofx/selection";
+import { planImport, rowsToImport } from "$lib/ofx/selection";
 
 const bytes = (rel: string) => new Uint8Array(readFileSync(join(__dirname, "..", rel)));
 const file = (name: string, content: Uint8Array | string) =>
@@ -436,9 +437,7 @@ CHARSET:1252
       if (r.kind !== "parsed") throw new Error("expected a parsed statement");
       const { transactions } = r.parsed;
       const { selected } = planImport(transactions, new Set(stored), []);
-      return transactions
-        .filter((t) => selected.has(t.fitid!))
-        .map((t) => txKeyString({ ofx_fitid: t.fitid!, date: t.date, amount: t.amount }));
+      return rowsToImport(transactions, selected).map((t) => txKeyString({ ...t, ofx_fitid: t.ofx_fitid! }));
     };
     const stored = await selectedIn(first + again, []);
     expect(stored).toHaveLength(3);
@@ -486,7 +485,25 @@ CHARSET:1252
     );
     const r = await loadStatement(file("extrato.ofx", overlapping), []);
     if (r.kind !== "parsed") throw new Error("expected a parsed statement");
-    expect([...planImport(r.parsed.transactions, new Set(stored), []).selected]).toEqual(["new"]);
+    expect([...planImport(r.parsed.transactions, new Set(stored), []).selected]).toEqual(["new|2026-01-10|-3"]);
+  });
+
+  it("nubank_csv_with_a_refund_under_its_purchase_id_adds_nothing_when_imported_again", async () => {
+    const r = await loadStatement(file("NU_2026-11.csv", bytes("../../countries/BR/banks/nubank/samples/account-refund-same-id.csv")), []);
+    if (r.kind !== "parsed") throw new Error("expected a parsed statement");
+    // What every version has stored for these rows, as id|date|amount.
+    const stored = [
+      "6a1f0c2e-0000-4000-8000-000000000011|2026-11-02|-80.00",
+      "6a1f0c2e-0000-4000-8000-000000000012|2026-11-03|-12.00",
+      "6a1f0c2e-0000-4000-8000-000000000011|2026-11-04|80.00",
+    ];
+    const { transactions } = r.parsed;
+    const first = rowsToImport(transactions, planImport(transactions, new Set(), []).selected);
+    expect(first.map((t) => `${t.ofx_fitid}|${t.date}|${t.amount}`)).toEqual(stored);
+    const again = planImport(transactions, new Set(stored), country.reversals);
+    expect(rowsToImport(transactions, again.selected)).toEqual([]);
+    // Imported for the first time, the refund cancels its purchase out.
+    expect([...planImport(transactions, new Set(), country.reversals).selected]).toEqual([stored[1]]);
   });
 
   it("nubank_csv_parsed_with_builtin", async () => {

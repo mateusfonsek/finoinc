@@ -1,8 +1,8 @@
 <script lang="ts">
   import { formatMoney } from "$lib/format/money";
-  import { txKeyString } from "$lib/api/transactions";
   import { locale } from "$lib/i18n/locale.svelte";
   import Icon from "$lib/components/ui/Icon.svelte";
+  import { repeatedRows, rowKey } from "$lib/statement/key";
   import type { ParsedTransaction } from "$lib/statement/types";
   import type { ReversalInfo, ReversalRole } from "$lib/ofx/reversals";
 
@@ -10,13 +10,14 @@
 
   type Props = {
     transactions: ParsedTransaction[];
-    /** Composite `fitid|date|amount` keys already present in the DB. */
+    /** Keys already present in the DB. Every set, map and callback here takes
+     *  a `rowKey`, never a bare id: a statement may repeat one. */
     duplicateKeys: Set<string>;
     reversalMap?: Map<string, ReversalInfo>;
-    /** FITIDs that probably repeat a row stored under another id. */
+    /** Rows that probably repeat a row stored under another id. */
     probable?: Set<string>;
     selected: Set<string>;
-    ontoggle: (fitid: string) => void;
+    ontoggle: (key: string) => void;
     ontoggleAll: (checked: boolean) => void;
   };
 
@@ -30,8 +31,9 @@
     ontoggleAll,
   }: Props = $props();
 
+  let repeated = $derived(repeatedRows(transactions));
   let allChecked = $derived(
-    transactions.length > 0 && transactions.every((t) => !t.fitid || selected.has(t.fitid)),
+    transactions.length > 0 && transactions.every((t) => !t.fitid || selected.has(rowKey(t)!)),
   );
 
   function reversalLabel(role: ReversalRole): string {
@@ -67,16 +69,21 @@
       </tr>
     </thead>
     <tbody>
-      {#each transactions as t (t.fitid ?? `${t.date}-${t.amount}-${t.description}`)}
-        {const isDup = $derived(!!(t.fitid && duplicateKeys.has(txKeyString({ ofx_fitid: t.fitid, date: t.date, amount: t.amount }))))}
-        {const isSel = $derived(!!(t.fitid && selected.has(t.fitid)))}
-        {const rev = $derived(t.fitid ? reversalMap.get(t.fitid) : undefined)}
-        {const isProbable = $derived(!!(t.fitid && probable.has(t.fitid)))}
+      <!-- No key: rows identical in everything are still two rows to show. -->
+      {#each transactions as t, i}
+        {const key = $derived(rowKey(t))}
+        <!-- It has the key of an earlier row, whose state is not its own. -->
+        {const isRepeat = $derived(repeated.has(i))}
+        {const own = $derived(isRepeat ? null : key)}
+        {const isDup = $derived(own !== null && duplicateKeys.has(own))}
+        {const isSel = $derived(own !== null && selected.has(own))}
+        {const rev = $derived(own !== null ? reversalMap.get(own) : undefined)}
+        {const isProbable = $derived(own !== null && probable.has(own))}
         <!-- A reversal gets a yellow bar on the leading edge; a duplicate fades.
              Two distinct states, tellable apart without relying on colour
              alone. -->
         <tr
-          class="row border-t border-border-subtle first:border-t-0 {isDup ? 'opacity-50' : ''}"
+          class="row border-t border-border-subtle first:border-t-0 {isDup || isRepeat ? 'opacity-50' : ''}"
           style={rev
             ? "box-shadow: inset 3px 0 0 var(--color-cat-amarelo); background: color-mix(in oklch, var(--color-cat-amarelo) 6%, transparent);"
             : ""}
@@ -86,8 +93,8 @@
             <input
               type="checkbox"
               checked={isSel}
-              disabled={!t.fitid}
-              onchange={() => t.fitid && ontoggle(t.fitid)}
+              disabled={own === null}
+              onchange={() => own !== null && ontoggle(own)}
               aria-label={t.description}
               class="accent-[var(--color-accent)]"
             />
@@ -119,6 +126,14 @@
                   {tr("import.duplicate")}
                 </span>
               {/if}
+              {#if isRepeat}
+                <span
+                  class="text-cap2 font-semibold text-fg-muted px-1.5 py-px rounded-full bg-surface-2 border border-border whitespace-nowrap"
+                  title={tr("import.repeated_row_title")}
+                >
+                  {tr("import.repeated_row")}
+                </span>
+              {/if}
             </span>
           </td>
           <td
@@ -131,6 +146,21 @@
       {/each}
     </tbody>
   </table>
+
+  {#if repeated.size > 0}
+    <div
+      class="px-4 py-2.5 border-t border-border-subtle flex items-start gap-2 text-foot text-fg-muted leading-relaxed"
+    >
+      <span class="mt-px shrink-0 text-fg-subtle">
+        <Icon name="info" size={13} stroke={2} />
+      </span>
+      <span>
+        {repeated.size === 1
+          ? tr("import.repeated_legend_one", { n: repeated.size })
+          : tr("import.repeated_legend_many", { n: repeated.size })}
+      </span>
+    </div>
+  {/if}
 
   {#if probable.size > 0}
     <div

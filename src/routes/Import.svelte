@@ -50,12 +50,12 @@
   import SameAccount from "$lib/components/import/SameAccount.svelte";
   import { describeSkipped, nothingReadable } from "$lib/statement/skipped";
   import type { ReversalInfo } from "$lib/ofx/reversals";
-  import { planImport } from "$lib/ofx/selection";
+  import { planImport, rowsToImport } from "$lib/ofx/selection";
+  import { rowKey } from "$lib/statement/key";
   import type {
     Account,
     Category,
     InsertResult,
-    NewTransaction,
     Rule,
   } from "$lib/bindings";
 
@@ -75,11 +75,12 @@
   /** Where the statement goes. An account that doesn't exist yet is created
    *  only when the user imports, so cancelling leaves nothing behind. */
   let target = $state<AccountTarget | null>(null);
-  /** Set of composite `fitid|date|amount` keys — not bare FITIDs. */
+  /** Rows are told apart by their `rowKey`, here and in the sets below — not
+   *  by bare FITIDs, which a statement may repeat. */
   let duplicateKeys = $state<Set<string>>(new Set());
   let selected = $state<Set<string>>(new Set());
   let reversalMap = $state<Map<string, ReversalInfo>>(new Map());
-  /** FITIDs of rows that probably repeat one stored under another id. */
+  /** Rows that probably repeat one stored under another id. */
   let probable = $state<Set<string>>(new Set());
   /** Set while a CSV waits for the user to say which account it is for. */
   let askAccount = $state<{ initial: number | null } | null>(null);
@@ -322,16 +323,16 @@
     error = msg;
   }
 
-  function toggle(fitid: string) {
-    if (selected.has(fitid)) selected.delete(fitid);
-    else selected.add(fitid);
+  function toggle(key: string) {
+    if (selected.has(key)) selected.delete(key);
+    else selected.add(key);
     selected = new Set(selected);
   }
 
   function toggleAll(checked: boolean) {
     if (!pending) return;
     selected = checked
-      ? new Set(pending.parsed.transactions.map((t) => t.fitid).filter((f): f is string => !!f))
+      ? new Set(pending.parsed.transactions.map(rowKey).filter((k) => k !== null))
       : new Set();
   }
 
@@ -342,14 +343,7 @@
     busy = true;
     error = null;
     try {
-      const toInsert: NewTransaction[] = parsed.transactions
-        .filter((t) => t.fitid && selected.has(t.fitid))
-        .map((t) => ({
-          date: t.date,
-          amount: t.amount,
-          description: t.description,
-          ofx_fitid: t.fitid,
-        }));
+      const toInsert = rowsToImport(parsed.transactions, selected);
       busyMsg = t("import.importing");
       account = await ensureAccount(target, parsed, { createOrGetAccount, fillAccountNumber });
       // It exists from here on: if the insert fails, trying again reuses it.

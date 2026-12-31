@@ -6,9 +6,27 @@ const ROOT = dirname(fileURLToPath(import.meta.url));
 const SITE_URL = "https://mateusfonsek.github.io/finoinc/";
 const BASE_PATH = new URL(SITE_URL).pathname;
 
+const DOCS = "https://github.com/MateusFonseK/finoinc/blob/main/";
+
+// Portuguese opens at the root because most of the audience is in Brazil. English has its
+// own address, and pt/, where Portuguese used to be, sends old links to the root.
 const LOCALES = {
-  en: { out: "index.html", vars: { base: "./", lang: "en", screens: "en", alt_href: "pt/", alt_label: "PT", alt_hreflang: "pt-BR", site_url: SITE_URL, page_url: SITE_URL } },
-  pt: { out: "pt/index.html", vars: { base: "../", lang: "pt-BR", screens: "pt", alt_href: "../", alt_label: "EN", alt_hreflang: "en", site_url: SITE_URL, page_url: `${SITE_URL}pt/` } },
+  pt: {
+    out: "index.html",
+    vars: {
+      base: "./", lang: "pt-BR", screens: "pt", og_image: "og-image.png",
+      alt_href: "en/", alt_label: "EN", alt_hreflang: "en", site_url: SITE_URL, page_url: SITE_URL,
+      table_url: `${DOCS}docs/banks.md`, check_url: `${DOCS}CONTRIBUTING.md#conferindo-o-seu-banco`,
+    },
+  },
+  en: {
+    out: "en/index.html",
+    vars: {
+      base: "../", lang: "en", screens: "en", og_image: "og-image-en.png",
+      alt_href: "../", alt_label: "PT", alt_hreflang: "pt-BR", site_url: SITE_URL, page_url: `${SITE_URL}en/`,
+      table_url: `${DOCS}docs/banks.en.md`, check_url: `${DOCS}CONTRIBUTING.en.md#checking-your-bank`,
+    },
+  },
 };
 
 export function render(template, strings, locale) {
@@ -37,6 +55,9 @@ export function build(outDir = join(ROOT, "_site")) {
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, render(page, strings[locale], locale));
   }
+  // GitHub Pages can't answer with a redirect, so a page does it.
+  mkdirSync(join(outDir, "pt"), { recursive: true });
+  writeFileSync(join(outDir, "pt/index.html"), render(read("src/moved.html"), strings.pt, "moved"));
   // One 404 for every path: GitHub Pages serves it from any depth, so it carries both
   // languages instead of guessing one.
   const notFound = { en: strings.en, pt: strings.pt, base_path: BASE_PATH };

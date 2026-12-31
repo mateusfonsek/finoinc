@@ -59,7 +59,7 @@ goes into the app; samples don't.
 
 ## The published table
 
-[Which banks work](../../../docs/banks.md), in [Portuguese](../../../docs/banks.pt-BR.md) too, is
+[Which banks work](../../../docs/banks.en.md), in [Portuguese](../../../docs/banks.md) too, is
 generated from these files. After changing one, run `pnpm banks:table` and commit both pages: a test
 fails when they are out of date. The same command lists the layouts confirmed more than six months
 ago, which are due for another check. Those are marked on the page as of the day it was generated, so
@@ -142,7 +142,7 @@ One entry per header the bank uses, for one kind of account. Adding one needs no
 - `status` is `from public examples` or `confirmed`, as defined in the [glossary](../../../GLOSSARY.md).
 - `sources` are links to where the layout was seen.
 - `confirmedOn` is the date a `confirmed` layout was checked, as `2026-12-31`. It comes from a
-  [bank check](../../../CONTRIBUTING.md#checking-your-bank), never from a sample.
+  [bank check](../../../CONTRIBUTING.en.md#checking-your-bank), never from a sample.
 
 A row with no `bankId` is stored under its date, amount and description. Once a layout has shipped,
 changing how those three are read makes every row people already imported come in again.

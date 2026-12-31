@@ -8,7 +8,7 @@
 
 ## Checklist
 
-- [ ] PR title follows `type(scope): description` — it decides the next version ([CONTRIBUTING](../CONTRIBUTING.md#commit-format))
+- [ ] PR title follows `type(scope): description` — it decides the next version ([CONTRIBUTING](../CONTRIBUTING.en.md#commit-format))
 - [ ] `pnpm check`, `pnpm test` and `cargo test` pass
 - [ ] New UI text is in **every** language under `locales/`
 - [ ] No real statement data in code, fixtures or screenshots

@@ -1,12 +1,13 @@
 {
   "meta": {
-    "title": "Finoinc — Finanças pessoais que ficam com você",
-    "description": "Finanças pessoais grátis e open source pro macOS, Windows e Linux. Importe o extrato OFX do seu banco, categorize com regras e guarde tudo num arquivo SQLite que é seu.",
+    "title": "Finoinc — Finanças pessoais para quem tem conta no Brasil",
+    "description": "Finanças pessoais, grátis e open source, para macOS, Windows e Linux. Importe o extrato OFX do seu banco brasileiro, ou os CSVs que o app conhece, e guarde tudo num arquivo no seu computador.",
     "og_locale": "pt_BR"
   },
   "nav": {
     "skip": "Pular para o conteúdo",
     "features": "Recursos",
+    "banks": "Bancos",
     "privacy": "Privacidade",
     "ai": "IA",
     "github": "GitHub",
@@ -15,15 +16,15 @@
     "lang_switch": "Read in English"
   },
   "hero": {
-    "eyebrow": "Grátis e open source",
+    "eyebrow": "Grátis e open source, feito no Brasil",
     "title": "O dinheiro é seu.<br>Os dados também.",
-    "subtitle": "Finanças pessoais que ficam com você. Sem nuvem, sem conta.",
+    "subtitle": "Finanças pessoais para quem tem conta em banco brasileiro. Sem nuvem, sem conta para criar.",
     "cta": "Baixar grátis",
     "secondary": "Ver no GitHub",
-    "cta_mac": "Baixar pro macOS",
-    "cta_windows": "Baixar pro Windows",
-    "cta_linux": "Baixar pro Linux",
-    "also": "Grátis pra",
+    "cta_mac": "Baixar para o macOS",
+    "cta_windows": "Baixar para o Windows",
+    "cta_linux": "Baixar para o Linux",
+    "also": "Grátis para",
     "deb": ".deb"
   },
   "proof": {
@@ -41,27 +42,27 @@
     "steps": {
       "import": {
         "title": "Você revisa antes de salvar",
-        "body": "Arraste o .ofx, abra pelo gerenciador de arquivos ou deixe o app observando uma pasta. Duplicatas vêm marcadas e desmarcadas, estornos aparecem junto da compra, e nada é gravado até você confirmar.",
+        "body": "Arraste o .ofx, abra pelo gerenciador de arquivos ou deixe o app observando uma pasta. O que você já importou aparece como duplicado e fica de fora, os estornos que ele reconhece aparecem em par com a compra, e nada é gravado até você confirmar.",
         "alt": "A revisão da importação, com linhas duplicadas marcadas e um estorno pareado com a compra"
       },
       "rules": {
         "title": "Regras que categorizam por você",
-        "body": "Se a descrição contém isso, vai pra aquela categoria. As regras rodam em toda importação, já vêm prontas pra extratos brasileiros, e a categoria que você escolhe na mão sempre vence.",
+        "body": "Se a descrição contém isso, vai para aquela categoria. As regras rodam em toda importação, já vêm prontas para extratos brasileiros, e a categoria que você escolhe na mão sempre vence.",
         "alt": "A lista de regras, cada uma ligando trechos da descrição a uma categoria"
       },
       "suggestions": {
         "title": "Ele mostra as regras que faltam",
-        "body": "O Finoinc acha os gastos recorrentes que caíram sem categoria e já preenche a regra. Você escolhe a categoria: o app aponta o padrão, nunca adivinha o que ele significa.",
+        "body": "O Finoinc acha os gastos repetidos que caíram sem categoria e já preenche a regra. Você escolhe a categoria: o app aponta o padrão, nunca adivinha o que ele significa.",
         "alt": "Sugestões de regra para gastos recorrentes sem categoria"
       },
       "dashboard": {
-        "title": "Um mês que dá pra ler",
+        "title": "Um mês que dá para ler",
         "body": "Renda, gastos, saldo, gastos por categoria e de onde vem a sua renda. Transferência entre suas contas nunca conta duas vezes, e investimento tem painel próprio.",
-        "alt": "O dashboard com os totais do mês, a rosca de categorias e onze meses de tendência"
+        "alt": "O dashboard com os totais do mês, os gastos por categoria e as fontes de renda"
       },
       "calendar": {
         "title": "Contas no calendário, não na cabeça",
-        "body": "Toda regra com dia de vencimento vira uma conta. Veja o que está pago, pendente e atrasado, e dê baixa contra a transação exata que pagou.",
+        "body": "Toda regra com dia de vencimento vira uma conta. Veja o que está pago, pendente e atrasado, e ligue cada conta à transação que a pagou.",
         "alt": "O calendário de contas com contas pagas, pendentes e atrasadas"
       }
     }
@@ -69,15 +70,23 @@
   "flow": {
     "kicker": "Como funciona",
     "title": "Do arquivo do banco a respostas claras.",
-    "body": "Seu banco já exporta OFX. O Finoinc faz o resto.",
+    "body": "Exporte em OFX sempre que o banco oferecer: é um formato padrão e geralmente já diz de qual conta é. CSV também entra, quando o Finoinc conhece o arquivo daquele banco. Você não precisa dizer o que é cada coluna.",
     "s1_title": "Exporte o .ofx",
-    "s1_body": "O arquivo de extrato que o seu banco já oferece.",
+    "s1_body": "O arquivo de extrato que o seu banco já oferece, no site ou no app.",
     "s2_title": "Revise",
-    "s2_body": "Duplicatas e estornos já vêm marcados. Nada é salvo até você confirmar.",
+    "s2_body": "O que você já tem vem marcado, e o que não deu para ler aparece com o motivo. Nada é salvo até você confirmar.",
     "s3_title": "As regras organizam",
     "s3_body": "O que bate com uma regra cai na categoria certa; o que não bate, você ensina num clique.",
     "s4_title": "Um arquivo seu",
     "s4_body": "finoinc.db, SQLite puro. Faça backup, leve, abra onde quiser."
+  },
+  "banks": {
+    "kicker": "Bancos",
+    "title": "Quais bancos funcionam.",
+    "body": "Banco do Brasil, Bradesco, C6 Bank, Caixa, Inter, Itaú, Mercado Pago, Nubank, Santander, Sicoob e Sicredi. Nem todos têm OFX e CSV; fatura de cartão, só de Nubank, Inter e C6 Bank.",
+    "evidence": "Conhecemos esses arquivos por exemplos públicos. Até 31 de dezembro de 2026, nenhum foi confirmado com um extrato baixado do banco. A tabela mostra a situação de cada um. PDF, Excel e Open Finance não são lidos.",
+    "table": "Ver a tabela dos bancos",
+    "check": "Confira o seu banco, sem enviar o extrato"
   },
   "privacy": {
     "kicker": "Privacidade",
@@ -92,7 +101,11 @@
     "r2": "Servidor MCP ligado",
     "r2v": "Nunca chama ninguém. Só escuta em 127.0.0.1",
     "r3": "Consulta de CNPJ (desligada por padrão)",
-    "r3v": "Só os dígitos do CNPJ, pra BrasilAPI, depois que você liga"
+    "r3v": "Só os dígitos do CNPJ, para a BrasilAPI, depois que você liga",
+    "r4": "Verificar atualizações (automático desligado por padrão)",
+    "r4v": "Lê um arquivo do GitHub, quando você clica ou depois que liga a verificação automática. Instalar baixa a versão nova de lá",
+    "r5": "Pedir suporte para um CSV",
+    "r5v": "O app não envia nada. Abre o GitHub no navegador, com um texto que você lê antes e que não tem lançamentos"
   },
   "ai": {
     "badge": "Novo",
@@ -106,12 +119,12 @@
   "specs": {
     "kicker": "Por dentro",
     "title": "Pequeno, nativo, seu.",
-    "size_value": "5–14 MB",
+    "size_value": "5–15 MB",
     "size": "downloads do macOS, Windows e .deb, sem Electron",
     "chips_value": "Universal",
     "chips": "Apple Silicon + Intel no Mac",
     "langs_value": "2",
-    "langs": "idiomas inclusos",
+    "langs": "idiomas: português e inglês",
     "systems_value": "3",
     "systems": "macOS 12+, Windows 10+, Linux",
     "stack_value": "Rust + Svelte",
@@ -120,9 +133,9 @@
     "license": "leia cada linha"
   },
   "install": {
-    "title": "Instala em um minuto.",
-    "s1": "Baixe o .dmg e arraste o Finoinc pra Aplicativos.",
-    "s2": "O Finoinc não é assinado com certificado pago da Apple, então o macOS bloqueia a primeira abertura uma vez. Clique em OK (nunca em Mover pro Lixo) e rode no Terminal:",
+    "title": "Como instalar.",
+    "s1": "Baixe o .dmg e arraste o Finoinc para Aplicativos.",
+    "s2": "O Finoinc não é assinado com certificado pago da Apple, então o macOS bloqueia a primeira abertura uma vez. Clique em OK (nunca em Mover para o Lixo) e rode no Terminal:",
     "s3": "Abra normalmente. Pronto.",
     "copy": "Copiar",
     "copied": "Copiado",
@@ -133,10 +146,10 @@
     "os_linux": "Linux",
     "brew": "Com Homebrew:",
     "by_hand": "Ou na mão:",
-    "w1": "Baixe o Finoinc_x64-setup.exe e rode. Ele instala só pro seu usuário, sem precisar de administrador.",
+    "w1": "Baixe o Finoinc_x64-setup.exe e rode. Ele instala só para o seu usuário, sem precisar de administrador.",
     "w2": "O instalador não é assinado, então o SmartScreen pode dizer “O Windows protegeu o computador”. Clique em Mais informações → Executar assim mesmo.",
     "w3": "Abra o Finoinc pelo menu Iniciar. Pronto.",
-    "l1": "AppImage, pra qualquer distribuição com glibc 2.35 ou mais nova (Ubuntu 22.04+, Debian 12+):",
+    "l1": "AppImage, para qualquer distribuição com glibc 2.35 ou mais nova (Ubuntu 22.04+, Debian 12+):",
     "l2": "Ou, no Debian e no Ubuntu, o .deb:"
   },
   "footer": {
@@ -146,6 +159,6 @@
   },
   "notfound": {
     "title": "Oinc? Essa página não existe.",
-    "home": "Voltar pro início"
+    "home": "Voltar para o início"
   }
 }

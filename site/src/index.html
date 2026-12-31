@@ -10,14 +10,14 @@
 <link rel="icon" type="image/png" sizes="32x32" href="{{base}}assets/favicon-32.png">
 <link rel="apple-touch-icon" href="{{base}}assets/apple-touch-icon.png">
 <link rel="canonical" href="{{page_url}}">
-<link rel="alternate" hreflang="en" href="{{site_url}}">
-<link rel="alternate" hreflang="pt-BR" href="{{site_url}}pt/">
-<link rel="alternate" hreflang="x-default" href="{{site_url}}">
+<link rel="alternate" hreflang="pt-BR" href="{{site_url}}">
+<link rel="alternate" hreflang="en" href="{{site_url}}en/">
+<link rel="alternate" hreflang="x-default" href="{{site_url}}en/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="{{page_url}}">
 <meta property="og:title" content="{{meta.title}}">
 <meta property="og:description" content="{{meta.description}}">
-<meta property="og:image" content="{{site_url}}assets/og-image.png">
+<meta property="og:image" content="{{site_url}}assets/{{og_image}}">
 <meta property="og:locale" content="{{meta.og_locale}}">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" as="image" href="{{base}}assets/video/mascot-wave-poster.webp" fetchpriority="high">
@@ -36,6 +36,7 @@
   <a class="nav__brand" href="./" aria-label="{{nav.home}}"><img src="{{base}}assets/favicon-32.png" width="28" height="28" alt=""><span>Finoinc</span></a>
   <nav class="nav__links" aria-label="Primary">
     <a href="#product">{{nav.features}}</a>
+    <a href="#banks">{{nav.banks}}</a>
     <a href="#privacy">{{nav.privacy}}</a>
     <a href="#ai">{{nav.ai}}</a>
     <a href="https://github.com/MateusFonseK/finoinc">{{nav.github}}</a>
@@ -157,6 +158,14 @@
     </div>
   </section>
 
+  <section class="banks" id="banks">
+    <p class="kicker">{{banks.kicker}}</p>
+    <h2 class="title" data-reveal>{{banks.title}}</h2>
+    <p class="body">{{banks.body}}</p>
+    <p class="body">{{banks.evidence}}</p>
+    <p class="cta-row"><a class="link" href="{{table_url}}">{{banks.table}} →</a> <a class="link" href="{{check_url}}">{{banks.check}} →</a></p>
+  </section>
+
   <section class="privacy" id="privacy">
     <img class="mascot mascot--privacy" src="{{base}}assets/mascot/privacy.webp" width="360" height="360" alt="" loading="lazy">
     <div class="privacy__copy">
@@ -168,6 +177,8 @@
         <tr><th scope="row">{{privacy.r1}}</th><td class="net__never">{{privacy.r1v}}</td></tr>
         <tr><th scope="row">{{privacy.r2}}</th><td>{{privacy.r2v}}</td></tr>
         <tr><th scope="row">{{privacy.r3}}</th><td>{{privacy.r3v}}</td></tr>
+        <tr><th scope="row">{{privacy.r4}}</th><td>{{privacy.r4v}}</td></tr>
+        <tr><th scope="row">{{privacy.r5}}</th><td>{{privacy.r5v}}</td></tr>
       </table>
     </div>
   </section>

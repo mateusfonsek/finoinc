@@ -1,72 +1,78 @@
-<sub><a href="CONTRIBUTING.pt-BR.md">🇧🇷 Leia em português</a></sub>
+<sub><a href="CONTRIBUTING.en.md">Read in English</a></sub>
 
-# Contributing
+# Contribuindo
 
-## Where to start
+Issues e pull requests podem ser em português. O código, os commits e a documentação técnica são em
+inglês; se isso atrapalhar, escreva em português mesmo e a gente acerta na revisão.
 
-- **Add your language.** A [language](locales/README.md) is plain JSON — UI strings and
-  category names — and needs no Rust or Svelte.
-- **Bring your country.** A [country](countries/README.md) is also JSON — currency, tax id,
-  categories, classification rules. Brazil is the only one so far.
-- **Check your bank.** One command tells whether Finoinc reads your statement, and
-  [no one else sees it](#checking-your-bank). No code needed.
-- **Pick a small task.** Issues labelled
+## Por onde começar
+
+- **Confira o seu banco.** É o que mais ajuda hoje. Um comando diz se o Finoinc lê o seu
+  extrato, e [ninguém mais vê o arquivo](#conferindo-o-seu-banco). Não precisa programar.
+- **Acrescente um banco.** É [um arquivo JSON e um extrato inventado](#acrescentando-um-banco),
+  também sem programar.
+- **Traga o seu país.** Por enquanto só existe o Brasil, mas há
+  [um lugar para outros](#acrescentando-um-país).
+- **Traga o seu idioma.** Um [idioma](locales/README.md) é JSON puro: textos da interface e
+  nomes das categorias.
+- **Pegue uma tarefa pequena.** Issues com a label
   [`good first issue`](https://github.com/MateusFonseK/finoinc/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
-  are scoped to be done without knowing the whole codebase.
-- **Something bigger?** Open an issue first, so the approach is agreed before you write it.
+  foram recortadas para serem feitas sem conhecer o código inteiro. Nem sempre há uma aberta.
+- **Algo maior?** Abra uma issue antes, para combinar a abordagem antes de escrever.
 
-Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md). Security
-problems go through [SECURITY.md](SECURITY.md), never a public issue.
+Todo mundo que participa segue o [código de conduta](CODE_OF_CONDUCT.md). Problemas de
+segurança vão pelo [SECURITY.md](SECURITY.md), nunca por issue pública.
 
-## Commit format
+## Formato de commit
 
-The repo uses [conventional commits](https://www.conventionalcommits.org/). It's not
-a style preference: **the commit message is what decides the next release's
-version**. CI rejects any PR whose title or commits stray from the format.
+O repo usa [conventional commits](https://www.conventionalcommits.org/). Não é
+preferência de estilo: **a mensagem de commit é o que decide a versão da próxima
+release**. O CI reprova PR cujo título ou commits fujam do formato.
 
 ```
-type(optional-scope): description
+tipo(escopo opcional): descrição
 ```
 
-| Type | Effect on version | Example |
+| Tipo | Efeito na versão | Exemplo |
 |---|---|---|
 | `feat` | minor — `0.2.0` → `0.3.0` | `feat(watch): watched folder` |
 | `fix` | patch — `0.2.0` → `0.2.1` | `fix: fix the SETTLE guard` |
 | `perf` | patch | `perf: scan outside the mutex` |
 | `i18n` | patch | `i18n: translate the language picker` |
-| `docs`, `chore`, `test`, `ci`, `refactor`, `build`, `style`, `revert` | none | `docs: tweak README` |
+| `docs`, `chore`, `test`, `ci`, `refactor`, `build`, `style`, `revert` | nenhum | `docs: tweak README` |
 
-Breaking change: `!` after the type, or `BREAKING CHANGE:` in the body. Bumps
-**major** (`0.2.0` → `1.0.0`).
+Mudança incompatível: `!` depois do tipo, ou `BREAKING CHANGE:` no corpo. Vai
+para **major** (`0.2.0` → `1.0.0`). O Finoinc ainda está na `0.x`, então por enquanto
+não use nenhum dos dois.
 
 ```
 feat!: remove the legacy OFX parser
 ```
 
-## How a release happens
+## Como uma release acontece
 
-There is no manual step. Merging into `main` is what ships:
+Não existe passo manual. Mergear na `main` é o que lança:
 
-1. You open the PR → CI runs types, tests, build and validates the commit format.
-2. You merge → CI runs the suite again, computes the new version from the
-   commits, writes it into the three version files, builds the macOS,
-   Windows and Linux packages, creates the tag and **publishes the release**.
-3. If the commits are only `docs`/`chore`/`test`/`ci`/`refactor`, no release is
-   created — and that's the correct behavior, not a failure.
+1. Você abre a PR → o CI roda tipos, testes, build e valida o formato dos commits.
+2. Você mergeia → o CI roda a suíte de novo, calcula a versão nova pelos commits,
+   escreve nos três arquivos de versão, builda os pacotes de macOS, Windows e Linux, cria a tag e
+   **publica a release**.
+3. Se os commits forem só `docs`/`chore`/`test`/`ci`/`refactor`, nenhuma release é
+   criada — e isso é o comportamento correto, não uma falha.
 
-The packages come out at `https://github.com/MateusFonseK/finoinc/releases/latest`.
+Os pacotes saem em `https://github.com/MateusFonseK/finoinc/releases/latest`.
 
-## Running locally
+## Rodando localmente
 
 ```sh
 pnpm install
-pnpm tauri dev          # development
-pnpm check              # types
-pnpm test               # frontend tests
-pnpm banks:table        # rewrites docs/banks*.md from the banks' data
+pnpm tauri dev          # desenvolvimento
+pnpm check              # tipos
+pnpm test               # testes do frontend
+pnpm banks:table        # reescreve docs/banks.md e docs/banks.en.md a partir dos dados dos bancos
 cargo test --manifest-path src-tauri/Cargo.toml
-cargo test --manifest-path src-tauri/Cargo.toml contract::   # validates every country and language
-.github/scripts/next-version.test.sh          # CI script tests
+cargo test --manifest-path src-tauri/Cargo.toml contract::   # valida todos os países e idiomas
+.github/scripts/next-version.test.sh          # testes dos scripts de CI
 .github/scripts/check-commit-format.test.sh
 .github/scripts/release-notes.test.sh
 .github/scripts/set-version.test.sh
@@ -74,96 +80,129 @@ cargo test --manifest-path src-tauri/Cargo.toml contract::   # validates every c
 .github/scripts/render-cask.test.sh
 ```
 
-## Checking your bank
+## Conferindo o seu banco
 
-Most layouts are known only from public examples. A check against a statement you downloaded is
-what makes one **confirmed**. The file stays on your computer: it is read there, with no network
-request, and nothing is written to disk.
+A maioria dos layouts só é conhecida por exemplos públicos. Conferir com um extrato que você baixou
+é o que torna um layout **confirmado**. O arquivo não sai do seu computador: ele é lido ali mesmo,
+sem nenhuma requisição de rede, e nada é gravado em disco.
 
-1. Download the statement from your bank, as OFX or CSV.
-2. Compare the totals with your bank's app. This part has amounts and dates, so it is only for you:
+1. Baixe o extrato do seu banco, em OFX ou CSV.
+2. Compare os totais com o app do banco. Esta parte tem valores e datas, então é só para você:
 
    ```sh
    pnpm install
-   pnpm bank:check "path/to/statement.ofx" --totals
+   pnpm bank:check "caminho/do/extrato.ofx" --totals
    ```
 
-3. Get the report, and paste what is between the lines into a
-   [bank check issue](https://github.com/MateusFonseK/finoinc/issues/new?template=bank_check.yml):
+3. Gere o relatório e cole o que está entre as linhas numa
+   [issue de conferência de banco](https://github.com/MateusFonseK/finoinc/issues/new?template=bank_check.yml):
 
    ```sh
-   pnpm bank:check "path/to/statement.ofx"
+   pnpm bank:check "caminho/do/extrato.ofx"
    ```
 
-The report has the bank, the layout, the encoding, the column names and how many transactions were
-read, ignored, incoming and outgoing. It never has descriptions, names, amounts, dates, ids,
-account numbers or the file's name. A column name with a word Finoinc doesn't know as one shows as
-`(not shown)`: if it is not personal, write it in the issue yourself. **Never attach the statement**,
-not even with the names changed.
+O relatório traz o banco, o layout, o encoding, os nomes das colunas e quantas transações foram
+lidas, ignoradas, de entrada e de saída. Nunca traz descrições, nomes, valores, datas, ids, números
+de conta nem o nome do arquivo. Uma coluna com uma palavra que o Finoinc não conhece como nome de
+coluna aparece como `(not shown)`: se não for pessoal, escreva o nome na issue você mesmo. **Nunca
+anexe o extrato**, nem com os nomes trocados.
 
-### From a report to a confirmed date
+### Do relatório à data de confirmação
 
-A layout becomes `confirmed` when a report from a file downloaded from the bank shows that:
+Um layout passa a `confirmed` quando o relatório de um arquivo baixado do banco mostra que:
 
-- the result is a known layout;
-- no line has an unreadable date or amount;
-- the totals and the number of transactions are the ones in the bank's app.
+- o resultado é um layout conhecido;
+- nenhuma linha tem data ou valor ilegível;
+- os totais e o número de transações são os do app do banco.
 
-Whoever handles the issue then sets, in that layout in the bank's `bank.json`, `status` to
-`confirmed` and `confirmedOn` to the day of the report, adds the issue's link to `sources`, and runs
-`pnpm banks:table` to update [the published table](docs/banks.md). One report confirms one layout:
-the account says nothing about the card, nor the CSV about the OFX.
+Quem cuida da issue então muda, naquele layout do `bank.json` do banco, `status` para `confirmed` e
+`confirmedOn` para o dia do relatório, acrescenta o link da issue em `sources` e
+roda `pnpm banks:table` para atualizar [a tabela publicada](docs/banks.md). Um relatório
+confirma um layout: a conta não diz nada sobre o cartão, nem o CSV sobre o OFX.
 
-A report that does not match is as useful: it says which columns changed. The fix is a new layout and
-a made-up sample, as the [banks guide](countries/BR/banks/README.md) explains, and it is confirmed
-by running the check again.
+Um relatório que não bate é igualmente útil: ele diz quais colunas mudaram. A correção é um layout
+novo e uma amostra inventada, como explica o [guia dos bancos](countries/BR/banks/README.md), e a
+confirmação vem de rodar a conferência de novo.
 
-## Architecture
+## Acrescentando um banco
 
-The diagram and the main design decisions are in the
-[README](README.md#-under-the-hood). What you need to know to change things:
+Comece pela [tabela](docs/banks.md). Mesmo que o banco não esteja lá, o OFX dele talvez já seja lido,
+porque o leitor é o mesmo para todos: rode a [conferência](#conferindo-o-seu-banco) antes.
 
-| You want to… | Where |
+1. Crie uma pasta em [`countries/BR/banks/`](countries/BR/banks/README.md) com um `bank.json`: o nome
+   do banco, o código, como os extratos o chamam e o layout de cada extrato que ele exporta.
+2. Escreva em `samples/` um extrato **inventado**, com a mesma estrutura do que o banco gera, e ao
+   lado dele o resultado que o Finoinc precisa ler. Nunca parta de um extrato real, nem trocando os
+   nomes.
+3. Atualize a tabela e rode os testes. Eles passam por todos os bancos, então não há teste para
+   escrever:
+
+   ```sh
+   pnpm banks:table
+   pnpm vitest run src/lib/statement/samples.test.ts src/lib/banks.test.ts src/lib/bankTable.test.ts
+   ```
+
+O [guia dos bancos](countries/BR/banks/README.md) (em inglês) explica cada campo. Se preferir não
+fazer você mesmo, abra uma
+[issue de conferência de banco](https://github.com/MateusFonseK/finoinc/issues/new?template=bank_check.yml)
+com o relatório.
+
+## Acrescentando um país
+
+O app só tem o Brasil, sem opção de trocar, porque o mantenedor só consegue conferir bancos
+brasileiros. Um país é uma pasta em [`countries/`](countries/README.md) com moeda, documento fiscal,
+categorias, regras e bancos. Quem trouxer o primeiro traz também amostras inventadas dos bancos de lá,
+e a opção de escolher o país vem junto. Abra uma issue antes, para combinarmos essa parte; o
+[guia dos países](countries/README.md) (em inglês) tem o passo a passo.
+
+## Arquitetura
+
+O diagrama e as principais decisões de design estão no
+[README](README.md#-por-dentro). O que você precisa saber para mexer:
+
+| Você quer… | Onde |
 |---|---|
-| Change how a statement is read | `src/lib/ofx/` — parsing, encoding, normalization, reversal pairing. OFX is parsed in the frontend; only rows reach Rust |
-| Add or fix a bank | its `bank.json`, a sample and its expected result in [`countries/BR/banks/`](countries/BR/banks/README.md), then `pnpm banks:table` to update [the published table](docs/banks.md) |
-| Change what a bank check says | `src/lib/statement/report.ts`, and `columns.ts` for the column names — built only from what is safe to publish, never by taking things out of the file |
-| Add a backend feature | a module in `src-tauri/src/commands/`, registered in `collect_commands!` in `src-tauri/src/lib.rs` |
-| Call it from the UI | a typed wrapper in `src/lib/api/` over `src/lib/bindings.ts` |
-| Add a screen | `src/routes/` and `src/routes/routes.ts`; components live in `src/lib/components/<feature>/` |
-| Change the schema | a new numbered file in `src-tauri/migrations/`, listed in `src-tauri/src/db/migrations.rs` |
-| Add UI text | a key in **every** `locales/*/strings.json` |
-| Change a default rule or category | `countries/BR/` — a category's name is in `locales/*/categories.json` |
-| Touch the MCP server | `src-tauri/src/mcp/` — `protocol.rs` (HTTP + JSON-RPC), `tools/read.rs`, `tools/write.rs` |
+| Mudar como um extrato é lido | `src/lib/ofx/` — parsing, encoding, normalização, pareamento de estornos. O OFX é parseado no frontend; só as linhas chegam ao Rust |
+| Adicionar ou corrigir um banco | seu `bank.json`, uma amostra e o resultado esperado em [`countries/BR/banks/`](countries/BR/banks/README.md), depois `pnpm banks:table` para atualizar [a tabela publicada](docs/banks.md) |
+| Mudar o que a conferência de um banco diz | `src/lib/statement/report.ts`, e `columns.ts` para os nomes das colunas — montado só com o que é seguro publicar, nunca tirando coisas do arquivo |
+| Adicionar uma funcionalidade no backend | um módulo em `src-tauri/src/commands/`, registrado no `collect_commands!` de `src-tauri/src/lib.rs` |
+| Chamar isso da interface | um wrapper tipado em `src/lib/api/` sobre `src/lib/bindings.ts` |
+| Adicionar uma tela | `src/routes/` e `src/routes/routes.ts`; os componentes ficam em `src/lib/components/<feature>/` |
+| Mudar o schema | um novo arquivo numerado em `src-tauri/migrations/`, listado em `src-tauri/src/db/migrations.rs` |
+| Adicionar texto na interface | uma chave em **todos** os `locales/*/strings.json` |
+| Mudar uma regra ou categoria padrão | `countries/BR/` — o nome da categoria fica em `locales/*/categories.json` |
+| Mexer no servidor MCP | `src-tauri/src/mcp/` — `protocol.rs` (HTTP + JSON-RPC), `tools/read.rs`, `tools/write.rs` |
 
-Rules that keep the codebase coherent:
+Regras que mantêm o código coerente:
 
-- **`src/lib/bindings.ts` is generated — never edit it by hand.** A debug build
-  (`pnpm tauri dev`) rewrites it from the Rust command signatures; commit the
-  regenerated file with your change.
-- **Migrations are forward-only and never seed rows.** Never edit a migration that
-  already shipped; write a new one. Default categories and rules come from
-  `countries/BR/`.
-- **Money is never a float.** Amounts travel as strings and are parsed into `Decimal`.
-- **Rules point at a category `key`, never at its name.**
-- **No new network request unless it is opt-in** and listed in the README privacy table.
-- Code, comments and commit messages are in English.
+- **`src/lib/bindings.ts` é gerado — nunca edite à mão.** Um build de debug
+  (`pnpm tauri dev`) o reescreve a partir das assinaturas dos comandos Rust; commite o
+  arquivo regenerado junto com a sua mudança.
+- **Migrações só avançam e nunca inserem linhas.** Nunca edite uma migração que já foi
+  lançada; escreva uma nova. Categorias e regras padrão vêm de `countries/BR/`.
+- **Dinheiro nunca é float.** Valores trafegam como string e são lidos como `Decimal`.
+- **Regras apontam para a `key` da categoria, nunca para o nome.**
+- **Nenhuma requisição de rede nova, a não ser opcional** e listada na tabela de
+  privacidade do README.
+- Código, comentários, mensagens de commit e documentação técnica são em inglês. O README, este
+  guia e a tabela dos bancos existem nos dois idiomas: mude `X.md` e `X.en.md` juntos.
 
-## Debugging
+## Depuração
 
-> ⚠️ `pnpm tauri dev` uses the **same database** as the installed app:
-> `~/Library/Application Support/app.finoinc/finoinc.db`. If you also use Finoinc
-> for your own money, back it up first (**Settings → Backup**) or copy the file.
+> ⚠️ `pnpm tauri dev` usa o **mesmo banco** do app instalado:
+> `~/Library/Application Support/app.finoinc/finoinc.db`. Se você também usa o Finoinc
+> para o seu dinheiro, faça backup antes (**Configurações → Backup**) ou copie o arquivo.
 
-- **Frontend:** in a dev build, right-click the window → **Inspect Element** for the
-  WebKit inspector (console, network, DOM).
-- **Rust:** panics and errors print in the terminal that runs `pnpm tauri dev`.
-- **Database:** open the file above with `sqlite3` or any SQLite client. Quit the
-  app first if you are going to write to it.
-- **Import problems:** add a made-up statement and its expected result to the bank's folder in
-  [`countries/BR/banks/`](countries/BR/banks/README.md) — one test runs them all, faster than clicking.
-- **MCP server:** it listens on `127.0.0.1:7717` (or a random port if that one is
-  taken — the MCP screen shows which). The same screen lists every call the agent
-  makes while the app is open.
-- **Single test:** `pnpm vitest run src/lib/ofx/parse.test.ts` or
+- **Frontend:** num build de dev, clique com o botão direito na janela → **Inspecionar
+  Elemento** para abrir o inspetor do WebKit (console, rede, DOM).
+- **Rust:** panics e erros aparecem no terminal que roda `pnpm tauri dev`.
+- **Banco:** abra o arquivo acima com `sqlite3` ou qualquer cliente SQLite. Feche o app
+  antes se for escrever nele.
+- **Problemas de importação:** adicione um extrato inventado e o resultado esperado na pasta
+  do banco em [`countries/BR/banks/`](countries/BR/banks/README.md) — um teste só roda
+  todos, e é mais rápido que clicar.
+- **Servidor MCP:** escuta em `127.0.0.1:7717` (ou numa porta aleatória se essa estiver
+  ocupada — a tela do MCP mostra qual). A mesma tela lista cada chamada que o agente faz
+  enquanto o app está aberto.
+- **Um teste só:** `pnpm vitest run src/lib/ofx/parse.test.ts` ou
   `cargo test --manifest-path src-tauri/Cargo.toml mcp::protocol`.

@@ -35,3 +35,9 @@ describe.each(locale.list().map((l) => l.code))("with the interface in %s", (cod
     }
   });
 });
+
+it("offers English as a language, not as a country", () => {
+  const offered = locale.list().map(({ code, name, flag }) => ({ code, name, flag }));
+  expect(offered).toContainEqual({ code: "en-US", name: "English", flag: "" });
+  expect(offered).toContainEqual({ code: "pt-BR", name: "Português (Brasil)", flag: "🇧🇷" });
+});

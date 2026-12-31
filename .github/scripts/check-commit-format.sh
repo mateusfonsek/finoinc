@@ -94,7 +94,7 @@ The accepted format is:  type(optional scope): description
 
 Accepted types: $TYPES
 
-Details in CONTRIBUTING.md.
+Details in CONTRIBUTING.en.md (em português: CONTRIBUTING.md).
 EOF
   exit 1
 fi

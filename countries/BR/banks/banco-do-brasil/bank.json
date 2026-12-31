@@ -1,5 +1,6 @@
 {
   "name": "Banco do Brasil",
   "code": "001",
-  "namesInStatements": ["Banco do Brasil"]
+  "namesInStatements": ["Banco do Brasil"],
+  "balanceLines": ["Saldo Anterior", "Saldo do dia", "S A L D O"]
 }

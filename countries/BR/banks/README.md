@@ -26,6 +26,12 @@ banks/
 }
 ```
 
+A bank that lists balances among its transactions also declares them:
+
+```json
+"balanceLines": ["Saldo Anterior", "Saldo do dia", "S A L D O"]
+```
+
 - `name` is what people call the bank. New accounts are named after it.
 - `code` is the bank's three-digit code. It is compared as a number with the account's `BANKID`, so
   `260` also matches `0260`, but never part of a longer number. `FID` is compared too when the file
@@ -34,6 +40,9 @@ banks/
   missing or not a known bank's.
   They match as whole words, whatever the case, accents and punctuation: `Inter` does not match
   `International`. Avoid a name another institution could also use.
+- `balanceLines` are the descriptions of lines that report a balance. They are left out of the import
+  and listed as ignored. The whole description has to match, whatever the case, accents and spacing,
+  so `Transferencia saldo poupanca` stays a transaction. Leave it out when the bank has none.
 
 `src/lib/banks.ts` loads these files and `src/lib/banks.test.ts` checks them. Only `bank.json`
 goes into the app; samples don't.
@@ -75,7 +84,17 @@ What each bank does is in the [research](../../../docs/research/brazilian-bank-s
 - `id` and `amount` are exact text, because duplicates are matched on them: `-50` in the file is
   `-50` here, not `-50.00`. A decimal comma becomes a point and grouping goes away.
 - When an id repeats within a day, the later ones end in `#2`, `#3`. When it repeats on other days,
-  each one ends in its date: `#2026-03-05`.
+  each one ends in its date: `#2026-03-05`. Ignored lines count too.
+- `ignored` lists the lines left out of the import, in order. Leave it out when there are none:
+
+  ```json
+  "ignored": [
+    { "date": "2026-02-27", "amount": "500.00", "description": "Saldo Anterior", "reason": "balance" }
+  ]
+  ```
+
+  `reason` is `date` or `amount` when that is missing or can't be read, and `balance` for a balance
+  line. A `date` or `amount` that can't be read is the file's own text, and `""` when missing.
 
 **Write it by hand, reading the sample.** Never paste what the app returned: a test that agrees
 with the code by construction cannot find a mistake.

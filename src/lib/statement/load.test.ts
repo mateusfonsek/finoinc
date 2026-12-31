@@ -5,7 +5,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 const readFileBytes = vi.hoisted(() => vi.fn());
 vi.mock("$lib/api/files", () => ({ readFileBytes }));
 
-import { StatementReadError } from "./errors";
+import { StatementReadError, NoReadableTransactionsError } from "./errors";
 import { loadStatement, loadStatementFromPath, UnsupportedFileError } from "./load";
 import { CsvEmptyError } from "$lib/csv/read";
 import { txKeyString } from "$lib/api/transactions";
@@ -204,10 +204,148 @@ CHARSET:1252
     ["1.234.567", "1234567"],
     [",50", ".50"],
     ["- 5,00", "-5.00"],
+    ["1 234,56", "1234.56"],
     ["       -9,50", "-9.50"],
-    ["N/D", "N/D"],
   ])("ofx_amount_%s_is_%s", async (written, amount) => {
     expect((await rowsIn(OPEN_TAGS.replace("-50\n", `${written}\n`)))[0][2]).toBe(amount);
+  });
+
+  /** What the review lists as ignored, for every account in the file. */
+  async function ignoredIn(content: string) {
+    const r = await loadStatement(file("extrato.ofx", content), []);
+    if (r.kind !== "parsed") throw new Error("expected a parsed statement");
+    return [r.parsed, ...(r.more ?? [])].map((s) => s.skipped);
+  }
+  const SECOND_ROW = OPEN_TAGS_ROWS[1];
+
+  it.each([
+    ["N/D", "N/D"],
+    ["", ""],
+    ["-", "-"],
+    [".", "."],
+    ["R$ 5,00", "R$ 5,00"],
+    ["1.2.3", "1.2.3"],
+    ["5E3", "5E3"],
+    ["10.00 5.00", "10.00 5.00"],
+    ["-10 20", "-10 20"],
+  ])("ofx_amount_%j_is_ignored_with_the_reason", async (written, shown) => {
+    const f = OPEN_TAGS.replace("-50\n", `${written}\n`);
+    expect(await rowsIn(f)).toEqual([SECOND_ROW]);
+    expect(await ignoredIn(f)).toEqual([
+      [{ date: "2026-01-05", amount: shown, description: "AÇAÍ MODELO", reason: "amount" }],
+    ]);
+  });
+
+  it("ofx_transaction_without_an_amount_is_ignored_not_zero", async () => {
+    const f = OPEN_TAGS.replace("<TRNAMT>-50\n", "");
+    expect(await rowsIn(f)).toEqual([SECOND_ROW]);
+    expect(await ignoredIn(f)).toEqual([
+      [{ date: "2026-01-05", amount: "", description: "AÇAÍ MODELO", reason: "amount" }],
+    ]);
+  });
+
+  it("ofx_amount_of_zero_is_a_transaction", async () => {
+    expect((await rowsIn(OPEN_TAGS.replace("-50\n", "0.00\n")))[0][2]).toBe("0.00");
+  });
+
+  it.each([
+    ["", ""],
+    ["20260230120000[-3:BRT]", "2026-02-30"],
+    ["20261301", "2026-13-01"],
+    ["00000000", "0000-00-00"],
+    // What some systems write for a date they don't have.
+    ["00010101000000", "0001-01-01"],
+    ["05/01/2026", "05/01/2026"],
+  ])("ofx_date_%j_is_ignored_with_the_reason", async (written, shown) => {
+    const f = OPEN_TAGS.replace("20260105000000[-3:BRT]", written);
+    expect(await rowsIn(f)).toEqual([SECOND_ROW]);
+    expect(await ignoredIn(f)).toEqual([
+      [{ date: shown, amount: "-50", description: "AÇAÍ MODELO", reason: "date" }],
+    ]);
+  });
+
+  it("ofx_leap_day_is_a_date", async () => {
+    expect((await rowsIn(OPEN_TAGS.replace("20260105000000[-3:BRT]", "20280229")))[0][1]).toBe("2028-02-29");
+  });
+
+  it("ofx_totals_leave_out_what_was_ignored", async () => {
+    const r = await loadStatement(file("extrato.ofx", OPEN_TAGS.replace("20260105000000", "20260230000000")), []);
+    if (r.kind !== "parsed") throw new Error("expected a parsed statement");
+    expect(r.parsed.summary).toEqual({
+      totalIn: "7.50", totalOut: "0.00", net: "7.50", earliest: "2026-01-06", latest: "2026-01-06",
+    });
+  });
+
+  const row = (id: string, day: string, amount: string, memo = "x") =>
+    `<STMTTRN>\n<DTPOSTED>${day}\n<TRNAMT>${amount}\n<FITID>${id}\n<MEMO>${memo}\n</STMTTRN>\n`;
+  /** An Itaú statement (or another bank's, by code) with these rows only. */
+  const withRows = (rows: string, bankid = "0341") =>
+    OPEN_TAGS.replace(/<STMTTRN>[\s\S]*<\/STMTTRN>\n/, rows).replace("0341", bankid);
+
+  it.each(["SALDO DO DIA", "Saldo do dia", " saldo  do dia ", "S A L D O  D O  D I A", "SÁLDO DO DIA"])(
+    "ofx_balance_line_%j_is_left_out",
+    async (memo) => {
+      const f = withRows(row("a", "20260105", "-50") + row("s", "20260105", "1.000,00", memo));
+      expect((await rowsIn(f)).map((r) => r[0])).toEqual(["a"]);
+      expect((await ignoredIn(f))[0]).toMatchObject([{ date: "2026-01-05", amount: "1000.00", reason: "balance" }]);
+    },
+  );
+
+  it.each(["Transferencia saldo poupanca", "SALDO DO DIA 05/01", "PAGTO SALDO DO DIA", ""])(
+    "ofx_transaction_%j_is_not_a_balance_line",
+    async (memo) => {
+      expect(await rowsIn(withRows(row("a", "20260105", "-50", memo)))).toHaveLength(1);
+    },
+  );
+
+  // Banco do Brasil writes it spaced out, and declares it that way.
+  it.each(["S A L D O", "Saldo"])("ofx_banco_do_brasil_%j_is_a_balance_line", async (memo) => {
+    expect(await rowsIn(withRows(row("a", "20260105", "50", memo), "001"))).toEqual([]);
+  });
+
+  it("ofx_from_an_unknown_bank_has_no_balance_lines", async () => {
+    expect(await rowsIn(withRows(row("a", "20260105", "50", "SALDO DO DIA"), "999"))).toHaveLength(1);
+  });
+
+  it("ofx_balance_line_without_a_date_is_still_a_balance_line", async () => {
+    const f = withRows(row("a", "20260105", "-50") + row("s", "00000000", "", "SALDO DO DIA"));
+    expect((await ignoredIn(f))[0]).toMatchObject([{ reason: "balance" }]);
+  });
+
+  // The ids are stored: a line that leaves must not renumber the ones that stay.
+  it("ofx_repeated_ids_are_numbered_as_if_nothing_was_left_out", async () => {
+    const f = withRows(
+      row("day", "20260105", "900.00", "SALDO DO DIA") +
+        row("day", "20260105", "N/D") +
+        row("day", "20260105", "-1.00") +
+        row("apart", "20260106", "900.00", "SALDO DO DIA") +
+        row("apart", "20260107", "-2.00") +
+        row("undated", "20260230", "-3.00") +
+        row("undated", "20260108", "-3.00") +
+        row("missing", "", "-4.00") +
+        row("missing", "20260109", "-4.00"),
+    );
+    expect((await rowsIn(f)).map((r) => r[0])).toEqual([
+      "day#3", "apart#2026-01-07", "undated#2026-01-08", "missing#2026-01-09",
+    ]);
+  });
+
+  it("ofx_with_no_readable_transaction_is_an_error", async () => {
+    const f = withRows(row("a", "20260230", "-50") + row("b", "20260105", "N/D") + row("s", "20260105", "9", "SALDO DO DIA"));
+    await expect(rowsIn(f)).rejects.toBeInstanceOf(NoReadableTransactionsError);
+  });
+
+  it.each([
+    ["nothing", "", []],
+    ["balance_lines", row("s", "20260105", "9", "SALDO DO DIA"), ["balance"]],
+  ])("ofx_with_only_%s_is_a_valid_empty_statement", async (_, rows, reasons) => {
+    expect(await rowsIn(withRows(rows))).toEqual([]);
+    expect((await ignoredIn(withRows(rows)))[0]?.map((s) => s.reason)).toEqual(reasons);
+  });
+
+  it("ofx_account_with_nothing_readable_is_still_reviewed_beside_another", async () => {
+    const f = OPEN_TAGS + withRows(row("a", "20260230", "-50")).replace("<ACCTID>111", "<ACCTID>222");
+    expect((await ignoredIn(f)).map((s) => s?.length)).toEqual([0, 1]);
   });
 
   it("ofx_ids_keep_their_exact_text", async () => {
@@ -280,8 +418,6 @@ CHARSET:1252
       ["0#2026-01-08", "2026-01-08", "-1.00"],
       ["0#2026-01-09", "2026-01-09", "-1.00"],
     ].map(([ofx_fitid, date, amount]) => txKeyString({ ofx_fitid, date, amount }));
-    const row = (id: string, day: string, amount: string) =>
-      `<STMTTRN>\n<DTPOSTED>${day}\n<TRNAMT>${amount}\n<FITID>${id}\n<MEMO>x\n</STMTTRN>\n`;
     const overlapping = OPEN_TAGS.replace(
       "</BANKTRANLIST>",
       row("b", "20260106", "1.234,56") + row(" -2", "20260107", "-9.5") +

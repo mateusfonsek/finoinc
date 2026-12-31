@@ -8,6 +8,12 @@
         { "id": "2026030311250001", "date": "2026-03-03", "amount": "1250.00", "description": "Pix - Recebido - 03/03 09:15 JOÃO EXEMPLO" },
         { "id": "202603051843702", "date": "2026-03-05", "amount": "-84.37", "description": "Compra com Cartão - 05/03 18:40 PADARIA SÃO MODELO" },
         { "id": "202603101129003", "date": "2026-03-10", "amount": "-12.90", "description": "Tarifa Pacote de Serviços" }
+      ],
+      "ignored": [
+        { "date": "2026-02-27", "amount": "500.00", "description": "Saldo Anterior", "reason": "balance" },
+        { "date": "2026-03-03", "amount": "1750.00", "description": "Saldo do dia", "reason": "balance" },
+        { "date": "2026-03-05", "amount": "1665.63", "description": "Saldo do dia", "reason": "balance" },
+        { "date": "2026-03-10", "amount": "1652.73", "description": "Saldo do dia", "reason": "balance" }
       ]
     }
   ]

@@ -8,6 +8,12 @@
         { "id": "20260303001", "date": "2026-03-03", "amount": "-50", "description": "RSHOP-MERCADO SAO J-03/03" },
         { "id": "20260309001", "date": "2026-03-09", "amount": "-18.5", "description": "PIX QRS CAFÉ MODELO09/03" },
         { "id": "20260331001", "date": "2026-03-31", "amount": "2750.00", "description": "REMUNERAÇÃO/SALARIO" }
+      ],
+      "ignored": [
+        { "date": "2026-02-27", "amount": "1000.00", "description": "SALDO ANTERIOR", "reason": "balance" },
+        { "date": "2026-03-03", "amount": "950.00", "description": "SALDO TOTAL DISPONÍVEL DIA", "reason": "balance" },
+        { "date": "2026-03-09", "amount": "931.50", "description": "SALDO TOTAL DISPONÍVEL DIA", "reason": "balance" },
+        { "date": "2026-03-31", "amount": "3681.50", "description": "SALDO TOTAL DISPONÍVEL DIA", "reason": "balance" }
       ]
     }
   ]

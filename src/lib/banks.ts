@@ -4,6 +4,7 @@ export type BankData = {
   name: string;
   code: string;
   namesInStatements: string[];
+  balanceLines?: string[];
 };
 
 /** `key` is the folder name. Accounts are stored with it, so it never changes. */
@@ -42,6 +43,15 @@ function bankCode(text: string | null): number | null {
   return text !== null && /^\s*\d+\s*$/.test(text) ? Number(text) || null : null;
 }
 
+/** Whether a line with this description reports a balance. The whole text has
+ *  to match, so a real transaction that mentions a balance is not one. Case,
+ *  accents and spacing don't count: banks also write `S A L D O`. */
+export function isBalanceLine(bank: Bank | null, description: string): boolean {
+  const compact = (text: string) => plain(text).replace(/\s+/g, "");
+  const found = compact(description);
+  return bank?.balanceLines?.some((line) => compact(line) === found) ?? false;
+}
+
 function withCode(code: number | null): Bank | null {
   if (code === null) return null;
   return BANKS.find((b) => bankCode(b.code) === code) ?? null;
@@ -56,6 +66,10 @@ function named(text: string | null): Bank | null {
 /** The text's words between spaces, without case, accents or punctuation, so
  *  that a name is only found as whole words: `Inter`, not `International`. */
 function words(text: string): string {
-  const plain = text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  return ` ${plain.replace(/[^a-z0-9]+/g, " ").trim()} `;
+  return ` ${plain(text).replace(/[^a-z0-9]+/g, " ").trim()} `;
+}
+
+/** The text without case or accents. */
+function plain(text: string): string {
+  return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 }

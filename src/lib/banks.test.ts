@@ -16,6 +16,8 @@ function problems(data: Record<string, unknown>): string[] {
     name: text,
     // As the Central Bank writes it: three digits.
     code: (v) => typeof v === "string" && /^\d{3}$/.test(v) && Number(v) > 0,
+    // Optional: most banks don't list balances among the transactions.
+    balanceLines: (v) => v === undefined || (Array.isArray(v) && v.length > 0 && v.every(text)),
     // A name with no letter or digit would be found in every statement.
     namesInStatements: (v) =>
       Array.isArray(v) && v.length > 0 && v.every((n) => text(n) && /[a-z0-9]/i.test(n)),
@@ -35,6 +37,10 @@ describe("problems", () => {
     [{ name: "Banco Modelo", namesInStatements: ["Modelo"] }, ["bad code"]],
     [{ ...good, code: "1" }, ["bad code"]],
     [{ ...good, code: 341 }, ["bad code"]],
+    [{ ...good, balanceLines: ["S A L D O"] }, []],
+    [{ ...good, balanceLines: "Saldo" }, ["bad balanceLines"]],
+    // Would leave out every transaction with no description.
+    [{ ...good, balanceLines: [""] }, ["bad balanceLines"]],
     [{ ...good, namesInStatements: "Modelo" }, ["bad namesInStatements"]],
     [{ ...good, namesInStatements: ["-"] }, ["bad namesInStatements"]],
   ])("%o has %o", (data, expected) => {

@@ -427,6 +427,10 @@
     "rows_ignored_line": "Line {line}: {reason}",
     "rows_ignored_reason_date": "no valid date",
     "rows_ignored_reason_amount": "no valid amount",
+    "rows_ignored_reason_balance": "a balance, not a transaction",
+    "rows_ignored_blank": "Transaction with no data",
+    "none_readable": "None of the transactions in this statement could be read: they all lack a valid date or amount. Download the file from your bank again and retry.",
+    "no_transactions": "This statement has no transactions in the period.",
     "mapping": {
       "title": "How should this CSV be read?",
       "hint": "Finoinc doesn't know this layout yet. Say what each column is; it remembers for the next files with these columns.",

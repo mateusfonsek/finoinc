@@ -43,12 +43,28 @@ NEWFILEUID:NONE
           <DTEND>20260331000000[-3:BRT]</DTEND>
           <STMTTRN>
             <TRNTYPE>CREDIT</TRNTYPE>
+            <DTPOSTED>20260227000000[-3:BRT]</DTPOSTED>
+            <TRNAMT>500.00</TRNAMT>
+            <FITID></FITID>
+            <NAME>Saldo Anterior</NAME>
+            <MEMO> </MEMO>
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>CREDIT</TRNTYPE>
             <DTPOSTED>20260303120000[-3:BRT]</DTPOSTED>
             <TRNAMT>1250.00</TRNAMT>
             <FITID>2026030311250001</FITID>
             <CHECKNUM>000000000001</CHECKNUM>
             <REFNUM>111.111</REFNUM>
             <MEMO>Pix - Recebido - 03/03 09:15 JOÃO EXEMPLO</MEMO>
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>CREDIT</TRNTYPE>
+            <DTPOSTED>20260303000000[-3:BRT]</DTPOSTED>
+            <TRNAMT>1750.00</TRNAMT>
+            <FITID></FITID>
+            <NAME>Saldo do dia</NAME>
+            <MEMO> </MEMO>
           </STMTTRN>
           <STMTTRN>
             <TRNTYPE>OTHER</TRNTYPE>
@@ -60,6 +76,14 @@ NEWFILEUID:NONE
             <MEMO>Compra com Cartão - 05/03 18:40 PADARIA SÃO MODELO</MEMO>
           </STMTTRN>
           <STMTTRN>
+            <TRNTYPE>CREDIT</TRNTYPE>
+            <DTPOSTED>20260305000000[-3:BRT]</DTPOSTED>
+            <TRNAMT>1665.63</TRNAMT>
+            <FITID></FITID>
+            <NAME>Saldo do dia</NAME>
+            <MEMO> </MEMO>
+          </STMTTRN>
+          <STMTTRN>
             <TRNTYPE>DEBIT</TRNTYPE>
             <DTPOSTED>20260310120000[-3:BRT]</DTPOSTED>
             <TRNAMT>-12.90</TRNAMT>
@@ -68,9 +92,17 @@ NEWFILEUID:NONE
             <NAME>Tarifa Pacote de Serviços</NAME>
             <MEMO> </MEMO>
           </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>CREDIT</TRNTYPE>
+            <DTPOSTED>20260310000000[-3:BRT]</DTPOSTED>
+            <TRNAMT>1652.73</TRNAMT>
+            <FITID></FITID>
+            <NAME>Saldo do dia</NAME>
+            <MEMO> </MEMO>
+          </STMTTRN>
         </BANKTRANLIST>
         <LEDGERBAL>
-          <BALAMT>1152.73</BALAMT>
+          <BALAMT>1652.73</BALAMT>
           <DTASOF>20260331000000[-3:BRT]</DTASOF>
         </LEDGERBAL>
       </STMTRS>

@@ -70,7 +70,7 @@
   "flow": {
     "kicker": "How it works",
     "title": "From your bank's file to clear answers.",
-    "body": "Export OFX whenever your bank offers it: it is a standard format and names its own account. CSV works too, when Finoinc knows that bank's file. There are no columns to explain.",
+    "body": "Export OFX whenever your bank offers it: it is a standard format and usually names its own account. CSV works too, when Finoinc knows that bank's file. There are no columns to explain.",
     "s1_title": "Export the .ofx",
     "s1_body": "The statement file your bank offers, on its website or app.",
     "s2_title": "Review it",
@@ -103,7 +103,7 @@
     "r3": "Brazilian company lookup (off by default)",
     "r3v": "Only the CNPJ digits, to BrasilAPI, after you turn it on",
     "r4": "Checking for updates (automatic checks off by default)",
-    "r4v": "Reads one file from GitHub, when you click or after you turn automatic checks on",
+    "r4v": "Reads one file from GitHub, when you click or after you turn automatic checks on. Installing downloads the new version from there",
     "r5": "Requesting support for a CSV",
     "r5v": "The app sends nothing. It opens GitHub in your browser, with a text you read first and that has no transactions"
   },
@@ -133,7 +133,7 @@
     "license": "read every line"
   },
   "install": {
-    "title": "Install in a minute.",
+    "title": "How to install.",
     "s1": "Download the .dmg and drag Finoinc into Applications.",
     "s2": "Finoinc isn't signed with a paid Apple certificate, so macOS blocks the first launch once. Click OK (never Move to Trash), then run this in Terminal:",
     "s3": "Open it normally. That's it.",

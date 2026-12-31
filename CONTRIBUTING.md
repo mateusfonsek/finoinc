@@ -17,7 +17,7 @@ inglês; se isso atrapalhar, escreva em português mesmo e a gente acerta na rev
   nomes das categorias.
 - **Pegue uma tarefa pequena.** Issues com a label
   [`good first issue`](https://github.com/MateusFonseK/finoinc/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
-  foram recortadas para serem feitas sem conhecer o código inteiro.
+  foram recortadas para serem feitas sem conhecer o código inteiro. Nem sempre há uma aberta.
 - **Algo maior?** Abra uma issue antes, para combinar a abordagem antes de escrever.
 
 Todo mundo que participa segue o [código de conduta](CODE_OF_CONDUCT.md). Problemas de

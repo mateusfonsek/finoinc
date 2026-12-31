@@ -31,7 +31,7 @@ const TEXT = {
     other: '<sub><a href="banks.en.md">Read in English</a></sub>',
     title: "Quais bancos funcionam",
     intro:
-      "O que o Finoinc lê de cada banco, e como sabemos. Prefira o OFX quando o banco oferecer: é um formato padrão e já diz de qual conta é.",
+      "O que o Finoinc lê de cada banco, e como sabemos. Prefira o OFX quando o banco oferecer: é um formato padrão e geralmente já diz de qual conta é.",
     bank: "Banco",
     checking: "Conta",
     credit_card: "Cartão",
@@ -59,7 +59,7 @@ const TEXT = {
     other: '<sub><a href="banks.md">Leia em português</a></sub>',
     title: "Which banks work",
     intro:
-      "What Finoinc reads from each bank, and how we know. Prefer OFX when your bank offers it: it is a standard format and names its own account.",
+      "What Finoinc reads from each bank, and how we know. Prefer OFX when your bank offers it: it is a standard format and usually names its own account.",
     bank: "Bank",
     checking: "Account",
     credit_card: "Card",

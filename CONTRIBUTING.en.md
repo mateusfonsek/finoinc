@@ -2,6 +2,9 @@
 
 # Contributing
 
+Issues and pull requests can be in Portuguese or English. Code, commits and technical docs are in
+English; if that gets in your way, write them in Portuguese and we'll sort it out in review.
+
 ## Where to start
 
 - **Check your bank.** This is what helps most today. One command tells whether Finoinc reads
@@ -13,7 +16,7 @@
   category names.
 - **Pick a small task.** Issues labelled
   [`good first issue`](https://github.com/MateusFonseK/finoinc/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
-  are scoped to be done without knowing the whole codebase.
+  are scoped to be done without knowing the whole codebase. There isn't always one open.
 - **Something bigger?** Open an issue first, so the approach is agreed before you write it.
 
 Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md). Security

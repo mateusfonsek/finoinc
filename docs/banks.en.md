@@ -3,7 +3,7 @@
 
 # Which banks work
 
-What Finoinc reads from each bank, and how we know. Prefer OFX when your bank offers it: it is a standard format and names its own account.
+What Finoinc reads from each bank, and how we know. Prefer OFX when your bank offers it: it is a standard format and usually names its own account.
 
 | Bank | Account, OFX | Account, CSV | Card, OFX | Card, CSV |
 |---|---|---|---|---|

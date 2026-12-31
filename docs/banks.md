@@ -3,7 +3,7 @@
 
 # Quais bancos funcionam
 
-O que o Finoinc lê de cada banco, e como sabemos. Prefira o OFX quando o banco oferecer: é um formato padrão e já diz de qual conta é.
+O que o Finoinc lê de cada banco, e como sabemos. Prefira o OFX quando o banco oferecer: é um formato padrão e geralmente já diz de qual conta é.
 
 | Banco | Conta, OFX | Conta, CSV | Cartão, OFX | Cartão, CSV |
 |---|---|---|---|---|

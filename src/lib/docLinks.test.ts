@@ -57,7 +57,8 @@ describe("links between the project's own files", () => {
 
   // The issue forms, the site and the app name documents by their full address.
   it.each(pages)("%s names only documents that exist", (file) => {
-    const urls = [...read(file).matchAll(/https:\/\/github\.com\/[^\s"')<>`{}]+/g)].map(([url]) => url).filter((url) => REPO.test(url));
+    const text = read(file).replaceAll("${DOCS}", "https://github.com/MateusFonseK/finoinc/blob/main/");
+    const urls = [...text.matchAll(/https:\/\/github\.com\/[^\s"')<>`{}]+/g)].map(([url]) => url).filter((url) => REPO.test(url));
     expect(check(file, urls)).toEqual([]);
   });
 });

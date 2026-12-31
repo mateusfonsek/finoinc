@@ -134,7 +134,8 @@ brew install --cask mateusfonsek/tap/finoinc
 
 **Settings → Updates → Check now** tells you whether a newer version exists and installs it
 in place (macOS, Windows and the AppImage; a `.deb` install gets a link to the download).
-Turn on **Check automatically** to have it ask once a day — it is off until you do.
+Turn on **Check automatically** to have it ask when the app opens and, while it stays open,
+once a day — it is off until you do.
 
 <br>
 
@@ -145,7 +146,7 @@ Turn on **Check automatically** to have it ask once a day — it is off until yo
 Drag the `.ofx` or `.csv` in, open it with Finoinc from your file manager, or point the app at a folder and
 let it find new statements on its own. Nothing is written until you say so.
 
-**Prefer OFX.** It is a standard format and says which account it belongs to. When a line can't be
+**Prefer OFX.** It is a standard format and usually says which account it belongs to. When a line can't be
 read, or is only a balance, Finoinc leaves it out and shows you which and why.
 
 **A CSV is read only when Finoinc knows that bank's file**, and there is nothing to set up: no screen
@@ -153,13 +154,16 @@ asks what each column is. The [bank table](docs/banks.en.md) says which ones it 
 refused: export the statement as OFX instead, or request support for the file on GitHub, with a text
 you read first and that has nothing from your transactions.
 
-A CSV doesn't say which account it belongs to. Finoinc uses your only account of that bank and kind, or
-creates one when you import, and asks when it can't be sure. You can change the account before
-importing. If you later import an OFX and already have an account made from a CSV, which has no number,
-Finoinc asks whether it is the same, so the two don't become two accounts.
+A CSV doesn't say which account it belongs to, and sometimes an OFX doesn't either. Finoinc then uses
+your only account of that bank and kind, or creates one when you import, and asks when it can't be sure.
+You can change the account before importing. If you later import an OFX and already have an account made
+from a CSV, which has no number, Finoinc asks whether it is the same, so the two don't become two
+accounts.
 
 Re-importing an overlapping statement is safe and expected: every row you already have is
 flagged **duplicate** and left unchecked, so only genuinely new transactions are selected.
+One that already came in from another file, such as a CSV before the OFX, shows as a **probable
+duplicate**: it is left unchecked too, and you check it if it isn't the same one.
 When Finoinc recognizes a charge and its refund in the same statement, it marks the pair and leaves
 both unchecked, since they add up to zero.
 
@@ -172,7 +176,8 @@ Rules run on every import, and manual categorization always wins over them. Give
 due day and it also becomes a bill on the calendar.
 
 The app ships with more than a hundred rules for merchants and descriptions common in Brazilian
-statements. What they don't recognize stays uncategorized until you say where it goes.
+statements. What they don't recognize stays uncategorized until you say where it goes, or until the
+tax-id lookup, if you turn it on, finds the company's line of business.
 
 ![Rules](docs/screenshots/en/rules.png)
 
@@ -253,7 +258,7 @@ Specific about the network, because "local-first" is a word people abuse:
 |---|---|
 | Launching, importing, categorizing, browsing, backing up | **Never** |
 | Tax-id lookup **off** (the default) | **Never** |
-| Tax-id lookup **on** (you turn it on) | Sends only the **CNPJ digits** — public registry data — to [BrasilAPI](https://brasilapi.com.br), to resolve a company name and suggest a category. Never amounts, never descriptions, never anything personal. |
+| Tax-id lookup **on** (you turn it on) | Sends only the **CNPJ digits** — public registry data — to [BrasilAPI](https://brasilapi.com.br), to find the company's name and line of business. When that matches a category, Finoinc creates the rule, which you can change or delete. Never amounts, never descriptions, never anything personal. |
 | Requesting support for a CSV | **Never** by the app. It opens a GitHub form in your browser, with the file's structure filled in: column names and how many rows, never your transactions. Opening it gives GitHub that text; it becomes public only if you submit. |
 | MCP server **on** | The server itself still dials out **never**. It listens. See below. |
 | Checking for updates | **Never**, unless you click **Check now** or turn on automatic checks. Then it reads one file from GitHub and sends only what any download sends (IP, user agent). Installing the new version, when you click, downloads it from there. |
@@ -280,7 +285,7 @@ You choose every tool, one switch at a time. The six **read** tools start on; th
 | `list_transactions` · `get_month_summary` · `get_trend` | `categorize_transactions` |
 | `list_bills` · `list_categories` · `list_rules` | `create_rule` · `settle_bill` |
 
-You also choose how far back the agent can see, and every call it makes is listed on screen
+You also choose how far back the agent can see, and the last 50 calls it made are listed on screen
 while the app is open.
 
 Be clear-eyed about the trade, though. **The server sends nothing anywhere — but the agent

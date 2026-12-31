@@ -133,7 +133,8 @@ brew install --cask mateusfonsek/tap/finoinc
 
 **Configurações → Atualizações → Verificar agora** diz se há versão nova e instala no lugar
 (macOS, Windows e AppImage; quem instalou pelo `.deb` recebe o link do download). Ligue
-**Verificar automaticamente** para ele perguntar uma vez por dia — fica desligado até você ligar.
+**Verificar automaticamente** para ele perguntar quando o app abre e,
+enquanto estiver aberto, uma vez por dia — fica desligado até você ligar.
 
 <br>
 
@@ -144,23 +145,24 @@ brew install --cask mateusfonsek/tap/finoinc
 Arraste o `.ofx` ou o `.csv`, abra com o Finoinc pelo gerenciador de arquivos, ou aponte uma
 pasta e deixe o app achar os extratos novos sozinho. Nada é gravado até você mandar.
 
-**Prefira o OFX.** É um formato padrão e já diz de qual conta é. Quando uma linha não pode ser lida, ou
-é só um saldo, o Finoinc a deixa de fora e mostra qual foi e por quê.
+**Prefira o OFX.** É um formato padrão e geralmente já diz de qual conta é. Quando uma linha não pode
+ser lida, ou é só um saldo, o Finoinc a deixa de fora e mostra qual foi e por quê.
 
 **O CSV só é lido quando o Finoinc conhece o arquivo daquele banco**, e não há nada para configurar:
 nenhuma tela pergunta o que é cada coluna. A [tabela dos bancos](docs/banks.md) diz quais ele conhece.
 Qualquer outro CSV é recusado: exporte o extrato em OFX, ou peça suporte para o arquivo no GitHub, com
 um texto que você lê antes e que não tem nada dos seus lançamentos.
 
-O CSV não diz de qual conta é. O Finoinc usa a sua única conta daquele banco e tipo, ou cria uma quando
-você importa, e pergunta se houver dúvida. Dá para trocar a conta antes de importar. Se depois você
-importar um OFX e já tiver uma conta criada por um CSV, que não tem número, o Finoinc pergunta se é a
-mesma, para as duas não virarem duas contas.
+O CSV não diz de qual conta é, e um ou outro OFX também não. Nesses casos, o Finoinc usa a sua única
+conta daquele banco e tipo, ou cria uma quando você importa, e pergunta se houver dúvida. Dá para trocar
+a conta antes de importar. Se depois você importar um OFX e já tiver uma conta criada por um CSV, que
+não tem número, o Finoinc pergunta se é a mesma, para as duas não virarem duas contas.
 
-Reimportar um extrato que se sobrepõe é seguro e esperado: toda linha que você já tem é
-marcada como **duplicada** e fica desmarcada, então só o que é realmente novo vem
-selecionado. Quando o Finoinc reconhece uma cobrança e o estorno dela no mesmo extrato, ele marca o
-par e deixa os dois desmarcados, porque a soma é zero.
+Reimportar um extrato que se sobrepõe é seguro e esperado: toda linha que você já tem é marcada como
+**duplicada** e fica desmarcada, então só o que é realmente novo vem selecionado. Se o mesmo lançamento
+já veio de outro arquivo, como um CSV antes do OFX, ele aparece como **provável duplicado**: também fica
+desmarcado, e você marca se não for o mesmo. Quando o Finoinc reconhece uma cobrança e o estorno dela no
+mesmo extrato, ele marca o par e deixa os dois desmarcados, porque a soma é zero.
 
 ![Importar](docs/screenshots/pt/import.png)
 
@@ -171,7 +173,8 @@ em toda importação, e a categoria que você escolhe à mão sempre ganha delas
 vencimento para uma regra e ela também vira uma conta no calendário.
 
 O app já vem com mais de cem regras para lojas e descrições comuns em extratos brasileiros. O que
-elas não reconhecem fica sem categoria até você dizer para onde vai.
+elas não reconhecem fica sem categoria até você dizer para onde vai, ou até a consulta de CNPJ, se você
+ligar, descobrir o ramo da empresa.
 
 ![Regras](docs/screenshots/pt/rules.png)
 
@@ -253,7 +256,7 @@ E a rede? Estes são todos os casos:
 |---|---|
 | Abrir, importar, categorizar, navegar, fazer backup | **Nunca** |
 | Consulta de CNPJ **desligada** (o padrão) | **Nunca** |
-| Consulta de CNPJ **ligada** (você que liga) | Manda só os **dígitos do CNPJ** — dado público de registro — para a [BrasilAPI](https://brasilapi.com.br), para descobrir o nome da empresa e sugerir categoria. Nunca valores, nunca descrições, nunca nada pessoal. |
+| Consulta de CNPJ **ligada** (você que liga) | Manda só os **dígitos do CNPJ** — dado público de registro — para a [BrasilAPI](https://brasilapi.com.br), para descobrir o nome da empresa e o ramo dela. Quando o ramo corresponde a uma categoria, o Finoinc cria a regra, que você pode mudar ou apagar. Nunca valores, nunca descrições, nunca nada pessoal. |
 | Pedir suporte para um CSV | O app, **nunca**. Ele abre no navegador um formulário do GitHub com a estrutura do arquivo preenchida: nomes das colunas e quantas linhas, nunca os seus lançamentos. Ao abrir, o GitHub recebe esse texto; ele só fica público se você enviar. |
 | Servidor MCP **ligado** | O servidor **nunca** chama ninguém: ele só escuta. Veja abaixo. |
 | Verificar atualizações | **Nunca**, a não ser que você clique em **Verificar agora** ou ligue a verificação automática. Aí ele lê um arquivo do GitHub e envia só o que qualquer download envia (IP, user agent). Instalar a versão nova, quando você clica, baixa o pacote de lá. |
@@ -280,10 +283,10 @@ de **escrita** começam desligadas:
 | `list_transactions` · `get_month_summary` · `get_trend` | `categorize_transactions` |
 | `list_bills` · `list_categories` · `list_rules` | `create_rule` · `settle_bill` |
 
-Você também escolhe até onde no passado o agente enxerga, e toda chamada que ele faz aparece
+Você também escolhe até onde no passado o agente enxerga, e as últimas 50 chamadas que ele fez aparecem
 na tela enquanto o app está aberto.
 
-Mas sem ilusão sobre a troca. **O servidor não manda nada para lugar nenhum — o agente que
+Mas saiba o que você está aceitando. **O servidor não manda nada para lugar nenhum — o agente que
 você conecta manda.** Tudo que ele ler, ele repassa para o provedor dele. O acordo é esse, e a
 decisão é sua; é exatamente por isso que isso vem desligado, que escrita começa desligada, e
 que você liga as ferramentas uma por uma.
@@ -357,7 +360,7 @@ Algumas decisões que valem conhecer:
 - **Dinheiro é `TEXT`, nunca float.** Os valores viram `Decimal` na leitura. Nenhum centavo
   evapora em ponto flutuante binário.
 - **A deduplicação é `(conta, FITID, data, valor)`, não só o FITID.** Alguns bancos reusam
-  um FITID em transações genuinamente diferentes — uma compra e o estorno dela, o IOF e o
+  um FITID em transações de fato diferentes — uma compra e o estorno dela, o IOF e o
   principal, as parcelas 3/12 e 4/12. Usar só o FITID descarta metade delas em
   silêncio.
 - **As regras apontam para `key` da categoria, nunca para o nome.** É isso que deixa você

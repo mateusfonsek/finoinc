@@ -12,8 +12,6 @@
     accounts: Account[];
     /** The statement's account type; matching accounts are listed first. */
     kind: string;
-    /** The statement's bank, when it is known. */
-    bank: string | null;
     /** Pre-selected account, or `NEW_ACCOUNT`; `null` when there is none. */
     initial: number | null;
     /** Name suggested for a new account. */
@@ -23,7 +21,7 @@
     oncancel?: () => void;
   };
 
-  let { accounts, kind, bank, initial, suggestedName, busy = false, onconfirm, oncancel }: Props = $props();
+  let { accounts, kind, initial, suggestedName, busy = false, onconfirm, oncancel }: Props = $props();
 
   // Accounts of the statement's own type come first: a card bill usually goes
   // into a card account. The rest stay reachable — the user knows best.
@@ -34,7 +32,7 @@
 
   const NEW = NEW_ACCOUNT;
   // svelte-ignore state_referenced_locally — props seed the initial pick only.
-  let picked = $state(defaultPick(accounts, bank, initial));
+  let picked = $state(defaultPick(accounts, initial));
   // svelte-ignore state_referenced_locally
   let newName = $state(suggestedName);
 
@@ -50,7 +48,7 @@
 <div class="card p-4 flex flex-col gap-3">
   <div class="flex flex-col gap-0.5">
     <h3 class="text-title3 font-semibold text-fg">{t("import.account_pick_title")}</h3>
-    <p class="text-sub text-fg-muted leading-relaxed">{bank === null ? t("import.account_pick_hint") : t("import.account_pick_hint_bank")}</p>
+    <p class="text-sub text-fg-muted leading-relaxed">{t("import.account_pick_hint_bank")}</p>
   </div>
 
   <div role="radiogroup" aria-label={t("import.account_pick_title")} class="flex flex-col gap-1">

@@ -119,9 +119,9 @@ Arraste o `.ofx` ou o `.csv`, abra com o Finoinc pelo gerenciador de arquivos, o
 os extratos novos sozinho. Nada é gravado até você mandar.
 
 O CSV do Nubank, do Inter ou do C6 (conta ou cartão), ou da conta do Banco do Brasil, do Santander,
-do Itaú ou do Mercado Pago, é reconhecido direto. Para qualquer outro banco, o Finoinc
-mostra as colunas do arquivo uma vez e pergunta qual é a data, a descrição e o valor; o
-mapeamento fica salvo e o próximo CSV com esse layout vai direto para a revisão. Como o CSV
+do Itaú ou do Mercado Pago, é reconhecido direto. Qualquer outro CSV é recusado: exporte o
+extrato em OFX, ou peça suporte para o arquivo no GitHub, com um texto que você lê antes e que
+não tem nada dos seus lançamentos. Como o CSV
 não diz de qual conta ele é, o Finoinc usa a sua única conta daquele banco e tipo, ou cria uma
 quando você importa, e pergunta se houver dúvida. Dá para trocar a conta antes de importar.
 

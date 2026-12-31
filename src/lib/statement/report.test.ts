@@ -110,7 +110,7 @@ describe("what the report says", () => {
   });
 
   it("takes a file the app already loaded", async () => {
-    const loaded = await loadStatement(file("a.csv", lines("Data;Valor;Moeda", "01/03/2026;1,00;BRL")), []);
+    const loaded = await loadStatement(file("a.csv", lines("Data;Valor;Moeda", "01/03/2026;1,00;BRL")));
     expect(await statementFacts(loaded)).toMatchObject({ result: "unknown layout", columns: ["Data", "Valor", "Moeda"] });
   });
 });

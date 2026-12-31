@@ -7,9 +7,8 @@ vi.mock("$lib/api/files", () => ({ readFileBytes }));
 
 import { StatementReadError, NoReadableTransactionsError } from "./errors";
 import { loadStatement, loadStatementFromPath, UnsupportedFileError } from "./load";
-import type { CsvFormat } from "$lib/csv/formats";
-import { signatureOf } from "$lib/csv/layouts";
 import { CsvEmptyError } from "$lib/csv/read";
+import { withSyntheticFitids } from "$lib/csv/fitid";
 import { txKeyString } from "$lib/api/transactions";
 import { planImport } from "$lib/ofx/selection";
 
@@ -19,10 +18,10 @@ const file = (name: string, content: Uint8Array | string) =>
 
 describe("loadStatement", () => {
   it("ofx_goes_through_ofx_parser", async () => {
-    const r = await loadStatement(file("itau.ofx", bytes("ofx/__fixtures__/itau-minimal.ofx")), []);
+    const r = await loadStatement(file("itau.ofx", bytes("ofx/__fixtures__/itau-minimal.ofx")));
     expect(r.kind).toBe("parsed");
     if (r.kind !== "parsed") return;
-    expect(r.formatId).toBeUndefined();
+    expect(r.layout).toBeUndefined();
     expect(r.parsed.transactions.length).toBeGreaterThan(0);
   });
 
@@ -73,7 +72,7 @@ ${body}
 </OFX>`);
   /** Every account in the file, as `[account id, type, amounts]`. */
   async function accountsIn(f: File) {
-    const r = await loadStatement(f, []);
+    const r = await loadStatement(f);
     if (r.kind !== "parsed") throw new Error("expected a parsed statement");
     return [r.parsed, ...(r.more ?? [])].map((s) => [
       s.account.ofxAcctid,
@@ -116,7 +115,7 @@ ${checking("222", transaction("b", "-20.00"))}
 
   /** `[id, date, amount, description]` of every transaction in the file. */
   async function rowsIn(content: Uint8Array | string) {
-    const r = await loadStatement(file("extrato.ofx", content), []);
+    const r = await loadStatement(file("extrato.ofx", content));
     if (r.kind !== "parsed") throw new Error("expected a parsed statement");
     return [r.parsed, ...(r.more ?? [])].flatMap((s) =>
       s.transactions.map((t) => [t.fitid, t.date, t.amount, t.description]),
@@ -214,7 +213,7 @@ CHARSET:1252
 
   /** What the review lists as ignored, for every account in the file. */
   async function ignoredIn(content: string) {
-    const r = await loadStatement(file("extrato.ofx", content), []);
+    const r = await loadStatement(file("extrato.ofx", content));
     if (r.kind !== "parsed") throw new Error("expected a parsed statement");
     return [r.parsed, ...(r.more ?? [])].map((s) => s.skipped);
   }
@@ -271,7 +270,7 @@ CHARSET:1252
   });
 
   it("ofx_totals_leave_out_what_was_ignored", async () => {
-    const r = await loadStatement(file("extrato.ofx", OPEN_TAGS.replace("20260105000000", "20260230000000")), []);
+    const r = await loadStatement(file("extrato.ofx", OPEN_TAGS.replace("20260105000000", "20260230000000")));
     if (r.kind !== "parsed") throw new Error("expected a parsed statement");
     expect(r.parsed.summary).toEqual({
       totalIn: "7.50", totalOut: "0.00", net: "7.50", earliest: "2026-01-06", latest: "2026-01-06",
@@ -432,7 +431,7 @@ CHARSET:1252
     const first = row("", "20260105", "-5.00", "CAFE") + row("", "20260106", "-7.00", "UBER");
     const again = row("", "20260106", "-7.00", "UBER");
     const selectedIn = async (rows: string, stored: string[]) => {
-      const r = await loadStatement(file("extrato.ofx", withRows(rows)), []);
+      const r = await loadStatement(file("extrato.ofx", withRows(rows)));
       if (r.kind !== "parsed") throw new Error("expected a parsed statement");
       const { transactions } = r.parsed;
       const { selected } = planImport(transactions, new Set(stored), []);
@@ -449,7 +448,7 @@ CHARSET:1252
   });
 
   it("ofx_and_csv_give_the_same_transaction_the_same_id", async () => {
-    const csv = await loadStatement(file("Nubank.csv", "date,title,amount\n2026-01-05,Padaria Modelo,50.00\n"), []);
+    const csv = await loadStatement(file("Nubank.csv", "date,title,amount\n2026-01-05,Padaria Modelo,50.00\n"));
     if (csv.kind !== "parsed") throw new Error("expected a parsed statement");
     const [ofxRow] = await rowsIn(withRows(row("", "20260105", "-50,00", "PADARIA MODELO")));
     expect(ofxRow[0]).toBe(csv.parsed.transactions[0].fitid);
@@ -484,16 +483,16 @@ CHARSET:1252
         row("0", "20260108", "-1.00") + row("0", "20260109", "-1.00") +
         row("new", "20260110", "-3") + "</BANKTRANLIST>",
     );
-    const r = await loadStatement(file("extrato.ofx", overlapping), []);
+    const r = await loadStatement(file("extrato.ofx", overlapping));
     if (r.kind !== "parsed") throw new Error("expected a parsed statement");
     expect([...planImport(r.parsed.transactions, new Set(stored), []).selected]).toEqual(["new"]);
   });
 
-  it("nubank_csv_parsed_with_builtin", async () => {
-    const r = await loadStatement(file("Nubank_2026-10.csv", bytes("../../countries/BR/banks/nubank/samples/card.csv")), []);
+  it("nubank_csv_says_which_layout_read_it", async () => {
+    const r = await loadStatement(file("Nubank_2026-10.csv", bytes("../../countries/BR/banks/nubank/samples/card.csv")));
     expect(r.kind).toBe("parsed");
     if (r.kind !== "parsed") return;
-    expect(r.formatId).toBe("nubank-card");
+    expect(r.layout?.id).toBe("nubank-card");
     expect(r.parsed.transactions.every((t) => t.fitid?.startsWith("csv:"))).toBe(true);
     expect(r.parsed.skipped).toEqual([]);
   });
@@ -515,7 +514,7 @@ CHARSET:1252
 2026-10-09,Depósito Modelo,-1234.56
 `;
     const ids = async (content: string | Uint8Array) => {
-      const r = await loadStatement(file("Nubank.csv", content), []);
+      const r = await loadStatement(file("Nubank.csv", content));
       if (r.kind !== "parsed") throw new Error("expected a parsed statement");
       return r.parsed.transactions.map((t) => `${t.date} ${t.amount} ${t.description} ${t.fitid}`);
     };
@@ -537,8 +536,8 @@ CHARSET:1252
   });
 
   /** `[date, amount, description]` of every row of a CSV, or why not. */
-  async function csvRows(content: string, saved: CsvFormat[] = []) {
-    const r = await loadStatement(file("extrato.csv", content), saved);
+  async function csvRows(content: string) {
+    const r = await loadStatement(file("extrato.csv", content));
     if (r.kind !== "parsed") return r.kind;
     return r.parsed.transactions.map((t) => [t.date, t.amount, t.description]);
   }
@@ -606,7 +605,7 @@ CHARSET:1252
 
   // `-35.50` read with a decimal comma would be 3550.
   it("inter_amount_with_a_decimal_point_is_refused_not_misread", async () => {
-    expect(await csvRows(interAccount("01/03/2026;Pix enviado;Loja;-35.50;0.00"))).toBe("needs_mapping");
+    expect(await csvRows(interAccount("01/03/2026;Pix enviado;Loja;-35.50;0.00"))).toBe("refused_csv");
   });
 
   it("inter_description_does_not_repeat_the_movement", async () => {
@@ -622,7 +621,7 @@ CHARSET:1252
   // March installment from April's.
   it("inter_installments_of_one_purchase_are_different_transactions", async () => {
     const id = async (kind: string) => {
-      const r = await loadStatement(file("a.csv", interCard(`"05/01/2026","LOJA","COMPRAS","${kind}","R$ 10,00"`)), []);
+      const r = await loadStatement(file("a.csv", interCard(`"05/01/2026","LOJA","COMPRAS","${kind}","R$ 10,00"`)));
       return r.kind === "parsed" && r.parsed.transactions[0].fitid;
     };
     expect(await id("Parcela 3/12")).not.toBe(await id("Parcela 4/12"));
@@ -631,7 +630,7 @@ CHARSET:1252
 
   /** The lines a CSV's review lists as ignored. */
   async function csvIgnored(content: string) {
-    const r = await loadStatement(file("extrato.csv", content), []);
+    const r = await loadStatement(file("extrato.csv", content));
     if (r.kind !== "parsed") throw new Error("expected a parsed statement");
     return r.parsed.skipped;
   }
@@ -651,7 +650,7 @@ CHARSET:1252
 
   it("csv_with_only_balance_lines_is_a_valid_empty_statement", async () => {
     expect(await csvRows(itau("01/03/2026;SALDO ANTERIOR;;;3,00"))).toEqual([]);
-    expect(await csvRows(itau("01/03/2026;SALDO ANTERIOR;;;3,00", "x;LOJA;;-1,00;"))).toBe("needs_mapping");
+    expect(await csvRows(itau("01/03/2026;SALDO ANTERIOR;;;3,00", "x;LOJA;;-1,00;"))).toBe("refused_csv");
   });
 
   it("itau_future_transactions_are_never_imported", async () => {
@@ -706,7 +705,7 @@ CHARSET:1252
     );
     expect((await csvRows(f) as string[][]).map((r) => r[1])).toEqual(["5.00"]);
     expect(await csvIgnored(f)).toEqual([{ line: 4, reason: "amount" }, { line: 5, reason: "amount" }]);
-    expect(await csvRows(itau("01/03/2026;LOJA;;(-10,00);"))).toBe("needs_mapping");
+    expect(await csvRows(itau("01/03/2026;LOJA;;(-10,00);"))).toBe("refused_csv");
   });
 
   // An unquoted delimiter pushes every amount one column to the right.
@@ -768,7 +767,7 @@ CHARSET:1252
   it("c6_card_reads_reais_whatever_the_order_and_case_of_the_columns", async () => {
     const f = "Valor (Em R$);Data De Compra;Nome no Cartão;Final do Cartão;Categoria;Descrição;Parcela;Cotação (em R$);Valor (Em US$)\n10.00;01/03/2026;P;0;x;LOJA;Única;5.00;2.00\n";
     expect(await csvRows(f)).toEqual([["2026-03-01", "-10.00", "LOJA"]]);
-    expect(await csvRows(f.replace("Em R$", "a").replace("Em US$", "b"))).toBe("needs_mapping");
+    expect(await csvRows(f.replace("Em R$", "a").replace("Em US$", "b"))).toBe("refused_csv");
   });
 
   it("c6_card_installments_of_one_purchase_are_different_transactions", async () => {
@@ -779,8 +778,8 @@ CHARSET:1252
   it("a_file_with_santanders_header_alone_is_not_taken_for_santander", async () => {
     const row = "01/03/2026;Loja;-10,00;0,00";
     expect(await csvRows(santander(row))).toHaveLength(1);
-    expect(await csvRows(`Data;Descrição;Valor;Saldo\n${row}\n`)).toBe("needs_mapping");
-    expect(await csvRows(`Extrato\nOutro Banco;x\nPeríodo;x\nData;Descrição;Valor;Saldo\n${row}\n`)).toBe("needs_mapping");
+    expect(await csvRows(`Data;Descrição;Valor;Saldo\n${row}\n`)).toBe("refused_csv");
+    expect(await csvRows(`Extrato\nOutro Banco;x\nPeríodo;x\nData;Descrição;Valor;Saldo\n${row}\n`)).toBe("refused_csv");
   });
 
   it("mercado_pago_repeated_ids_are_told_apart", async () => {
@@ -789,52 +788,57 @@ CHARSET:1252
       "01-03-2026;Pagamento Loja;7;-10,00;0,00",
       "02-03-2026;Pagamento Loja;7;10,00;0,00",
       "02-03-2026;Rendimentos;8;1,00;0,00",
-    )), []);
+    )));
     if (r.kind !== "parsed") throw new Error("expected a parsed statement");
     expect(r.parsed.transactions.map((t) => t.fitid)).toEqual(["7#2026-03-01", "7#2026-03-01#2", "7#2026-03-02", "8"]);
   });
 
-  it("the_users_own_format_beats_the_banks_layout", async () => {
-    const header = ["date", "title", "amount"];
-    const mine: CsvFormat = {
-      id: "mine", name: "Meu", bank: null, kind: "credit_card", signature: signatureOf(header),
-      columns: { date: 0, description: 1, amount: 2 },
-      columnNames: { date: "date", description: "title", amount: "amount" },
-      dateFormat: "yyyy-mm-dd", invertSign: false, builtin: false,
-    };
-    expect(await csvRows("date,title,amount\n2026-03-01,Loja,10.00\n", [mine])).toEqual([["2026-03-01", "10.00", "Loja"]]);
+  it("csv_of_an_unknown_layout_is_refused", async () => {
+    const r = await loadStatement(file("inter.csv", "Data;Histórico;Valor\n01/10/2026;PIX;-10,00"));
+    expect(r).toMatchObject({ kind: "refused_csv", file: { name: "inter.csv" } });
+    expect(r).not.toHaveProperty("layout");
   });
 
-  it("unknown_csv_needs_mapping", async () => {
-    const r = await loadStatement(file("inter.csv", "Data;Histórico;Valor\n01/10/2026;PIX;-10,00"), []);
-    expect(r.kind).toBe("needs_mapping");
-    if (r.kind !== "needs_mapping") return;
-    expect(r.guess).toEqual({ date: 0, description: 1, amount: 2 });
-    expect(r.table.rows).toHaveLength(1);
+  // The bank kept its columns and changed what is in them: not an unknown bank.
+  it.each([
+    ["date", "01/10/2026,Uber,10.00"],
+    ["amount", "2026-10-01,Uber,ten"],
+  ])("csv_of_a_known_layout_with_no_readable_%s_is_refused_naming_it", async (column, row) => {
+    const r = await loadStatement(file("Nubank.csv", `date,title,amount\n${row}\n`));
+    expect(r).toMatchObject({ kind: "refused_csv", layout: { id: "nubank-card" }, unreadable: column });
   });
 
-  // The bank changed its date layout but kept the header: the built-in format
-  // can't read a single row, and can't be deleted either. The user gets the
-  // mapping screen, seeded from that format, pointing at the failing column.
-  it("matched_format_failing_every_row_returns_mapping", async () => {
-    const r = await loadStatement(file("Nubank.csv", "date,title,amount\n01/10/2026,Uber,10.00\n"), []);
-    expect(r.kind).toBe("needs_mapping");
-    if (r.kind !== "needs_mapping") return;
-    expect(r.seed?.id).toBe("nubank-card");
-    expect(r.failed).toBe("date");
+  // A layout mapped by hand put the description together its own way, so the
+  // same transaction was stored under another id.
+  it("csv_rows_stored_through_a_hand_made_mapping_are_probable_duplicates", async () => {
+    const r = await loadStatement(file("inter.csv", interAccount(
+      "01/03/2026;Pix enviado;Loja Modelo;-10,00;0,00",
+      "02/03/2026;Pix enviado;Loja Nova;-20,00;0,00",
+    )));
+    if (r.kind !== "parsed") throw new Error("expected a parsed statement");
+    const { transactions } = r.parsed;
+    const [byHand] = await withSyntheticFitids([{ ...transactions[0], fitid: null, description: "Loja Modelo" }]);
+    expect(byHand.fitid).not.toBe(transactions[0].fitid);
+
+    const keys = transactions.map((t) => txKeyString({ ofx_fitid: t.fitid!, date: t.date, amount: t.amount }));
+    // What the backend answers for an account holding `byHand`: see
+    // `a_csv_row_stored_under_a_hand_made_mapping_is_probable`.
+    const plan = planImport(transactions, new Set(), [], new Set([keys[0]]));
+    expect([...plan.probable]).toEqual([transactions[0].fitid]);
+    expect([...plan.selected]).toEqual([transactions[1].fitid]);
   });
 
   it("extension_is_case_insensitive", async () => {
-    const r = await loadStatement(file("EXTRATO.CSV", bytes("../../countries/BR/banks/nubank/samples/account.csv")), []);
+    const r = await loadStatement(file("EXTRATO.CSV", bytes("../../countries/BR/banks/nubank/samples/account.csv")));
     expect(r.kind).toBe("parsed");
   });
 
   it("other_extension_rejected", async () => {
-    await expect(loadStatement(file("fatura.pdf", "%PDF"), [])).rejects.toBeInstanceOf(UnsupportedFileError);
+    await expect(loadStatement(file("fatura.pdf", "%PDF"))).rejects.toBeInstanceOf(UnsupportedFileError);
   });
 
   it("empty_csv_message", async () => {
-    await expect(loadStatement(file("vazio.csv", "Data,Valor\n"), [])).rejects.toBeInstanceOf(CsvEmptyError);
+    await expect(loadStatement(file("vazio.csv", "Data,Valor\n"))).rejects.toBeInstanceOf(CsvEmptyError);
   });
 });
 
@@ -843,12 +847,12 @@ describe("loadStatementFromPath", () => {
 
   it("read_failure_is_statement_read_error", async () => {
     readFileBytes.mockRejectedValue(new Error("gone"));
-    await expect(loadStatementFromPath("/x/a.csv", [])).rejects.toBeInstanceOf(StatementReadError);
+    await expect(loadStatementFromPath("/x/a.csv")).rejects.toBeInstanceOf(StatementReadError);
   });
 
   it("names_file_after_path", async () => {
     readFileBytes.mockResolvedValue(bytes("../../countries/BR/banks/nubank/samples/card.csv"));
-    const r = await loadStatementFromPath("C:\\Users\\a\\Nubank.csv", []);
+    const r = await loadStatementFromPath("C:\\Users\\a\\Nubank.csv");
     expect(r.file.name).toBe("Nubank.csv");
   });
 
@@ -856,7 +860,7 @@ describe("loadStatementFromPath", () => {
   // content must not look like a transient read failure.
   it("content_failure_is_not_a_read_error", async () => {
     readFileBytes.mockResolvedValue(new TextEncoder().encode("<OFX>"));
-    await expect(loadStatementFromPath("/tmp/lixo.ofx", [])).rejects.toThrow();
-    await expect(loadStatementFromPath("/tmp/lixo.ofx", [])).rejects.not.toBeInstanceOf(StatementReadError);
+    await expect(loadStatementFromPath("/tmp/lixo.ofx")).rejects.toThrow();
+    await expect(loadStatementFromPath("/tmp/lixo.ofx")).rejects.not.toBeInstanceOf(StatementReadError);
   });
 });

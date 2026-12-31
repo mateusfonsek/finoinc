@@ -238,7 +238,7 @@ pub struct ScanOutcome {
 }
 
 /// What a watched folder picks up. A `.csv` that turns out not to be a
-/// statement is the frontend's to ignore: only it knows the saved formats.
+/// statement is the frontend's to ignore: only it knows the layouts.
 fn is_statement(name: &str) -> bool {
     let lower = name.to_ascii_lowercase();
     lower.ends_with(".ofx") || lower.ends_with(".csv")

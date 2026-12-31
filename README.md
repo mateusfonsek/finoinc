@@ -120,9 +120,9 @@ Drag the `.ofx` or `.csv` in, open it with Finoinc from your file manager, or po
 let it find new statements on its own. Nothing is written until you say so.
 
 A CSV from Nubank, Inter or C6 (account or card), or from a Banco do Brasil, Santander, Itaú or
-Mercado Pago account, is recognized as is. For any other bank, Finoinc shows
-the file's columns once and asks which is the date, the description and the amount; the
-mapping is saved and the next CSV in that layout goes straight to the review. A CSV doesn't
+Mercado Pago account, is recognized as is. Any other CSV is refused: export the statement as
+OFX instead, or request support for the file on GitHub, with a text you read first and that has
+nothing from your transactions. A CSV doesn't
 say which account it belongs to: Finoinc uses your only account of that bank and kind, or creates
 one when you import, and asks when it can't be sure. You can change the account before importing.
 

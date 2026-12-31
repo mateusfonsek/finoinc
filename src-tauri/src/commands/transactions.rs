@@ -501,6 +501,17 @@ mod tests {
         assert!(found.is_empty());
     }
 
+    /// A layout mapped by hand could put the description together another way, so
+    /// its rows have other ids than the ones the known layout gives now.
+    #[test]
+    fn a_csv_row_stored_under_a_hand_made_mapping_is_probable() {
+        let mut conn = fresh_conn();
+        let acc = insert_account(&conn, "a", None);
+        super::insert_batch(&mut conn, acc, &[row("csv:by-hand#1", "2026-10-01", "-10.00")], true).unwrap();
+        let again = [("csv:known-a#1", "2026-10-01", "-10.00"), ("csv:known-b#1", "2026-10-02", "-20.00")];
+        assert_eq!(probable_ids(&conn, acc, &again, true), ["csv:known-a#1"]);
+    }
+
     /// Re-importing an overlapping CSV: a coffee already stored from this same
     /// file layout must not make a second, different coffee of the same price
     /// on the same day look like a duplicate of it.

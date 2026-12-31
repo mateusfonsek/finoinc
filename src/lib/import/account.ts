@@ -10,20 +10,14 @@ export type AccountTarget = { account: Account } | { create: NewAccount };
 /** What the user picked: an account that exists, or a name for a new one. */
 export type AccountChoice = { accountId: number } | { newName: string };
 
-/** Either where to import, or what to ask: which account a CSV is for, with the
- *  picker starting on `initial`, or whether an OFX is from one of `askSame`. */
-export type AccountResolution = AccountTarget | { ask: { initial: number | null } } | { askSame: Account[] };
-
-type Reads = {
-  listAccounts: () => Promise<Account[]>;
-  getFormatAccount: (formatId: string) => Promise<number | null>;
-};
+/** Either where to import, or what to ask: which account a CSV is for, or
+ *  whether an OFX is from one of `askSame`. */
+export type AccountResolution = AccountTarget | { ask: true } | { askSame: Account[] };
 
 type Writes = {
   createOrGetAccount: (input: NewAccount) => Promise<Account>;
   fillAccountNumber: (accountId: number, number: string) => Promise<unknown>;
   fillAccountBank: (accountId: number, bank: string) => Promise<unknown>;
-  setFormatAccount: (formatId: string, accountId: number) => Promise<void>;
 };
 
 /**
@@ -33,36 +27,23 @@ type Writes = {
  * and kind, or to a new one when there is none. Transactions in the wrong
  * account are worse than a question, so the user is asked when there are
  * several, when an account of that kind has no known bank (it may be this very
- * one), and when the last CSV in this layout went into some other account.
- *
- * A CSV read through a layout the user mapped has no known bank: it goes to
- * the account that layout imported into last time.
+ * one), and before creating one when any other account has neither bank nor
+ * number: a CSV mapped by hand made it, maybe as the wrong kind.
  */
-export async function resolveAccount(
-  parsed: ParsedStatement,
-  formatId: string | undefined,
-  deps: Reads,
-): Promise<AccountResolution> {
-  const { ofxAcctid, type } = parsed.account;
-  const bank = knownBank(parsed);
-  const accounts = await deps.listAccounts();
-  if (ofxAcctid !== null || formatId === undefined) {
+export function resolveAccount(parsed: ParsedStatement, accounts: Account[], fromCsv: boolean): AccountResolution {
+  const { ofxAcctid } = parsed.account;
+  if (!fromCsv) {
     const found = ofxAcctid !== null && accounts.find((a) => a.ofx_acctid === ofxAcctid);
     if (found) return { account: found };
     const same = ofxAcctid === null ? [] : maybeOf(parsed, accounts).filter((a) => a.ofx_acctid === null);
     return same.length > 0 ? { askSame: same } : separateAccount(parsed);
   }
 
-  const rememberedId = await deps.getFormatAccount(formatId);
-  const remembered = accounts.find((a) => a.id === rememberedId);
-  const ask = { ask: { initial: remembered?.id ?? null } };
-  if (bank === null) return remembered ? { account: remembered } : ask;
-
   const candidates = maybeOf(parsed, accounts);
   const [only] = candidates;
-  if (candidates.length > 1 || only?.bank === null) return ask;
-  if (remembered && remembered !== only) return ask;
-  return only ? { account: only } : { create: newAccount(proposedName(bank, type, accounts), parsed) };
+  if (candidates.length > 1 || only?.bank === null) return { ask: true };
+  if (!only && accounts.some((a) => a.bank === null && a.ofx_acctid === null)) return { ask: true };
+  return only ? { account: only } : { create: newAccount(suggestedName(parsed, accounts), parsed) };
 }
 
 /** The accounts a statement may be from: of its kind and bank. One with no known
@@ -84,7 +65,7 @@ export function recordsNumber(target: AccountTarget, parsed: ParsedStatement): b
 }
 
 /** The bank's key, or `null` when the statement doesn't tell. */
-export function knownBank(parsed: ParsedStatement): string | null {
+function knownBank(parsed: ParsedStatement): string | null {
   return parsed.account.bank === "unknown" ? null : parsed.account.bank;
 }
 
@@ -93,13 +74,11 @@ function newAccount(name: string, parsed: ParsedStatement): NewAccount {
   return { name, bank: knownBank(parsed), ofx_acctid: ofxAcctid, kind: type };
 }
 
-function proposedName(bank: string, kind: ParsedStatement["account"]["type"], accounts: Account[]): string {
-  const label = t(kind === "credit_card" ? "import.account_card" : "import.account_checking");
-  return freeName(`${bankName(bank) ?? bank} · ${label}`, accounts);
-}
-
-/** The name, numbered when an account already has it. */
-function freeName(name: string, accounts: Account[]): string {
+/** The name offered for a CSV's new account: numbered when an account already
+ *  has it. */
+export function suggestedName(parsed: ParsedStatement, accounts: Account[]): string {
+  const { bank, type } = parsed.account;
+  const name = `${bankName(bank) ?? bank} · ${t(type === "credit_card" ? "import.account_card" : "import.account_checking")}`;
   let free = name;
   for (let n = 2; isTaken(free, accounts); n++) free = `${name} ${n}`;
   return free;
@@ -110,14 +89,6 @@ function freeName(name: string, accounts: Account[]): string {
 export function isTaken(name: string, accounts: Account[]): boolean {
   const plain = (s: string) => s.trim().toLocaleLowerCase();
   return accounts.some((a) => plain(a.name) === plain(name));
-}
-
-/** The name the picker offers for a new account. */
-export function suggestedName(parsed: ParsedStatement, accounts: Account[]): string {
-  const bank = knownBank(parsed);
-  return bank === null
-    ? freeName(parsed.account.displayName, accounts)
-    : proposedName(bank, parsed.account.type, accounts);
 }
 
 /** Where the statement goes after the user picked, or `null` when the account
@@ -148,25 +119,23 @@ export async function ensureAccount(
   return target.account;
 }
 
-/** After a CSV went into an account: the next one goes there without asking. */
-export async function rememberAccount(
+/** After a CSV went into an account of its kind with no known bank: it is this
+ *  one, so the next CSV may go there without asking. */
+export async function recordBank(
   account: Account,
   parsed: ParsedStatement,
-  formatId: string,
-  deps: Pick<Writes, "fillAccountBank" | "setFormatAccount">,
+  deps: Pick<Writes, "fillAccountBank">,
 ): Promise<void> {
   const bank = knownBank(parsed);
-  if (bank !== null && account.bank === null) await deps.fillAccountBank(account.id, bank);
-  await deps.setFormatAccount(formatId, account.id);
+  if (bank !== null && account.bank === null && account.kind === parsed.account.type) await deps.fillAccountBank(account.id, bank);
 }
 
 /** The picker's "New account" choice. */
 export const NEW_ACCOUNT = -1;
 
-/** What the account picker starts on. `null` is nothing: when the bank is
- *  known, being asked means there is a doubt, and one click on a preselected
- *  account would settle it for good. */
-export function defaultPick(accounts: Account[], bank: string | null, initial: number | null): number | null {
-  if (initial === NEW_ACCOUNT || accounts.some((a) => a.id === initial)) return initial;
-  return bank === null ? NEW_ACCOUNT : null;
+/** What the account picker starts on. `null` is nothing: being asked means
+ *  there is a doubt, and one click on a preselected account would settle it
+ *  for good. */
+export function defaultPick(accounts: Account[], initial: number | null): number | null {
+  return initial === NEW_ACCOUNT || accounts.some((a) => a.id === initial) ? initial : null;
 }

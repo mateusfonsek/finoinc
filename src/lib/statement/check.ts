@@ -7,7 +7,7 @@ export { renderReport, statementFacts } from "./report";
 
 /** Loads a file the way the app does, for `pnpm bank:check`. */
 export async function loadForCheck(file: File): Promise<LoadResult | LoadFailure> {
-  return loadStatement(file, []).catch((error: unknown) => ({ kind: "failed", file, error }));
+  return loadStatement(file).catch((error: unknown) => ({ kind: "failed", file, error }));
 }
 
 /** What to compare with the bank's app. It has amounts and dates, so it is

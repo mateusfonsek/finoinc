@@ -254,6 +254,30 @@ mod tests {
         assert!(has_patterns, "migrations did not run on the restored backup");
     }
 
+    /// A backup made while CSVs could be mapped by hand has their tables.
+    #[test]
+    fn restore_accepts_a_backup_with_saved_csv_formats() {
+        let dir = tmpdir("csv-formats");
+        let live_path = dir.join("live.db");
+        let backup_path = dir.join("backup.db");
+        let mut live = db_with_account(&live_path, "live");
+        db_with_account(&backup_path, "mapped")
+            .execute_batch(concat!(
+                include_str!("../../migrations/0020_csv_formats.sql"),
+                "DELETE FROM _migrations WHERE name = '0022_drop_csv_formats';
+                 INSERT INTO csv_formats (id, name, kind, signature, spec) VALUES ('mine', 'My bank', 'checking', 'a|b', '{}');
+                 INSERT INTO csv_format_accounts (format_id, account_id) VALUES ('mine', 1);",
+            ))
+            .unwrap();
+
+        restore_from(&mut live, &live_path, &backup_path, Local::now()).unwrap();
+        assert_eq!(account_names(&live), ["mapped"]);
+        let left: i64 = live
+            .query_row("SELECT COUNT(*) FROM sqlite_master WHERE name LIKE 'csv_format%'", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(left, 0);
+    }
+
     /// Copying a file onto itself truncates it to zero bytes.
     #[test]
     fn restore_refuses_the_live_database_itself() {

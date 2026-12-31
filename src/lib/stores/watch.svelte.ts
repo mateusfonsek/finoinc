@@ -7,7 +7,6 @@ import {
   type FileStatus,
 } from "$lib/api/watch";
 import { StatementReadError, NoReadableTransactionsError } from "$lib/statement/errors";
-import { listCsvFormats } from "$lib/api/csvFormats";
 import { loadStatementFromPath } from "$lib/statement/load";
 
 /** A validated discovery: only a statement gets here. One whose transactions
@@ -51,9 +50,9 @@ export function createWatchStore() {
    *  from a snapshot taken at the start; without this, its final assignment
    *  would revive a discovery the user resolved mid-scan. */
   const resolvedDuringScan = new Set<string>();
-  /** Content hash → the saved formats it was checked against, for CSVs no
-   *  format reads. Such a file is looked at again only when formats change. */
-  const unknownCsv = new Map<string, string>();
+  /** Content hashes of CSVs of an unknown layout. Only another version of the
+   *  app can know them, so they are read once. */
+  const unknownCsv = new Set<string>();
 
   async function refresh(opts: { force?: boolean } = {}) {
     if (!settingsLoaded) await loadEnabled();
@@ -67,24 +66,24 @@ export function createWatchStore() {
     resolvedDuringScan.clear();
     try {
       const files = await scanWatchedFolders();
-      const saved = files.length > 0 ? await listCsvFormats() : [];
-      const formatsKey = saved.map((x) => `${x.id}:${x.signature}`).sort().join("|");
       const next: Discovery[] = [];
       for (const f of files) {
-        // Already known not to match any format — and the formats are the same.
-        if (unknownCsv.get(f.content_hash) === formatsKey) {
+        if (unknownCsv.has(f.content_hash)) {
           skip(f.content_hash);
           continue;
         }
         const found = { hash: f.content_hash, path: f.path, fileName: f.file_name };
         try {
-          const loaded = await loadStatementFromPath(f.path, saved);
-          // A CSV no format knows (most CSVs in a Downloads folder are not
-          // statements): left pending and unannounced, so saving a format
-          // for it later brings it in on the next scan.
-          if (loaded.kind === "needs_mapping") {
-            unknownCsv.set(f.content_hash, formatsKey);
-            skip(f.content_hash);
+          const loaded = await loadStatementFromPath(f.path);
+          if (loaded.kind === "refused_csv") {
+            // Most CSVs in a Downloads folder are not statements: one of an
+            // unknown layout is left pending and unannounced, for a version
+            // that knows it.
+            if (loaded.layout) next.push({ ...found, txCount: 0, earliest: null, latest: null });
+            else {
+              unknownCsv.add(f.content_hash);
+              skip(f.content_hash);
+            }
             continue;
           }
           const statements = [loaded.parsed, ...(loaded.more ?? [])];

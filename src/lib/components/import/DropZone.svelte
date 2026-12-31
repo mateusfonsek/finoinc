@@ -4,7 +4,6 @@
   import Icon from "$lib/components/ui/Icon.svelte";
   import Spinner from "$lib/components/ui/Spinner.svelte";
   import { readFileBytes } from "$lib/api/files";
-  import { listCsvFormats } from "$lib/api/csvFormats";
   import { isStatementName, loadStatement, type LoadResult } from "$lib/statement/load";
   import { locale } from "$lib/i18n/locale.svelte";
   import { push } from "svelte-spa-router";
@@ -81,7 +80,7 @@
   async function handleFile(file: File) {
     busy = true;
     try {
-      onloaded?.(await loadStatement(file, await listCsvFormats()));
+      onloaded?.(await loadStatement(file));
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       onerror?.(msg);
@@ -110,6 +109,8 @@
   async function onFilePicked(e: Event) {
     const input = e.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
+    // Picking the same file again, exported once more, is a change too.
+    input.value = "";
     if (file) await handleFile(file);
   }
 </script>

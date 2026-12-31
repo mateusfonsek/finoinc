@@ -1,6 +1,7 @@
 {
   "accounts": [
     {
+      "bank": null,
       "id": "00000003-cccc-4ccc-8ccc-000000000000",
       "type": "credit_card",
       "transactions": [

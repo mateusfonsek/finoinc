@@ -1,6 +1,7 @@
 {
   "accounts": [
     {
+      "bank": "nubank",
       "id": "99999999-9",
       "type": "checking",
       "transactions": [

@@ -1,6 +1,7 @@
 {
   "accounts": [
     {
+      "bank": "bradesco",
       "id": "6666/66666",
       "type": "checking",
       "transactions": [

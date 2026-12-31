@@ -1,6 +1,7 @@
 {
   "accounts": [
     {
+      "bank": "banco-do-brasil",
       "id": "22222-2",
       "type": "checking",
       "transactions": [

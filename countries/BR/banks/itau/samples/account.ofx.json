@@ -1,6 +1,7 @@
 {
   "accounts": [
     {
+      "bank": "itau",
       "id": "8888888888",
       "type": "checking",
       "transactions": [

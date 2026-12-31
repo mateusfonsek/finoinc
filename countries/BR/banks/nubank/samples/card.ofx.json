@@ -1,6 +1,7 @@
 {
   "accounts": [
     {
+      "bank": "nubank",
       "id": "00000002-bbbb-4bbb-8bbb-000000000000",
       "type": "credit_card",
       "transactions": [

@@ -1,6 +1,7 @@
 {
   "accounts": [
     {
+      "bank": "santander",
       "id": "3333033333333",
       "type": "checking",
       "transactions": [

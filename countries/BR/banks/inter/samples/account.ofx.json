@@ -1,6 +1,7 @@
 {
   "accounts": [
     {
+      "bank": "inter",
       "id": "444444444",
       "type": "checking",
       "transactions": [

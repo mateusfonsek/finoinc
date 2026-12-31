@@ -1,11 +1,12 @@
 # Banks
 
 One folder per bank, holding everything Finoinc knows about it. The folder name is the bank's
-key: lowercase, hyphens, no accents.
+key: lowercase, hyphens, no accents. Accounts are stored with it, so never rename one.
 
 ```
 banks/
   nubank/
+    bank.json                      ← its name and how to recognize it
     samples/
       account.ofx                  ← a made-up statement
       account.ofx.json             ← what Finoinc must read from it
@@ -14,6 +15,28 @@ banks/
       card-without-list.ofx        ← an older layout of the card bill
       card-without-list.ofx.json
 ```
+
+## Bank data
+
+```json
+{
+  "name": "Nubank",
+  "code": "260",
+  "namesInStatements": ["Nubank", "Nu Pagamentos"]
+}
+```
+
+- `name` is what people call the bank. New accounts are named after it.
+- `code` is the bank's three-digit code. It is compared as a number with the account's `BANKID`, so
+  `260` also matches `0260`, but never part of a longer number. `FID` is compared too when the file
+  has neither a `BANKID` nor an `ORG`.
+- `namesInStatements` are the names an OFX may give in `ORG` or `FID`, for files whose `BANKID` is
+  missing or not a known bank's.
+  They match as whole words, whatever the case, accents and punctuation: `Inter` does not match
+  `International`. Avoid a name another institution could also use.
+
+`src/lib/banks.ts` loads these files and `src/lib/banks.test.ts` checks them. Only `bank.json`
+goes into the app; samples don't.
 
 ## Samples
 
@@ -36,6 +59,7 @@ What each bank does is in the [research](../../../docs/research/brazilian-bank-s
 {
   "accounts": [
     {
+      "bank": "banco-do-brasil",
       "id": "22222-2",
       "type": "checking",
       "transactions": [
@@ -47,6 +71,7 @@ What each bank does is in the [research](../../../docs/research/brazilian-bank-s
 ```
 
 - `accounts` has one entry per account in the file, in order. `type` is `checking` or `credit_card`.
+- `bank` is the folder's name, or `null` when nothing in the file says which bank it is from.
 - `id` and `amount` are exact text, because duplicates are matched on them: `-50` in the file is
   `-50` here, not `-50.00`. A decimal comma becomes a point and grouping goes away.
 - When an id repeats within a day, the later ones end in `#2`, `#3`. When it repeats on other days,
@@ -60,7 +85,7 @@ with the code by construction cannot find a mistake.
 Drop the two files in and run:
 
 ```sh
-pnpm vitest run src/lib/statement/samples.test.ts
+pnpm vitest run src/lib/statement/samples.test.ts src/lib/banks.test.ts
 ```
 
-One test walks every bank in every country, so there is no test code to write.
+These tests walk every bank in every country, so there is no test code to write.

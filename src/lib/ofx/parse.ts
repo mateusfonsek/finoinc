@@ -1,3 +1,4 @@
+import { type Bank, recognizeBank } from "$lib/banks";
 import { t } from "$lib/i18n/locale.svelte";
 import type {
   ParsedAccount,
@@ -24,9 +25,9 @@ export function parseOfx(content: string): ParsedStatement {
 
 function toParsedStatement({ org, fid }: OfxFile, statement: OfxStatement): ParsedStatement {
   const { type, bankid, branchid, acctid } = statement;
-  const bank = detectBank({ fid, org, bankid });
+  const bank = recognizeBank({ bankid, org, fid });
   const account: ParsedAccount = {
-    bank,
+    bank: bank?.key ?? "unknown",
     ofxAcctid: acctid,
     ofxBankid: bankid,
     ofxFid: fid,
@@ -94,31 +95,13 @@ function parseOfxAmount(raw: string): string {
   return grouped && after.length === 3 ? whole + after : `${whole}.${after}`;
 }
 
-function detectBank(meta: {
-  fid: string | null;
-  org: string | null;
-  bankid: string | null;
-}): string {
-  const fingerprint = [meta.fid, meta.org, meta.bankid]
-    .filter(Boolean)
-    .join(" ")
-    .toLowerCase();
-  if (/itau|341/.test(fingerprint)) return "itau";
-  if (/bradesco|237/.test(fingerprint)) return "bradesco";
-  if (/nubank|260|nu pagamentos|nu_pagamentos/.test(fingerprint)) return "nubank";
-  if (/santander|033/.test(fingerprint)) return "santander";
-  if (/inter|077/.test(fingerprint)) return "inter";
-  if (/c6\b|c6 bank|336/.test(fingerprint)) return "c6";
-  return "unknown";
-}
-
 function formatDisplayName(
-  bank: string,
+  bank: Bank | null,
   branchid: string | null,
   acctid: string | null,
   type: "checking" | "credit_card",
 ): string {
-  const bankLabel = bank === "unknown" ? t("import.account_generic") : capitalize(bank);
+  const bankLabel = bank?.name ?? t("import.account_generic");
   if (type === "credit_card") {
     // A card only has ACCTID (a long UUID). Shows "Bank · card · last XXXX".
     const tail = acctid ? acctid.slice(-4) : null;
@@ -131,8 +114,3 @@ function formatDisplayName(
   if (acctid) parts.push(t("import.account_number", { v: acctid }));
   return parts.join(" · ");
 }
-
-function capitalize(s: string): string {
-  return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
-}
-

@@ -64,10 +64,10 @@ it anywhere, and any SQLite client can open it.
 | Bradesco, Caixa, Sicoob, Sicredi | OFX | — |
 | Mercado Pago | CSV | — |
 
-**We know these files from examples other projects published. As of December 31, 2026, none has been
-confirmed against a statement downloaded from the bank.** They should work, but check the first import
-against your bank's app. "—" means we haven't found enough examples to say anything. The
-[bank table](docs/banks.en.md) has the current status of each file and where it comes from.
+**Only the Nubank account in OFX has been checked against statements downloaded from the bank. We know
+the other files from examples other projects published.** They should work, but check the first import
+against your bank's app. The "—" means we did not find enough examples to say anything. The
+[bank table](docs/banks.en.md) has where each file stands today and where the information came from.
 
 - **Bank not listed?** Its OFX may still be read, because the reader is the same for every bank.
 - **What Finoinc doesn't do:** it doesn't connect to your bank or use Open Finance, and it doesn't read

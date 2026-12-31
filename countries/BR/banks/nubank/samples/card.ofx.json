@@ -1,0 +1,15 @@
+{
+  "accounts": [
+    {
+      "bank": "nubank",
+      "id": "00000002-bbbb-4bbb-8bbb-000000000000",
+      "type": "credit_card",
+      "transactions": [
+        { "id": "00000002-bbbb-4bbb-8bbb-000000000001", "date": "2026-03-05", "amount": "-104.00", "description": "Loja Modelo Online" },
+        { "id": "00000002-bbbb-4bbb-8bbb-000000000001#2", "date": "2026-03-05", "amount": "-3.64", "description": "IOF de \"Loja Modelo Online\"" },
+        { "id": "00000002-bbbb-4bbb-8bbb-000000000002", "date": "2026-03-11", "amount": "-75.50", "description": "Colchões Exemplo - Parcela 2/6" },
+        { "id": "00000002-bbbb-4bbb-8bbb-000000000003", "date": "2026-03-15", "amount": "630.77", "description": "Pagamento recebido" }
+      ]
+    }
+  ]
+}

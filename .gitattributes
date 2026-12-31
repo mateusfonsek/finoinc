@@ -1,0 +1,3 @@
+# Statements are kept byte for byte: their encoding and line endings are what
+# the tests are about, and Windows checkouts would rewrite them.
+countries/**/samples/** -text

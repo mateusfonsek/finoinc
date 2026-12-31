@@ -1,0 +1,14 @@
+{
+  "accounts": [
+    {
+      "bank": "itau",
+      "id": "8888888888",
+      "type": "checking",
+      "transactions": [
+        { "id": "20260303001", "date": "2026-03-03", "amount": "-50", "description": "RSHOP-MERCADO SAO J-03/03" },
+        { "id": "20260309001", "date": "2026-03-09", "amount": "-18.5", "description": "PIX QRS CAFÉ MODELO09/03" },
+        { "id": "20260331001", "date": "2026-03-31", "amount": "2750.00", "description": "REMUNERAÇÃO/SALARIO" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "accounts": [
+    {
+      "bank": "c6",
+      "id": "777777777",
+      "type": "checking",
+      "transactions": [
+        { "id": "C6-0001", "date": "2026-03-02", "amount": "4200.00", "description": "Pix recebido de ESTÚDIO MODELO LTDA" },
+        { "id": "C6-0002", "date": "2026-03-07", "amount": "-1015.40", "description": "Pagamento de aluguel" },
+        { "id": "C6-0003", "date": "2026-03-19", "amount": "-28.75", "description": "Débito de Cartão PASTELARIA EXEMPLO" }
+      ]
+    }
+  ]
+}

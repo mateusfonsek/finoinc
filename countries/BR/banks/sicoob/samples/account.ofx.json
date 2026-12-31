@@ -1,0 +1,14 @@
+{
+  "accounts": [
+    {
+      "bank": "sicoob",
+      "id": "12121-2",
+      "type": "checking",
+      "transactions": [
+        { "id": "20260306001", "date": "2026-03-06", "amount": "12500.00", "description": "COOPERATIVA AGRÍCOLA EXEMPLO" },
+        { "id": "20260310001", "date": "2026-03-10", "amount": "-318.06", "description": "TELEFONIA MODELO S&A" },
+        { "id": "20260331001", "date": "2026-03-31", "amount": "-45.9", "description": "DÉB.PACOTE SERVIÇOS" }
+      ]
+    }
+  ]
+}

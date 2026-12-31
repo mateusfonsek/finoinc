@@ -1,0 +1,14 @@
+{
+  "accounts": [
+    {
+      "bank": "nubank",
+      "id": "99999999-9",
+      "type": "checking",
+      "transactions": [
+        { "id": "00000001-aaaa-4aaa-8aaa-000000000001", "date": "2026-03-01", "amount": "980.00", "description": "Transferência recebida pelo Pix - ANTÔNIO EXEMPLO - NU PAGAMENTOS - IP (0260) Agência: 1 Conta: 11111111-1" },
+        { "id": "00000001-aaaa-4aaa-8aaa-000000000002", "date": "2026-03-12", "amount": "-41.20", "description": "Compra no débito - AÇOUGUE MODELO" },
+        { "id": "00000001-aaaa-4aaa-8aaa-000000000003", "date": "2026-03-15", "amount": "-630.77", "description": "Pagamento de fatura" }
+      ]
+    }
+  ]
+}

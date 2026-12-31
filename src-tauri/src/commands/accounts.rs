@@ -1,4 +1,4 @@
-use rusqlite::params;
+use rusqlite::{params, Connection};
 use tauri::State;
 
 use crate::db::Db;
@@ -43,15 +43,28 @@ pub fn list_accounts(db: State<'_, Db>) -> AppResult<Vec<Account>> {
 #[tauri::command]
 #[specta::specta]
 pub fn create_or_get_account(db: State<'_, Db>, input: NewAccount) -> AppResult<Account> {
-    validate_kind(&input.kind)?;
     let conn = db.conn.lock().expect("db mutex poisoned");
+    create_or_get(&conn, input)
+}
+
+/// An existing account keeps its name and `kind`; its bank is filled in when it
+/// had none, and never replaced.
+fn create_or_get(conn: &Connection, input: NewAccount) -> AppResult<Account> {
+    validate_kind(&input.kind)?;
 
     if let Some(acctid) = &input.ofx_acctid {
         let sql = format!("SELECT {SELECT_COLS} FROM accounts WHERE ofx_acctid = ?1");
         let existing: Option<Account> = conn
             .query_row(&sql, params![acctid], row_to_account)
             .ok();
-        if let Some(account) = existing {
+        if let Some(mut account) = existing {
+            if account.bank.is_none() && input.bank.is_some() {
+                conn.execute(
+                    "UPDATE accounts SET bank = ?1 WHERE id = ?2",
+                    params![input.bank, account.id],
+                )?;
+                account.bank = input.bank;
+            }
             return Ok(account);
         }
     }
@@ -103,25 +116,80 @@ mod tests {
         assert_eq!(count, 0);
     }
 
+    /// What an import sends for the statement's account.
+    fn imported(bank: Option<&str>, acctid: &str) -> NewAccount {
+        NewAccount {
+            name: "Name from the statement".into(),
+            bank: bank.map(Into::into),
+            ofx_acctid: Some(acctid.into()),
+            kind: "checking".into(),
+        }
+    }
+
     #[test]
     fn create_or_get_returns_existing_when_acctid_matches() {
         let conn = fresh_conn();
-        let id1 = create_account_raw(
-            &conn,
-            "Itaú Conta Corrente",
-            Some("itau"),
-            Some("12345-6"),
-            "checking",
-        );
+        let id = create_account_raw(&conn, "Itau · cc 1", Some("itau"), Some("1"), "checking");
 
-        let sql = format!("SELECT {SELECT_COLS} FROM accounts WHERE ofx_acctid = ?1");
-        let found: Account = conn
-            .query_row(&sql, params!["12345-6"], row_to_account)
-            .unwrap();
+        let found = create_or_get(&conn, imported(Some("itau"), "1")).unwrap();
 
-        assert_eq!(found.id, id1);
+        assert_eq!(found.id, id);
+        assert_eq!(found.name, "Itau · cc 1");
         assert_eq!(found.bank.as_deref(), Some("itau"));
-        assert_eq!(found.kind, "checking");
+    }
+
+    #[test]
+    fn next_import_fills_in_a_missing_bank_and_nothing_else() {
+        let conn = fresh_conn();
+        let id = create_account_raw(&conn, "My account", None, Some("1"), "credit_card");
+        let other = create_account_raw(&conn, "Other", None, Some("2"), "checking");
+        conn.execute(
+            "INSERT INTO transactions (account_id, date, description, amount, ofx_fitid)
+             VALUES (?1, '2026-03-05', 'PADARIA', '-10.00', 'A')",
+            params![id],
+        )
+        .unwrap();
+
+        let returned = create_or_get(&conn, imported(Some("caixa"), "1")).unwrap();
+        assert_eq!(returned.bank.as_deref(), Some("caixa"));
+
+        let sql = format!("SELECT {SELECT_COLS} FROM accounts WHERE id = ?1");
+        let stored = conn.query_row(&sql, params![id], row_to_account).unwrap();
+        assert_eq!(stored.name, "My account");
+        assert_eq!(stored.bank.as_deref(), Some("caixa"));
+        assert_eq!(stored.ofx_acctid.as_deref(), Some("1"));
+        assert_eq!(stored.kind, "credit_card");
+        assert_eq!(stored.created_at, returned.created_at);
+
+        let transactions: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM transactions WHERE account_id = ?1",
+                params![id],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(transactions, 1);
+
+        let untouched = conn.query_row(&sql, params![other], row_to_account).unwrap();
+        assert_eq!(untouched.bank, None);
+        let accounts: i64 = conn
+            .query_row("SELECT COUNT(*) FROM accounts", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(accounts, 2);
+    }
+
+    #[test]
+    fn an_import_never_changes_a_known_bank() {
+        let conn = fresh_conn();
+        create_account_raw(&conn, "Itaú", Some("itau"), Some("1"), "checking");
+
+        for bank in [Some("caixa"), None] {
+            create_or_get(&conn, imported(bank, "1")).unwrap();
+            let stored: Option<String> = conn
+                .query_row("SELECT bank FROM accounts WHERE ofx_acctid = '1'", [], |r| r.get(0))
+                .unwrap();
+            assert_eq!(stored.as_deref(), Some("itau"));
+        }
     }
 
     #[test]

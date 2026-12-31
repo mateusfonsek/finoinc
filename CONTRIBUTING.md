@@ -79,6 +79,7 @@ The diagram and the main design decisions are in the
 | You want to… | Where |
 |---|---|
 | Change how a statement is read | `src/lib/ofx/` — parsing, encoding, normalization, reversal pairing. OFX is parsed in the frontend; only rows reach Rust |
+| Add or fix a bank | its `bank.json`, a sample and its expected result in [`countries/BR/banks/`](countries/BR/banks/README.md) |
 | Add a backend feature | a module in `src-tauri/src/commands/`, registered in `collect_commands!` in `src-tauri/src/lib.rs` |
 | Call it from the UI | a typed wrapper in `src/lib/api/` over `src/lib/bindings.ts` |
 | Add a screen | `src/routes/` and `src/routes/routes.ts`; components live in `src/lib/components/<feature>/` |
@@ -111,8 +112,8 @@ Rules that keep the codebase coherent:
 - **Rust:** panics and errors print in the terminal that runs `pnpm tauri dev`.
 - **Database:** open the file above with `sqlite3` or any SQLite client. Quit the
   app first if you are going to write to it.
-- **Import problems:** add the statement as a fixture in `src/lib/ofx/__fixtures__/`
-  (with made-up data) and reproduce it in a `*.test.ts` — faster than clicking.
+- **Import problems:** add a made-up statement and its expected result to the bank's folder in
+  [`countries/BR/banks/`](countries/BR/banks/README.md) — one test runs them all, faster than clicking.
 - **MCP server:** it listens on `127.0.0.1:7717` (or a random port if that one is
   taken — the MCP screen shows which). The same screen lists every call the agent
   makes while the app is open.

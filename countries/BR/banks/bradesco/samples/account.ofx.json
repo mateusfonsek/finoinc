@@ -1,0 +1,14 @@
+{
+  "accounts": [
+    {
+      "bank": "bradesco",
+      "id": "6666/66666",
+      "type": "checking",
+      "transactions": [
+        { "id": "N10001:04/03/26:-59,90:0000001: Cartao Visa Electron: Livraria Modelo", "date": "2026-03-04", "amount": "-59.90", "description": "Cartão Visa Electron  Livraria Modelo" },
+        { "id": "N10002:13/03/26:1830,00:0000002: Transferencia Pix: Rem: Jose Exemplo", "date": "2026-03-13", "amount": "1830.00", "description": "Transferência Pix  Rem: José Exemplo 13/03" },
+        { "id": "N10003:16/03/26:-1102,33:0000003: Pagto Eletron Cobranca: Condominio Modelo", "date": "2026-03-16", "amount": "-1102.33", "description": "Pagto Eletrônico Cobrança  Condomínio Modelo" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,78 @@
+OFXHEADER:100
+DATA:OFXSGML
+VERSION:102
+SECURITY:NONE
+ENCODING:USASCII
+CHARSET:1252
+COMPRESSION:NONE
+OLDFILEUID:NONE
+NEWFILEUID:NONE
+
+<OFX>
+    <SIGNONMSGSRSV1>
+        <SONRS>
+            <STATUS>
+                <CODE>0
+                <SEVERITY>INFO
+            </STATUS>
+            <DTSERVER>20260401101500[-3:GMT]
+            <LANGUAGE>ENG
+            <FI>
+                <ORG>SANTANDER
+                <FID>SANTANDER
+            </FI>
+        </SONRS>
+    </SIGNONMSGSRSV1>
+    <BANKMSGSRSV1>
+        <STMTTRNRS>
+            <TRNUID>1
+            <STATUS>
+                <CODE>0
+                <SEVERITY>INFO
+            </STATUS>
+            <STMTRS>
+                <CURDEF>BRL
+                <BANKACCTFROM>
+                    <BANKID>033
+                    <ACCTID>3333033333333
+                    <ACCTTYPE>CHECKING
+                </BANKACCTFROM>
+                <BANKTRANLIST>
+                    <DTSTART>20260401101500[-3:GMT]
+                    <DTEND>20260401101500[-3:GMT]
+                    <STMTTRN>
+                        <TRNTYPE>OTHER
+                        <DTPOSTED>20260309000000[-3:GMT]
+                        <TRNAMT>           2300,00
+                        <FITID>00000001
+                        <CHECKNUM>00000001
+                        <PAYEEID>0
+                        <MEMO>TED RECEBIDA EMPRESA MODELO LTDA
+                    </STMTTRN>
+                    <STMTTRN>
+                        <TRNTYPE>OTHER
+                        <DTPOSTED>20260311000000[-3:GMT]
+                        <TRNAMT>           -145,08
+                        <FITID>00000002
+                        <CHECKNUM>00000002
+                        <PAYEEID>0
+                        <MEMO>PAGAMENTO DE BOLETO  ENERGIA MODELO
+                    </STMTTRN>
+                    <STMTTRN>
+                        <TRNTYPE>OTHER
+                        <DTPOSTED>20260316000000[-3:GMT]
+                        <TRNAMT>             -9,50
+                        <FITID>00000003
+                        <CHECKNUM>00000003
+                        <PAYEEID>0
+                        <MEMO>TARIFA AVULSA
+                    </STMTTRN>
+                </BANKTRANLIST>
+                <LEDGERBAL>
+                    <BALAMT>           2145,42
+                    <DTASOF>20260401101500[-3:GMT]
+                </LEDGERBAL>
+            </STMTRS>
+        </STMTTRNRS>
+    </BANKMSGSRSV1>
+</OFX>

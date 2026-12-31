@@ -34,7 +34,7 @@ for (const country of folders(COUNTRIES)) {
           transactions: transactions.map(({ fitid, date, amount, description }) => ({
             id: fitid, date, amount, description,
           })),
-          ignored: skipped ?? [],
+          ignored: skipped,
         }));
         // A sample that ignores nothing may leave `ignored` out.
         expect({ accounts }).toEqual({

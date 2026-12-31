@@ -6,7 +6,7 @@ import {
   WATCH_ENABLED_KEY,
   type FileStatus,
 } from "$lib/api/watch";
-import { StatementReadError, UnreadableStatementError } from "$lib/statement/errors";
+import { StatementReadError, NoReadableTransactionsError } from "$lib/statement/errors";
 import { listCsvFormats } from "$lib/api/csvFormats";
 import { loadStatementFromPath } from "$lib/statement/load";
 
@@ -76,6 +76,7 @@ export function createWatchStore() {
           skip(f.content_hash);
           continue;
         }
+        const found = { hash: f.content_hash, path: f.path, fileName: f.file_name };
         try {
           const loaded = await loadStatementFromPath(f.path, saved);
           // A CSV no format knows (most CSVs in a Downloads folder are not
@@ -92,26 +93,14 @@ export function createWatchStore() {
             .filter((d): d is string => !!d)
             .sort();
           next.push({
-            hash: f.content_hash,
-            path: f.path,
-            fileName: f.file_name,
+            ...found,
             txCount: statements.reduce((n, s) => n + s.transactions.length, 0),
             earliest: days[0] ?? null,
             latest: days[days.length - 1] ?? null,
           });
         } catch (e) {
-          if (e instanceof UnreadableStatementError) {
-            next.push({
-              hash: f.content_hash,
-              path: f.path,
-              fileName: f.file_name,
-              txCount: 0,
-              earliest: null,
-              latest: null,
-            });
-            continue;
-          }
-          await noteLoadFailure(f.content_hash, e);
+          if (e instanceof NoReadableTransactionsError) next.push({ ...found, txCount: 0, earliest: null, latest: null });
+          else await noteLoadFailure(f.content_hash, e);
         }
       }
       // Drop from the snapshot any hash the toast/import already resolved
@@ -163,10 +152,12 @@ export function createWatchStore() {
    *
    *  Read failed → transient (iCloud stub evicted after the scan, file moved,
    *  permissions): stays `pending` and returns on the next scan.
+   *  No transaction could be read → the statement did not go in, and the user
+   *  has to know: it also returns, until they ignore it.
    *  Parse failed → the content is not a statement and never will be: `invalid`, which
    *  is permanent, and the user never sees an error that is ours. */
   async function noteLoadFailure(hash: string, e: unknown) {
-    if (e instanceof StatementReadError) skip(hash);
+    if (e instanceof StatementReadError || e instanceof NoReadableTransactionsError) skip(hash);
     else await resolve(hash, "invalid");
   }
 

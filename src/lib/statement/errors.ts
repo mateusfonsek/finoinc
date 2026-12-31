@@ -24,9 +24,9 @@ export class StatementReadError extends Error {
 /** The file is a statement with transactions, and none of them could be read.
  *  Unlike other invalid content, a watched folder still announces it: the user
  *  has to know that this statement did not go in. */
-export class UnreadableStatementError extends Error {
+export class NoReadableTransactionsError extends Error {
   constructor(message: string) {
     super(message);
-    this.name = "UnreadableStatementError";
+    this.name = "NoReadableTransactionsError";
   }
 }

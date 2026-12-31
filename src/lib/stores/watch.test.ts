@@ -18,7 +18,7 @@ vi.mock("$lib/statement/load", () => ({ loadStatementFromPath }));
 const listCsvFormats = vi.hoisted(() => vi.fn(async () => []));
 vi.mock("$lib/api/csvFormats", () => ({ listCsvFormats }));
 
-import { StatementReadError, UnreadableStatementError } from "$lib/statement/errors";
+import { StatementReadError, NoReadableTransactionsError } from "$lib/statement/errors";
 import { createWatchStore } from "./watch.svelte";
 
 function discovered(hash: string, name: string) {
@@ -93,13 +93,19 @@ describe("watch store", () => {
   // loss. Opening it from the notice shows the error.
   it("a statement with nothing readable is announced, not buried", async () => {
     api.scanWatchedFolders.mockResolvedValue([discovered("h12", "extrato.ofx")]);
-    loadStatementFromPath.mockRejectedValue(new UnreadableStatementError("nothing readable"));
+    loadStatementFromPath.mockRejectedValue(new NoReadableTransactionsError("nothing readable"));
 
     const store = createWatchStore();
     await store.refresh();
 
     expect(store.discoveries).toMatchObject([{ hash: "h12", txCount: 0, earliest: null, latest: null }]);
+
+    // Seeing the error once does not bury it either: only the user ignores it.
+    await store.noteLoadFailure("h12", new NoReadableTransactionsError("nothing readable"));
+    expect(store.pendingCount).toBe(0);
     expect(api.markFile).not.toHaveBeenCalled();
+    await store.refresh({ force: true });
+    expect(store.pendingCount).toBe(1);
   });
 
   // A Downloads folder is full of CSVs that are not statements. One whose

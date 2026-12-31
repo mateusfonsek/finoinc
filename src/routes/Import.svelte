@@ -215,8 +215,9 @@
 
   /** A loaded statement enters the preview. */
   async function accept(result: LoadResult): Promise<void> {
+    // An earlier file's error would read as this one's.
+    error = null;
     if (result.kind === "needs_mapping") {
-      error = null;
       mapping = { file: result.file, table: result.table, seed: result.seed };
       return;
     }
@@ -768,7 +769,7 @@
           </div>
         </div>
 
-        {#if p.skipped && p.skipped.length > 0}
+        {#if p.skipped.length > 0}
           <details class="card px-3.5 py-2.5 text-sub text-fg-muted">
             <summary class="cursor-pointer select-none">
               {p.skipped.length === 1

@@ -1,4 +1,5 @@
 import { type Bank, isBalanceLine, recognizeBank } from "$lib/banks";
+import { isDecimal } from "$lib/format/money";
 import { t } from "$lib/i18n/locale.svelte";
 import type {
   ParsedAccount,
@@ -6,8 +7,6 @@ import type {
   ParsedTransaction,
   SkippedRow,
 } from "$lib/statement/types";
-import { parseDate } from "$lib/csv/parse";
-import { isDecimal } from "$lib/statement/skipped";
 import { computeSummary } from "$lib/statement/summary";
 import { decodeEntities, type OfxFile, type OfxStatement, readOfx } from "./read";
 
@@ -17,7 +16,7 @@ import { decodeEntities, type OfxFile, type OfxStatement, readOfx } from "./read
 export function parseOfxAccounts(content: string): ParsedStatement[] {
   const file = readOfx(content);
   const statements = file.statements.map((s) => toParsedStatement(file, s));
-  const withLines = statements.filter((s) => s.transactions.length > 0 || s.skipped!.length > 0);
+  const withLines = statements.filter((s) => s.transactions.length > 0 || s.skipped.length > 0);
   return withLines.length > 0 ? withLines : statements.slice(0, 1);
 }
 
@@ -68,22 +67,17 @@ function toParsedStatement({ org, fid }: OfxFile, statement: OfxStatement): Pars
     const amount = parseOfxAmount(t.trnamt ?? "");
     // Decoded once more because some banks escape the text twice.
     const description = decodeEntities((t.memo?.trim() ? t.memo : t.name) ?? "");
-    const reason = isBalanceLine(bank, description)
-      ? "balance"
-      : !isRealDate(date)
-        ? "date"
-        : amount === null
-          ? "amount"
-          : null;
-    if (reason === null && amount !== null) transactions.push({ fitid, date, amount, description });
-    else if (reason !== null) {
+    const ignore = (reason: "date" | "amount" | "balance") =>
       skipped.push({
         reason,
         date: date || (t.dtposted ?? "").trim(),
         amount: amount ?? (t.trnamt ?? "").trim(),
         description,
       });
-    }
+    if (isBalanceLine(bank, description)) ignore("balance");
+    else if (!isRealDate(date)) ignore("date");
+    else if (amount === null) ignore("amount");
+    else transactions.push({ fitid, date, amount, description });
   }
 
   const summary = computeSummary(transactions);
@@ -102,7 +96,9 @@ function writtenDate(raw: string | null): string {
 /** Whether a `YYYY-MM-DD` is on the calendar. Years before 1900 are how some
  *  systems write a date they don't have (`0001-01-01`). */
 function isRealDate(iso: string): boolean {
-  return iso >= "1900" && parseDate(iso, "yyyy-mm-dd") !== null;
+  const day = new Date(`${iso}T00:00:00Z`);
+  // An impossible day rolls over to the next month.
+  return iso >= "1900" && !Number.isNaN(day.getTime()) && day.toISOString().startsWith(iso);
 }
 
 /** The amount with a decimal point and no grouping, its digits untouched:
@@ -112,6 +108,8 @@ function isRealDate(iso: string): boolean {
  *  The last separator is the decimal one, whichever it is (`-1.061.52` is
  *  -1061.52), unless it repeats before a group of three (`1.234.567`). */
 function parseOfxAmount(raw: string): string | null {
+  // A space may follow the sign or group thousands. Elsewhere it splits two numbers.
+  if (/[\d.,]\s+(?!\d{3}(?!\d))[\d.,]/.test(raw)) return null;
   const amount = raw.replace(/\s+/g, "");
   const m = amount.match(/^([+-]?[\d.,]*)([.,])(\d*)$/);
   if (!m) return isDecimal(amount) ? amount : null;

@@ -22,3 +22,8 @@ export function formatMoney(amount: string): string {
   }
   return formatter().format(n);
 }
+
+/** A plain decimal: a sign, digits and at most one point. */
+export function isDecimal(text: string): boolean {
+  return /^[+-]?(\d+\.?\d*|\.\d+)$/.test(text);
+}

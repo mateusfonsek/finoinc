@@ -5,7 +5,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 const readFileBytes = vi.hoisted(() => vi.fn());
 vi.mock("$lib/api/files", () => ({ readFileBytes }));
 
-import { StatementReadError, UnreadableStatementError } from "./errors";
+import { StatementReadError, NoReadableTransactionsError } from "./errors";
 import { loadStatement, loadStatementFromPath, UnsupportedFileError } from "./load";
 import { CsvEmptyError } from "$lib/csv/read";
 import { txKeyString } from "$lib/api/transactions";
@@ -204,6 +204,7 @@ CHARSET:1252
     ["1.234.567", "1234567"],
     [",50", ".50"],
     ["- 5,00", "-5.00"],
+    ["1 234,56", "1234.56"],
     ["       -9,50", "-9.50"],
   ])("ofx_amount_%s_is_%s", async (written, amount) => {
     expect((await rowsIn(OPEN_TAGS.replace("-50\n", `${written}\n`)))[0][2]).toBe(amount);
@@ -225,6 +226,8 @@ CHARSET:1252
     ["R$ 5,00", "R$ 5,00"],
     ["1.2.3", "1.2.3"],
     ["5E3", "5E3"],
+    ["10.00 5.00", "10.00 5.00"],
+    ["-10 20", "-10 20"],
   ])("ofx_amount_%j_is_ignored_with_the_reason", async (written, shown) => {
     const f = OPEN_TAGS.replace("-50\n", `${written}\n`);
     expect(await rowsIn(f)).toEqual([SECOND_ROW]);
@@ -329,7 +332,7 @@ CHARSET:1252
 
   it("ofx_with_no_readable_transaction_is_an_error", async () => {
     const f = withRows(row("a", "20260230", "-50") + row("b", "20260105", "N/D") + row("s", "20260105", "9", "SALDO DO DIA"));
-    await expect(rowsIn(f)).rejects.toBeInstanceOf(UnreadableStatementError);
+    await expect(rowsIn(f)).rejects.toBeInstanceOf(NoReadableTransactionsError);
   });
 
   it.each([

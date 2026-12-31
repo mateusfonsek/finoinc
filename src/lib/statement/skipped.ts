@@ -1,18 +1,13 @@
-import { formatMoney } from "$lib/format/money";
+import { formatMoney, isDecimal } from "$lib/format/money";
 import { t } from "$lib/i18n/locale.svelte";
 import type { ParsedStatement, SkippedRow } from "./types";
-
-/** A plain decimal: a sign, digits and at most one point. */
-export function isDecimal(text: string): boolean {
-  return /^[+-]?(\d+\.?\d*|\.\d+)$/.test(text);
-}
 
 /** Whether these statements had transactions and none could be read. Balance
  *  lines alone are not that: they are a period with no transactions. */
 export function nothingReadable(statements: ParsedStatement[]): boolean {
   return (
     statements.every((s) => s.transactions.length === 0) &&
-    statements.some((s) => s.skipped?.some((row) => row.reason !== "balance"))
+    statements.some((s) => s.skipped.some((row) => row.reason !== "balance"))
   );
 }
 

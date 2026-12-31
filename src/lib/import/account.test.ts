@@ -9,6 +9,7 @@ const acc = (id: number, kind = "checking"): Account =>
 const stmt = (ofxAcctid: string | null, type: "checking" | "credit_card" = "checking"): ParsedStatement => ({
   account: { bank: "nubank", ofxAcctid, ofxBankid: null, ofxFid: null, displayName: "Nubank", type },
   transactions: [],
+  skipped: [],
   summary: { totalIn: "0", totalOut: "0", net: "0", earliest: null, latest: null },
 });
 

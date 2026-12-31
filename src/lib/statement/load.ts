@@ -6,7 +6,7 @@ import { CsvMappingError, parseCsv } from "$lib/csv/parse";
 import { CsvEmptyError, type CsvTable, readCsv } from "$lib/csv/read";
 import { decodeOfxFile } from "$lib/ofx/normalize";
 import { parseOfxAccounts } from "$lib/ofx/parse";
-import { StatementReadError, UnreadableStatementError } from "./errors";
+import { StatementReadError, NoReadableTransactionsError } from "./errors";
 import { nothingReadable } from "./skipped";
 import type { ParsedStatement } from "./types";
 
@@ -51,7 +51,7 @@ export async function loadStatement(file: File, saved: CsvFormat[]): Promise<Loa
     const [parsed, ...more] = parseOfxAccounts(await decodeOfxFile(file));
     // A web page saved as `.ofx`, an empty download.
     if (!parsed) throw new UnsupportedFileError();
-    if (nothingReadable([parsed, ...more])) throw new UnreadableStatementError(t("import.none_readable"));
+    if (nothingReadable([parsed, ...more])) throw new NoReadableTransactionsError(t("import.none_readable"));
     return { kind: "parsed", file, parsed, more };
   }
   if (!/\.csv$/i.test(file.name)) throw new UnsupportedFileError();

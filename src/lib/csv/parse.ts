@@ -117,7 +117,7 @@ function rowAmount(row: string[], f: CsvFormat): string | null {
  * out and reported, never fatal — unless every row fails, which means the
  * mapping itself is wrong.
  */
-export function parseCsv(table: CsvTable, format: CsvFormat): ParsedStatement & { skipped: SkippedRow[] } {
+export function parseCsv(table: CsvTable, format: CsvFormat): ParsedStatement {
   const transactions: ParsedTransaction[] = [];
   const skipped: SkippedRow[] = [];
   let anyDate = false;

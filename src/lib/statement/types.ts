@@ -3,7 +3,7 @@ export interface ParsedStatement {
   transactions: ParsedTransaction[];
   summary: ParsedSummary;
   /** Lines of the file left out of `transactions`. */
-  skipped?: SkippedRow[];
+  skipped: SkippedRow[];
 }
 
 /** A line left out of the import, and why. A CSV row is found by its 1-based

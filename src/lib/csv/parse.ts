@@ -20,7 +20,7 @@ export type CsvReading = {
     outflow?: number;
     bankId?: number;
   };
-  dateFormat: "dd/mm/yyyy" | "yyyy-mm-dd" | "mm/dd/yyyy";
+  dateFormat: "dd/mm/yyyy" | "dd-mm-yyyy" | "yyyy-mm-dd" | "mm/dd/yyyy";
   /** The decimal mark every amount uses. Without it, each amount is guessed. */
   decimal?: "," | ".";
   /** Card bills list purchases as positive; flip them to spending. */
@@ -102,10 +102,10 @@ export function parseDate(raw: string, fmt: CsvReading["dateFormat"]): string | 
   const m =
     fmt === "yyyy-mm-dd"
       ? s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/)
-      : s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+      : s.match(fmt === "dd-mm-yyyy" ? /^(\d{1,2})-(\d{1,2})-(\d{4})/ : /^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
   if (!m) return null;
   const [y, mo, d] =
-    fmt === "yyyy-mm-dd" ? [m[1], m[2], m[3]] : fmt === "dd/mm/yyyy" ? [m[3], m[2], m[1]] : [m[3], m[1], m[2]];
+    fmt === "yyyy-mm-dd" ? [m[1], m[2], m[3]] : fmt === "mm/dd/yyyy" ? [m[3], m[1], m[2]] : [m[3], m[2], m[1]];
   const date = new Date(Date.UTC(Number(y), Number(mo) - 1, Number(d)));
   if (date.getUTCMonth() !== Number(mo) - 1 || date.getUTCDate() !== Number(d)) return null;
   return `${y}-${mo.padStart(2, "0")}-${d.padStart(2, "0")}`;
@@ -132,6 +132,8 @@ function rowAmount(row: string[], f: CsvReading): string | null {
     // Banks with Crédito/Débito columns fill the unused side with "", "-" or
     // "0,00". Whatever is left is inflow minus outflow.
     const cell = (i: number | undefined) => (i === undefined ? "" : (row[i] ?? "").trim());
+    // A number that can't be read must not leave the other side to stand alone.
+    if ([cell(c.inflow), cell(c.outflow)].some((v) => /\d/.test(v) && parseAmount(v, f.decimal) === null)) return null;
     const inflow = sideAmount(cell(c.inflow), f.decimal);
     const outflow = sideAmount(cell(c.outflow), f.decimal);
     if (inflow === null && outflow === null) {
@@ -175,43 +177,43 @@ function rowInstallment(row: string[], f: CsvReading): string {
  * out and reported, never fatal — unless every row fails, which means the
  * mapping itself is wrong.
  */
-export function parseCsv(table: CsvTable, format: CsvReading): ParsedStatement {
+export function parseCsv(table: CsvTable, reading: CsvReading): ParsedStatement {
   const transactions: ParsedTransaction[] = [];
   const skipped: SkippedRow[] = [];
-  const payments = (format.payments ?? []).map(words);
+  const payments = (reading.payments ?? []).map(words);
   let anyDate = false;
   table.rows.forEach((row, i) => {
     const line = table.preamble + 2 + i;
-    const date = parseDate(row[format.columns.date] ?? "", format.dateFormat);
+    const date = parseDate(row[reading.columns.date] ?? "", reading.dateFormat);
     if (!date) {
       skipped.push({ line, reason: "date" });
       return;
     }
     anyDate = true;
-    let amount = rowAmount(row, format);
+    let amount = rowAmount(row, reading);
     if (amount === null) {
       skipped.push({ line, reason: "amount" });
       return;
     }
-    const description = rowDescription(row, format);
+    const description = rowDescription(row, reading);
     if (payments.includes(words(description))) amount = amount.replace("-", "");
-    const bankId = format.columns.bankId !== undefined ? (row[format.columns.bankId] ?? "").trim() : "";
+    const bankId = reading.columns.bankId !== undefined ? (row[reading.columns.bankId] ?? "").trim() : "";
     transactions.push({
       fitid: bankId || null,
       date,
       amount,
-      description: description + rowInstallment(row, format),
+      description: description + rowInstallment(row, reading),
     });
   });
   if (transactions.length === 0) throw new CsvMappingError(anyDate ? "amount" : "date");
   return {
     account: {
-      bank: format.bank ?? "unknown",
+      bank: reading.bank ?? "unknown",
       ofxAcctid: null,
       ofxBankid: null,
       ofxFid: null,
-      displayName: format.name,
-      type: format.kind,
+      displayName: reading.name,
+      type: reading.kind,
     },
     transactions,
     summary: computeSummary(transactions),

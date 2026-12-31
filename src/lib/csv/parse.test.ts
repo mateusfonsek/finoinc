@@ -61,10 +61,12 @@ describe("parseAmount", () => {
 });
 
 describe("parseDate", () => {
-  it("parses_three_date_formats", () => {
+  it("parses_each_date_format", () => {
     expect(parseDate("31/10/2026", "dd/mm/yyyy")).toBe("2026-10-31");
     expect(parseDate("2026-10-31", "yyyy-mm-dd")).toBe("2026-10-31");
     expect(parseDate("10/31/2026", "mm/dd/yyyy")).toBe("2026-10-31");
+    expect(parseDate("31-10-2026", "dd-mm-yyyy")).toBe("2026-10-31");
+    expect(parseDate("31-10-2026", "dd/mm/yyyy")).toBeNull();
     expect(parseDate("31/02/2026", "dd/mm/yyyy")).toBeNull();
     expect(parseDate("Saldo", "dd/mm/yyyy")).toBeNull();
   });
@@ -133,6 +135,21 @@ describe("parseCsv", () => {
     const f = format({ columns: { date: 0, description: 1, amount: 2, bankId: 3 } });
     const p = parseCsv({ header: ["Data", "D", "V", "Id"], preamble: 0, rows: [["01/10/2026", "PIX", "1,00", "abc-1"]] }, f);
     expect(p.transactions[0].fitid).toBe("abc-1");
+  });
+
+  // Reading only the other side would turn this purchase into income.
+  it("split_columns_with_an_unreadable_side_skip_the_row", () => {
+    const f = { ...format(), columns: { date: 0, description: 1, inflow: 2, outflow: 3 }, decimal: "." as const };
+    const p = parseCsv(
+      { header: ["Data", "Desc", "Entrada", "Saída"], preamble: 0, rows: [
+        ["01/10/2026", "A", "5.00", "10,50"],
+        ["02/10/2026", "B", "0.00", "10,50"],
+        ["03/10/2026", "C", "0.00", "10.50"],
+      ] },
+      f,
+    );
+    expect(p.transactions.map((t) => t.amount)).toEqual(["-10.50"]);
+    expect(p.skipped.map((s) => s.reason)).toEqual(["amount", "amount"]);
   });
 
   it("split_columns_ignore_zero_and_dash", () => {

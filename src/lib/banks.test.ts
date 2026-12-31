@@ -44,7 +44,7 @@ function layoutProblems(layout: Record<string, unknown>): string[] {
     file: oneOf("csv"),
     kind: oneOf("checking", "credit_card"),
     header: texts,
-    dateFormat: oneOf("dd/mm/yyyy", "yyyy-mm-dd", "mm/dd/yyyy"),
+    dateFormat: oneOf("dd/mm/yyyy", "dd-mm-yyyy", "yyyy-mm-dd", "mm/dd/yyyy"),
     decimal: oneOf(undefined, ",", "."),
     // Two columns already say which way the money went.
     spending: split ? oneOf(undefined) : oneOf("negative", "positive"),
@@ -128,6 +128,8 @@ for (const country of folders(COUNTRIES)) {
       expect(key).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
       expect(existsSync(join(dir, key, "bank.json")), "bank.json is missing").toBe(true);
       expect(problems(read(key))).toEqual([]);
+      const ids = (read(key).layouts ?? []).map((l: { id: string }) => l.id);
+      expect(ids.filter((id: string) => !id.startsWith(`${key}-`))).toEqual([]);
     });
 
     it("no two banks share a code or a name", () => {

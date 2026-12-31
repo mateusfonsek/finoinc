@@ -10,6 +10,8 @@ banks/
     samples/
       account.ofx                  ← a made-up statement
       account.ofx.json             ← what Finoinc must read from it
+      account.csv
+      account.csv.json
       card.ofx
       card.ofx.json
       card-without-list.ofx        ← an older layout of the card bill
@@ -43,7 +45,6 @@ A bank that lists balances among its transactions also declares them:
 - `balanceLines` are the descriptions of lines that report a balance. They are left out of the import
   and listed as ignored. The whole description has to match, whatever the case, accents and spacing,
   so `Transferencia saldo poupanca` stays a transaction. Leave it out when the bank has none.
-
 - `layouts` are the CSVs the bank exports. Leave it out when none is known.
 
 `src/lib/banks.ts` loads these files and `src/lib/banks.test.ts` checks them. Only `bank.json`
@@ -86,7 +87,7 @@ One entry per header the bank uses, for one kind of account. Adding one needs no
   - `installment`, if a column says `3/12`. It ends the description as ` - Parcela 3/12`. Card bills
     repeat the purchase's date, so without it the next month's installment looks like a duplicate.
   - `bankId`, if the bank gives each transaction an id.
-- `dateFormat` is `dd/mm/yyyy`, `yyyy-mm-dd` or `mm/dd/yyyy`.
+- `dateFormat` is `dd/mm/yyyy`, `dd-mm-yyyy`, `yyyy-mm-dd` or `mm/dd/yyyy`.
 - `decimal` is the decimal mark, `,` or `.`. An amount written another way is then listed as not read,
   never misread. Leave it out only when the bank's files use both.
 - `spending` is the sign money out has in `amount`: `negative` in most accounts, `positive` in most card

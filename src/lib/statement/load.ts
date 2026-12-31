@@ -69,22 +69,23 @@ export async function loadStatement(file: File, saved: CsvFormat[]): Promise<Loa
   }
   // The user's own mapping beats the bank's layout.
   const format = matchFormat(table.header, saved);
-  const layout = format ? null : matchLayout(table.header);
-  const reading = format ?? (layout && layoutReading(layout, table.header));
-  if (!reading) return { kind: "needs_mapping", file, table, guess: guessColumns(table.header) };
+  const layout = matchLayout(table.header);
+  const known = format
+    ? { reading: format, seed: format }
+    : layout && { reading: layoutReading(layout, table.header), seed: layoutSeed(layout, table.header) };
+  if (!known) return { kind: "needs_mapping", file, table, guess: guessColumns(table.header) };
   let parsed: ReturnType<typeof parseCsv>;
   try {
-    parsed = parseCsv(table, reading);
+    parsed = parseCsv(table, known.reading);
   } catch (e) {
     if (!(e instanceof CsvMappingError)) throw e;
-    const seed = format ?? layoutSeed(layout!, table.header);
-    return { kind: "needs_mapping", file, table, guess: guessColumns(table.header), seed, failed: e.column };
+    return { kind: "needs_mapping", file, table, guess: guessColumns(table.header), seed: known.seed, failed: e.column };
   }
   return {
     kind: "parsed",
     file,
     parsed: { ...parsed, transactions: await withSyntheticFitids(parsed.transactions) },
-    formatId: (format ?? layout!).id,
+    formatId: known.seed.id,
   };
 }
 

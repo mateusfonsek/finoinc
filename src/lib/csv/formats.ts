@@ -1,4 +1,5 @@
 import { type Layout, layoutReading, locate, normalizeName, signatureOf } from "./layouts";
+import type { CsvReading } from "./parse";
 
 export type ColumnRole = "date" | "description" | "amount" | "inflow" | "outflow" | "bankId";
 
@@ -15,7 +16,7 @@ export type CsvFormat = {
   signature: string;
   columns: { date: number; description: number; amount?: number; inflow?: number; outflow?: number; bankId?: number };
   columnNames: Partial<Record<ColumnRole, string>>;
-  dateFormat: "dd/mm/yyyy" | "yyyy-mm-dd" | "mm/dd/yyyy";
+  dateFormat: CsvReading["dateFormat"];
   /** Card bills list purchases as positive; flip them to spending. */
   invertSign: boolean;
   builtin: boolean;

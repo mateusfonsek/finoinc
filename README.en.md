@@ -275,10 +275,22 @@ The interface and the names of the starting categories live in
 [languages](locales/README.md) — plain JSON folders, no code. Ships with **Português
 (Brasil)** and **English**.
 
-A language changes only the text. The currency, the first day of the week, the tax id and
-the classification rules belong to the [country](countries/README.md), and that is always
-Brazil. If you bank somewhere else, [a country has a place of its own](CONTRIBUTING.en.md#adding-a-country),
-waiting for someone who can check its banks.
+A language changes only the text. The currency, the rules and the banks belong to the country.
+
+<br>
+
+## 🗺️ Other countries
+
+**Only Brazil comes ready today.** It is where I bank, so it is what I can check. But each country is a
+folder of its own, almost all of it JSON:
+
+1. **Copy** `countries/BR/` to your country's folder, such as `countries/PT/`.
+2. **Adjust** the currency, the categories and the rules. What you don't know can stay empty.
+3. **Add the banks**, each with a made-up statement in the format it exports.
+
+The app still has no way to choose a country: that comes with the first one to arrive. So
+[open an issue](https://github.com/MateusFonseK/finoinc/issues) before you start, and follow the
+[steps](countries/README.md).
 
 <br>
 

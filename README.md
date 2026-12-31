@@ -273,10 +273,22 @@ que você liga as ferramentas uma por uma.
 A interface e os nomes das categorias iniciais moram nos [idiomas](locales/README.md) —
 pastas de JSON puro, sem código. Já vem com **Português (Brasil)** e **English**.
 
-O idioma só muda o texto. A moeda, o primeiro dia da semana, o CNPJ e as regras de
-classificação são do [país](countries/README.md), que é sempre o Brasil. Se o seu banco é de
-outro lugar, [há um espaço para outros países](CONTRIBUTING.md#acrescentando-um-país), à espera de
-quem possa conferir os bancos de lá.
+O idioma só muda o texto. A moeda, as regras e os bancos são do país.
+
+<br>
+
+## 🗺️ Outros países
+
+**Hoje só o Brasil vem pronto.** É onde eu tenho conta e consigo conferir se tudo funciona. Mas cada
+país é uma pasta separada, feita quase toda de JSON:
+
+1. **Copie** `countries/BR/` para a pasta do seu país, como `countries/PT/`.
+2. **Ajuste** a moeda, as categorias e as regras. O que você não souber pode ficar vazio.
+3. **Acrescente os bancos**, cada um com um extrato inventado no formato que ele exporta.
+
+Ainda falta no app a opção de escolher o país: ela entra junto com o primeiro que chegar. Por isso,
+[abra uma issue](https://github.com/MateusFonseK/finoinc/issues) antes de começar, e siga o
+[passo a passo](countries/README.md) (em inglês).
 
 <br>
 

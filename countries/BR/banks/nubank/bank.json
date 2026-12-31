@@ -7,8 +7,10 @@
       "id": "nubank-ofx-checking",
       "file": "ofx",
       "kind": "checking",
-      "status": "from public examples",
+      "status": "confirmed",
+      "confirmedOn": "2026-12-31",
       "sources": [
+        "https://github.com/MateusFonseK/finoinc/issues/57#issuecomment-8264692881",
         "https://github.com/americofreitasjr/statement-parser/blob/HEAD/fixtures/ofx/nubank-conta-corrente.ofx",
         "https://github.com/hadagalberto/ofx-br/blob/HEAD/test/fixtures/real/nubank-checking.ofx"
       ]

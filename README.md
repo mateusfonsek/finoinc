@@ -63,8 +63,8 @@ abrir com qualquer cliente SQLite.
 | Bradesco, Caixa, Sicoob, Sicredi | OFX | — |
 | Mercado Pago | CSV | — |
 
-**Conhecemos esses arquivos por exemplos que outros projetos publicaram. Até 31 de dezembro de 2026,
-nenhum foi confirmado com um extrato baixado do banco.** Devem funcionar, mas confira a primeira
+**Só a conta do Nubank em OFX já foi conferida com extratos baixados do banco. Os outros arquivos
+conhecemos por exemplos que outros projetos publicaram.** Devem funcionar, mas confira a primeira
 importação com o app do seu banco. O "—" quer dizer que não achamos exemplos suficientes para afirmar
 nada. A [tabela dos bancos](docs/banks.md) traz a situação atual de cada arquivo e de onde veio a
 informação.

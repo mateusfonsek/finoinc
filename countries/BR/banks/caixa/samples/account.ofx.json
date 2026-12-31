@@ -1,0 +1,13 @@
+{
+  "accounts": [
+    {
+      "id": "555500100055555",
+      "type": "checking",
+      "transactions": [
+        { "id": "051200", "date": "2026-03-05", "amount": "3480.00", "description": "CRED SALARIO" },
+        { "id": "101200", "date": "2026-03-10", "amount": "-1275.84", "description": "PREST HABITACAO" },
+        { "id": "171200", "date": "2026-03-17", "amount": "-62.15", "description": "PAG AGUA" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "accounts": [
+    {
+      "id": "00000003-cccc-4ccc-8ccc-000000000000",
+      "type": "credit_card",
+      "transactions": [
+        { "id": "00000003-cccc-4ccc-8ccc-000000000001", "date": "2026-03-06", "amount": "-22.9", "description": "Streaming Modelo" },
+        { "id": "00000003-cccc-4ccc-8ccc-000000000002", "date": "2026-03-16", "amount": "318.45", "description": "Pagamento recebido" }
+      ]
+    }
+  ]
+}

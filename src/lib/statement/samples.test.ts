@@ -1,0 +1,41 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { basename, join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { loadStatement } from "./load";
+
+/** Every bank sample in the country data, loaded the way the app loads a file
+ *  and compared with the expected result beside it. Adding a sample needs no
+ *  change here: see `countries/BR/banks/README.md`. */
+const COUNTRIES = join(__dirname, "../../../countries");
+
+const folders = (dir: string) =>
+  readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort();
+
+for (const country of folders(COUNTRIES)) {
+  const banks = join(COUNTRIES, country, "banks");
+  for (const bank of folders(banks)) {
+    describe(`${country}/${bank}`, () => {
+      const dir = join(banks, bank, "samples");
+      const files = readdirSync(dir).sort();
+
+      it("has a statement for every expected result", () => {
+        const orphans = files.filter((f) => f.endsWith(".json") && !existsSync(join(dir, basename(f, ".json"))));
+        expect(orphans).toEqual([]);
+      });
+
+      it.each(files.filter((f) => !f.endsWith(".json")))("%s", async (name) => {
+        const expected = JSON.parse(readFileSync(join(dir, `${name}.json`), "utf-8"));
+        const loaded = await loadStatement(new File([readFileSync(join(dir, name))], name), []);
+        if (loaded.kind !== "parsed") throw new Error(`${name} is not a known layout`);
+        const accounts = [loaded.parsed, ...(loaded.more ?? [])].map(({ account, transactions }) => ({
+          id: account.ofxAcctid,
+          type: account.type,
+          transactions: transactions.map(({ fitid, date, amount, description }) => ({
+            id: fitid, date, amount, description,
+          })),
+        }));
+        expect({ accounts }).toEqual(expected);
+      });
+    });
+  }
+}

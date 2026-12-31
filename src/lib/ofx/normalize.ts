@@ -1,14 +1,33 @@
 /**
- * Decode an OFX file's bytes into a string using the encoding declared in the
- * OFX header (or sensible fallback for Brazilian banks).
+ * Decode an OFX file's bytes into a string. The content decides: Banco do
+ * Brasil and Nubank declare Windows-1252 in files that are UTF-8. The declared
+ * character set is used when the content does not contradict it.
  */
 export async function decodeOfxFile(file: File): Promise<string> {
   const buf = await file.arrayBuffer();
-  const headerAscii = new TextDecoder("ascii", { fatal: false }).decode(
-    buf.slice(0, Math.min(buf.byteLength, 512)),
-  );
-  const encoding = detectEncoding(headerAscii);
-  return new TextDecoder(encoding, { fatal: false }).decode(buf);
+  return new TextDecoder(chooseEncoding(new Uint8Array(buf))).decode(buf);
+}
+
+function chooseEncoding(bytes: Uint8Array): string {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return "utf-16le";
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return "utf-16be";
+  if (looksUtf8(bytes)) return "utf-8";
+  const declared = detectEncoding(new TextDecoder("ascii").decode(bytes.subarray(0, 512)));
+  return declared === "utf-8" ? "windows-1252" : declared;
+}
+
+/** Accented single-byte text almost never forms valid UTF-8. A few broken
+ *  characters are allowed, as when a bank cuts a description mid-letter. */
+function looksUtf8(bytes: Uint8Array): boolean {
+  try {
+    new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    return true;
+  } catch {
+    const text = new TextDecoder("utf-8").decode(bytes);
+    const broken = text.match(/\uFFFD/g)?.length ?? 0;
+    const accented = text.match(/[^\x00-\x7F\uFFFD]/g)?.length ?? 0;
+    return accented > broken;
+  }
 }
 
 /**

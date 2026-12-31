@@ -34,7 +34,6 @@
     "@tauri-apps/plugin-process": "^2.4.0",
     "@tauri-apps/plugin-updater": "^2.14.1",
     "clsx": "^2.1.1",
-    "ofx-data-extractor": "^1.6.0",
     "svelte-spa-router": "^5.1.1",
     "tailwind-merge": "^3.7.3",
     "tailwind-variants": "^3.3.1"

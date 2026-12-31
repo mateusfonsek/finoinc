@@ -77,6 +77,7 @@ O diagrama e as principais decisões de design estão no
 | Você quer… | Onde |
 |---|---|
 | Mudar como um extrato é lido | `src/lib/ofx/` — parsing, encoding, normalização, pareamento de estornos. O OFX é parseado no frontend; só as linhas chegam ao Rust |
+| Adicionar ou corrigir o extrato de um banco | uma amostra e o resultado esperado em [`countries/BR/banks/`](countries/BR/banks/README.md) |
 | Adicionar uma funcionalidade no backend | um módulo em `src-tauri/src/commands/`, registrado no `collect_commands!` de `src-tauri/src/lib.rs` |
 | Chamar isso da interface | um wrapper tipado em `src/lib/api/` sobre `src/lib/bindings.ts` |
 | Adicionar uma tela | `src/routes/` e `src/routes/routes.ts`; os componentes ficam em `src/lib/components/<feature>/` |
@@ -108,9 +109,9 @@ Regras que mantêm o código coerente:
 - **Rust:** panics e erros aparecem no terminal que roda `pnpm tauri dev`.
 - **Banco:** abra o arquivo acima com `sqlite3` ou qualquer cliente SQLite. Feche o app
   antes se for escrever nele.
-- **Problemas de importação:** adicione o extrato como fixture em
-  `src/lib/ofx/__fixtures__/` (com dados inventados) e reproduza num `*.test.ts` — é
-  mais rápido que clicar.
+- **Problemas de importação:** adicione um extrato inventado e o resultado esperado na pasta
+  do banco em [`countries/BR/banks/`](countries/BR/banks/README.md) — um teste só roda
+  todos, e é mais rápido que clicar.
 - **Servidor MCP:** escuta em `127.0.0.1:7717` (ou numa porta aleatória se essa estiver
   ocupada — a tela do MCP mostra qual). A mesma tela lista cada chamada que o agente faz
   enquanto o app está aberto.

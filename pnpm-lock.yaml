@@ -26,9 +26,6 @@ importers:
       clsx:
         specifier: ^2.1.1
         version: 2.1.1
-      ofx-data-extractor:
-        specifier: ^1.6.0
-        version: 1.6.0
       svelte-spa-router:
         specifier: ^5.1.1
         version: 5.1.1(svelte@5.63.0)
@@ -702,9 +699,6 @@ packages:
   obug@3.0.0:
     resolution: {integrity: sha512-5vvB5+W7ePv+p3uqxi+RcW1XAzLW0/hxt3/4X4Lc4qHudzOhmBiBwOY6DRob4WnanAEGvNcLjF+KNOufrUoEQw==}
     engines: {node: '>=12.20.0'}
-
-  ofx-data-extractor@1.6.0:
-    resolution: {integrity: sha512-jdmdLgfab2QhSstZxEiMYiuCWrDSU5zwW/U5u+nS9HMfuU36Fef79bhXYrVzxSA1nE2EdtN6MM3Z8RgA3x5dfw==}
 
   parse5-parser-stream@8.1.1:
     resolution: {integrity: sha512-hMcVbbUJcQmP8rURWUdYrT1flRiBiBVjq/RYGguJpDUgIXSqdYKlE0CxthmdMWoSlBAuL5bUBa73g0pttSy7Hw==}
@@ -1436,8 +1430,6 @@ snapshots:
     optional: true
 
   obug@3.0.0: {}
-
-  ofx-data-extractor@1.6.0: {}
 
   parse5-parser-stream@8.1.1:
     dependencies:

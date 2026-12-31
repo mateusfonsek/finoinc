@@ -15,8 +15,6 @@ vi.mock("$lib/api/watch", () => ({
 
 const loadStatementFromPath = vi.hoisted(() => vi.fn());
 vi.mock("$lib/statement/load", () => ({ loadStatementFromPath }));
-const listCsvFormats = vi.hoisted(() => vi.fn(async () => []));
-vi.mock("$lib/api/csvFormats", () => ({ listCsvFormats }));
 
 import { StatementReadError, NoReadableTransactionsError } from "$lib/statement/errors";
 import { createWatchStore } from "./watch.svelte";
@@ -108,46 +106,44 @@ describe("watch store", () => {
     expect(store.pendingCount).toBe(1);
   });
 
-  // A Downloads folder is full of CSVs that are not statements. One whose
-  // layout no format knows stays out of sight without being buried: once the
-  // user saves a format for it, the next scan picks it up.
-  it("unknown_csv_is_skipped_not_invalid", async () => {
+  // A Downloads folder is full of CSVs that are not statements. One of an
+  // unknown layout stays out of sight without being buried: a later version may
+  // know it. Until then nothing about it changes, so it is read only once.
+  it("unknown_csv_is_ignored_quietly_and_read_once", async () => {
     api.scanWatchedFolders.mockResolvedValue([discovered("h9", "planilha.csv")]);
-    loadStatementFromPath.mockResolvedValue({ kind: "needs_mapping", file: new File([""], "planilha.csv"), table: {}, guess: {} });
+    loadStatementFromPath.mockResolvedValue({ kind: "refused_csv", file: new File([""], "planilha.csv"), table: {} });
+
+    const store = createWatchStore();
+    await store.refresh({ force: true });
+    await store.refresh({ force: true });
+
+    expect(store.pendingCount).toBe(0);
+    expect(api.markFile).not.toHaveBeenCalled();
+    expect(loadStatementFromPath).toHaveBeenCalledTimes(1);
+  });
+
+  // It is a statement, from a bank Finoinc reads, and it did not go in.
+  it("a_known_csv_with_no_readable_row_is_announced", async () => {
+    api.scanWatchedFolders.mockResolvedValue([discovered("h11", "nubank.csv")]);
+    loadStatementFromPath.mockResolvedValue({
+      kind: "refused_csv", file: new File([""], "nubank.csv"), table: {}, layout: { id: "nubank-card" }, unreadable: "date",
+    });
 
     const store = createWatchStore();
     await store.refresh();
 
-    expect(store.pendingCount).toBe(0);
+    expect(store.discoveries).toMatchObject([{ hash: "h11", txCount: 0, earliest: null, latest: null }]);
     expect(api.markFile).not.toHaveBeenCalled();
   });
 
-  // Re-reading every non-statement CSV in Downloads on each window focus is
-  // wasted work; it only needs another look once the saved formats change.
-  it("unknown_csv_not_reread_until_formats_change", async () => {
-    api.scanWatchedFolders.mockResolvedValue([discovered("h11", "planilha.csv")]);
-    loadStatementFromPath.mockResolvedValue({ kind: "needs_mapping", file: new File([""], "planilha.csv"), table: {}, guess: {} });
-
-    const store = createWatchStore();
-    await store.refresh({ force: true });
-    await store.refresh({ force: true });
-    expect(loadStatementFromPath).toHaveBeenCalledTimes(1);
-
-    listCsvFormats.mockResolvedValueOnce([{ id: "novo", signature: "a|b" }] as never);
-    await store.refresh({ force: true });
-    expect(loadStatementFromPath).toHaveBeenCalledTimes(2);
-  });
-
   it("known_csv_becomes_discovery", async () => {
-    const mine = [{ id: "inter" }];
-    listCsvFormats.mockResolvedValueOnce(mine as never);
     api.scanWatchedFolders.mockResolvedValue([discovered("h10", "nubank.csv")]);
     loadStatementFromPath.mockResolvedValue(parsed(4));
 
     const store = createWatchStore();
     await store.refresh();
 
-    expect(loadStatementFromPath).toHaveBeenCalledWith("/tmp/nubank.csv", mine);
+    expect(loadStatementFromPath).toHaveBeenCalledWith("/tmp/nubank.csv");
     expect(store.discoveries[0]).toMatchObject({ hash: "h10", txCount: 4 });
   });
 

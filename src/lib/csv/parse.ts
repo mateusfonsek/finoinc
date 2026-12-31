@@ -9,7 +9,7 @@ import type { CsvTable } from "./read";
 /** How to read a CSV's rows. Columns are indexes into the header. */
 export type CsvReading = {
   name: string;
-  bank: string | null;
+  bank: string;
   kind: "checking" | "credit_card";
   columns: {
     date: number;
@@ -41,13 +41,13 @@ export type CsvReading = {
   strict?: boolean;
 };
 
-/** No row parsed: the mapping is wrong, and `column` says where. */
-export class CsvMappingError extends Error {
+/** No row has a valid `column`: the bank may have changed what is in it. */
+export class CsvUnreadableError extends Error {
   readonly column: "date" | "amount";
 
   constructor(column: "date" | "amount") {
     super(`no row has a valid ${column}`);
-    this.name = "CsvMappingError";
+    this.name = "CsvUnreadableError";
     this.column = column;
   }
 }
@@ -224,7 +224,7 @@ function rowInstallment(row: string[], f: CsvReading): string {
 /**
  * Turns a CSV into the statement the import preview reads. A row without a
  * valid date or amount is left out and reported, never fatal — unless every row
- * fails, which means the mapping itself is wrong. So are balance lines and what
+ * fails, which means the layout does not fit the file. So are balance lines and what
  * has not happened yet, which alone make a statement with no transactions.
  */
 export function parseCsv(table: CsvTable, reading: CsvReading): ParsedStatement {
@@ -295,11 +295,11 @@ export function parseCsv(table: CsvTable, reading: CsvReading): ParsedStatement 
     });
   }
   if (transactions.length === 0 && (skipped.length === 0 || skipped.some(isUnreadable))) {
-    throw new CsvMappingError(anyDate ? "amount" : "date");
+    throw new CsvUnreadableError(anyDate ? "amount" : "date");
   }
   return {
     account: {
-      bank: reading.bank ?? "unknown",
+      bank: reading.bank,
       ofxAcctid: null,
       ofxBankid: null,
       ofxFid: null,

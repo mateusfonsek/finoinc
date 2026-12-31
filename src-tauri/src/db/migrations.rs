@@ -84,6 +84,10 @@ const MIGRATIONS: &[(&str, &str)] = &[
         "0021_transaction_from_csv",
         include_str!("../../migrations/0021_transaction_from_csv.sql"),
     ),
+    (
+        "0022_drop_csv_formats",
+        include_str!("../../migrations/0022_drop_csv_formats.sql"),
+    ),
 ];
 
 /// Applies pending migrations. Returns `true` when this call created a **brand
@@ -281,6 +285,58 @@ mod tests {
         assert_eq!(marked, ["mapped id", "content id"]);
     }
 
+    /// Every row of every table but the ones 0022 drops and `_migrations`.
+    fn contents(conn: &Connection) -> Vec<String> {
+        let names: Vec<String> = conn
+            .prepare(
+                "SELECT name FROM sqlite_master WHERE type = 'table'
+                 AND name NOT IN ('_migrations', 'csv_formats', 'csv_format_accounts') ORDER BY name",
+            )
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap();
+        let mut out = Vec::new();
+        for name in names {
+            let mut stmt = conn.prepare(&format!("SELECT * FROM {name}")).unwrap();
+            let columns = stmt.column_count();
+            let mut rows = stmt.query([]).unwrap();
+            while let Some(row) = rows.next().unwrap() {
+                let values: Vec<rusqlite::types::Value> =
+                    (0..columns).map(|i| row.get(i).unwrap()).collect();
+                out.push(format!("{name}: {values:?}"));
+            }
+        }
+        out
+    }
+
+    /// What a user who mapped a CSV by hand has: the mapping, the account it
+    /// imported into and what it imported.
+    #[test]
+    fn dropping_the_csv_formats_touches_nothing_else() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.pragma_update(None, "foreign_keys", "ON").unwrap();
+        apply_through(&conn, "0021_transaction_from_csv");
+        conn.execute_batch(
+            "INSERT INTO accounts (id, name, bank, kind) VALUES (1, 'Mapped', NULL, 'checking'), (2, 'Card', 'nubank', 'credit_card');
+             INSERT INTO transactions (account_id, date, amount, description, ofx_fitid, from_csv) VALUES
+               (1, '2026-01-01', '-1.00', 'by hand', 'csv:00#1', 1),
+               (2, '2026-01-02', '-2.00', 'known layout', 'csv:01#1', 1);
+             INSERT INTO csv_formats (id, name, kind, signature, spec) VALUES ('mine', 'My bank', 'checking', 'data|valor', '{}');
+             INSERT INTO csv_format_accounts (format_id, account_id) VALUES ('mine', 1), ('nubank-card', 2);",
+        )
+        .unwrap();
+        let before = contents(&conn);
+        assert_eq!(before.iter().filter(|r| r.starts_with("transactions:")).count(), 2);
+
+        apply(&conn).unwrap();
+
+        assert!(!table_exists(&conn, "csv_formats"));
+        assert!(!table_exists(&conn, "csv_format_accounts"));
+        assert_eq!(contents(&conn), before);
+    }
+
     #[test]
     fn applies_init_migration() {
         let conn = Connection::open_in_memory().unwrap();
@@ -343,6 +399,7 @@ mod tests {
                 "0019_categorized_by_rule".to_string(),
                 "0020_csv_formats".to_string(),
                 "0021_transaction_from_csv".to_string(),
+                "0022_drop_csv_formats".to_string(),
             ]
         );
     }

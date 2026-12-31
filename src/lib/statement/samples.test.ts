@@ -27,9 +27,9 @@ for (const country of folders(COUNTRIES)) {
         const { layouts = [] } = JSON.parse(readFileSync(join(banks, bank, "bank.json"), "utf-8"));
         const statements = files.filter((f) => !f.endsWith(".json"));
         const read = await Promise.all(statements.map(async (name) => {
-          const loaded = await loadStatement(new File([readFileSync(join(dir, name))], name), []);
+          const loaded = await loadStatement(new File([readFileSync(join(dir, name))], name));
           if (loaded.kind !== "parsed") return [];
-          return name.endsWith(".csv") ? [loaded.formatId] : [loaded.parsed, ...(loaded.more ?? [])].map((p) => p.account.type);
+          return name.endsWith(".csv") ? [loaded.layout?.id] : [loaded.parsed, ...(loaded.more ?? [])].map((p) => p.account.type);
         }));
         // A CSV is read by one layout; an OFX only says which kinds of account it has.
         const sampled = new Set(read.flat());
@@ -39,7 +39,7 @@ for (const country of folders(COUNTRIES)) {
 
       it.each(files.filter((f) => !f.endsWith(".json")))("%s", async (name) => {
         const expected = JSON.parse(readFileSync(join(dir, `${name}.json`), "utf-8"));
-        const loaded = await loadStatement(new File([readFileSync(join(dir, name))], name), []);
+        const loaded = await loadStatement(new File([readFileSync(join(dir, name))], name));
         if (loaded.kind !== "parsed") throw new Error(`${name} is not a known layout`);
         const accounts = [loaded.parsed, ...(loaded.more ?? [])].map(({ account, transactions, skipped }) => ({
           bank: account.bank === "unknown" ? null : account.bank,

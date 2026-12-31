@@ -1,19 +1,14 @@
 import { describe, expect, it } from "vitest";
-import type { CsvFormat } from "./formats";
-import { CsvMappingError, parseAmount, parseCsv, parseDate } from "./parse";
+import { type CsvReading, CsvUnreadableError, parseAmount, parseCsv, parseDate } from "./parse";
 import type { CsvTable } from "./read";
 
-const format = (over: Partial<CsvFormat> = {}): CsvFormat => ({
-  id: "f",
+const reading = (over: Partial<CsvReading> = {}): CsvReading => ({
   name: "Meu banco",
   bank: "meubanco",
   kind: "checking",
-  signature: "data|descricao|valor",
   columns: { date: 0, description: 1, amount: 2 },
-  columnNames: {},
   dateFormat: "dd/mm/yyyy",
   invertSign: false,
-  builtin: false,
   ...over,
 });
 
@@ -74,7 +69,7 @@ describe("parseDate", () => {
 
 describe("parseCsv", () => {
   it("combines_inflow_and_outflow", () => {
-    const f = format({ columns: { date: 0, description: 1, inflow: 2, outflow: 3 } });
+    const f = reading({ columns: { date: 0, description: 1, inflow: 2, outflow: 3 } });
     const p = parseCsv(
       { header: ["Data", "Desc", "Crédito", "Débito"], preamble: 0, rows: [
         ["01/10/2026", "SALARIO", "5,00", ""],
@@ -87,14 +82,14 @@ describe("parseCsv", () => {
   });
 
   it("invert_sign_flips_card_purchases", () => {
-    const p = parseCsv(table([["01/10/2026", "LOJA", "50.00"], ["02/10/2026", "PAGAMENTO", "-80.00"]]), format({ invertSign: true }));
+    const p = parseCsv(table([["01/10/2026", "LOJA", "50.00"], ["02/10/2026", "PAGAMENTO", "-80.00"]]), reading({ invertSign: true }));
     expect(p.transactions.map((t) => t.amount)).toEqual(["-50.00", "80.00"]);
   });
 
   it("footer_rows_are_skipped", () => {
     const p = parseCsv(
       table([["01/10/2026", "PIX", "-10,00"], ["", "Saldo final", "1.000,00"], ["02/10/2026", "X", "abc"]], 2),
-      format(),
+      reading(),
     );
     expect(p.transactions).toHaveLength(1);
     // preamble 2 + header line + 1-based row index
@@ -104,18 +99,18 @@ describe("parseCsv", () => {
     ]);
   });
 
-  it("all_rows_failing_throws_mapping_error", () => {
-    const run = () => parseCsv(table([["x", "PIX", "-10,00"], ["y", "TED", "5,00"]]), format());
-    expect(run).toThrow(CsvMappingError);
+  it("all_rows_failing_says_which_column_is_unreadable", () => {
+    const run = () => parseCsv(table([["x", "PIX", "-10,00"], ["y", "TED", "5,00"]]), reading());
+    expect(run).toThrow(CsvUnreadableError);
     try {
       run();
     } catch (e) {
-      expect((e as CsvMappingError).column).toBe("date");
+      expect((e as CsvUnreadableError).column).toBe("date");
     }
   });
 
   it("summary_matches_transactions", () => {
-    const p = parseCsv(table([["02/10/2026", "A", "100,00"], ["01/10/2026", "B", "-30,00"]]), format());
+    const p = parseCsv(table([["02/10/2026", "A", "100,00"], ["01/10/2026", "B", "-30,00"]]), reading());
     expect(p.summary).toEqual({
       totalIn: "100.00",
       totalOut: "30.00",
@@ -125,21 +120,21 @@ describe("parseCsv", () => {
     });
   });
 
-  it("account_comes_from_format", () => {
-    const p = parseCsv(table([["01/10/2026", "  PIX   JOAO ", "1,00"]]), format({ kind: "credit_card" }));
+  it("account_comes_from_the_reading", () => {
+    const p = parseCsv(table([["01/10/2026", "  PIX   JOAO ", "1,00"]]), reading({ kind: "credit_card" }));
     expect(p.account).toMatchObject({ bank: "meubanco", type: "credit_card", displayName: "Meu banco", ofxAcctid: null });
     expect(p.transactions[0]).toMatchObject({ description: "PIX JOAO", fitid: null });
   });
 
   it("bank_id_column_becomes_fitid", () => {
-    const f = format({ columns: { date: 0, description: 1, amount: 2, bankId: 3 } });
+    const f = reading({ columns: { date: 0, description: 1, amount: 2, bankId: 3 } });
     const p = parseCsv({ header: ["Data", "D", "V", "Id"], preamble: 0, rows: [["01/10/2026", "PIX", "1,00", "abc-1"]] }, f);
     expect(p.transactions[0].fitid).toBe("abc-1");
   });
 
   // Reading only the other side would turn this purchase into income.
   it("split_columns_with_an_unreadable_side_skip_the_row", () => {
-    const f = { ...format(), columns: { date: 0, description: 1, inflow: 2, outflow: 3 }, decimal: "." as const };
+    const f = { ...reading(), columns: { date: 0, description: 1, inflow: 2, outflow: 3 }, decimal: "." as const };
     const p = parseCsv(
       { header: ["Data", "Desc", "Entrada", "Saída"], preamble: 0, rows: [
         ["01/10/2026", "A", "5.00", "10,50"],
@@ -153,7 +148,7 @@ describe("parseCsv", () => {
   });
 
   it("split_columns_ignore_zero_and_dash", () => {
-    const f = format({ columns: { date: 0, description: 1, inflow: 2, outflow: 3 } });
+    const f = reading({ columns: { date: 0, description: 1, inflow: 2, outflow: 3 } });
     const p = parseCsv(
       { header: ["Data", "Desc", "Crédito", "Débito"], preamble: 0, rows: [
         ["01/10/2026", "A", "0,00", "50,00"],

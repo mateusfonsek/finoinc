@@ -8,9 +8,9 @@ import {
   defaultPick,
   ensureAccount,
   isTaken,
+  recordBank,
   recordsNumber,
   NEW_ACCOUNT,
-  rememberAccount,
   resolveAccount,
   separateAccount,
 } from "./account";
@@ -45,107 +45,84 @@ const interCard = acc(5, { name: "My Inter", bank: "inter", kind: "credit_card" 
 const nubankCard = acc(6, { name: "Nubank", bank: "nubank", kind: "credit_card" });
 const oldCard = acc(7, { name: "Old card", kind: "credit_card" });
 
-const deps = (accounts: Account[], remembered: number | null = null) => ({
-  listAccounts: vi.fn(async () => accounts),
-  getFormatAccount: vi.fn(async () => remembered),
-});
-
 beforeEach(() => locale.set("pt-BR"));
 
 describe("resolveAccount for a CSV of a known bank", () => {
-  const csv = (accounts: Account[], remembered: number | null = null, parsed = stmt()) =>
-    resolveAccount(parsed, "inter-card", deps(accounts, remembered));
+  const csv = (accounts: Account[], parsed = stmt()) => resolveAccount(parsed, accounts, true);
 
-  it("the_only_account_of_that_bank_and_kind_is_used", async () => {
-    expect(await csv([nubankCard, interCard])).toEqual({ account: interCard });
+  it("the_only_account_of_that_bank_and_kind_is_used", () => {
+    expect(csv([nubankCard, interCard])).toEqual({ account: interCard });
   });
 
-  it("with_none_an_account_is_proposed", async () => {
+  it("with_none_an_account_is_proposed", () => {
     const interChecking = acc(1, { bank: "inter" });
-    expect(await csv([interChecking, nubankCard])).toEqual({
+    expect(csv([interChecking, nubankCard])).toEqual({
       create: { name: "Inter · cartão", bank: "inter", ofx_acctid: null, kind: "credit_card" },
     });
   });
 
   it("the_proposed_name_says_the_kind_in_the_interface_language", async () => {
-    const name = async (type: "checking" | "credit_card") => {
-      const r = await csv([], null, stmt({ type }));
+    const name = (type: "checking" | "credit_card") => {
+      const r = csv([], stmt({ type }));
       return "create" in r ? r.create.name : null;
     };
-    expect(await name("checking")).toBe("Inter · conta");
+    expect(name("checking")).toBe("Inter · conta");
     await locale.set("en-US");
-    expect(await name("checking")).toBe("Inter · account");
-    expect(await name("credit_card")).toBe("Inter · card");
+    expect(name("checking")).toBe("Inter · account");
+    expect(name("credit_card")).toBe("Inter · card");
   });
 
   // Account names tell accounts apart, so the new one can't look like another.
-  it("a_taken_name_gets_a_number", async () => {
+  it("a_taken_name_gets_a_number", () => {
     const taken = [acc(1, { name: "inter · Cartão", bank: "nubank" }), acc(2, { name: "Inter · cartão 2", bank: "nubank" })];
-    expect(await csv(taken)).toMatchObject({ create: { name: "Inter · cartão 3" } });
+    expect(csv(taken)).toMatchObject({ create: { name: "Inter · cartão 3" } });
   });
 
-  it("with_several_it_asks", async () => {
-    const second = { ...interCard, id: 8 };
-    expect(await csv([interCard, second])).toEqual({ ask: { initial: null } });
-    expect(await csv([interCard, second], 8)).toEqual({ ask: { initial: 8 } });
+  it("with_several_it_asks", () => {
+    expect(csv([interCard, { ...interCard, id: 8 }])).toEqual({ ask: true });
   });
 
-  // It may be this very account, created before banks were recognized.
-  it("an_account_of_that_kind_with_no_known_bank_makes_it_ask", async () => {
-    expect(await csv([oldCard])).toEqual({ ask: { initial: null } });
-    expect(await csv([interCard, oldCard])).toEqual({ ask: { initial: null } });
-    expect(await csv([interCard, oldCard], interCard.id)).toEqual({ ask: { initial: interCard.id } });
-    expect(await csv([interCard, acc(9)])).toEqual({ account: interCard });
+  // It may be this very account, created before banks were recognized or by a
+  // layout mapped by hand.
+  it("an_account_of_that_kind_with_no_known_bank_makes_it_ask", () => {
+    expect(csv([oldCard])).toEqual({ ask: true });
+    expect(csv([interCard, oldCard])).toEqual({ ask: true });
+    expect(csv([interCard, acc(9)])).toEqual({ account: interCard });
   });
 
-  it("asks_when_the_user_last_chose_an_account_that_does_not_match", async () => {
-    expect(await csv([interCard, nubankCard], nubankCard.id)).toEqual({ ask: { initial: nubankCard.id } });
-    expect(await csv([nubankCard], nubankCard.id)).toEqual({ ask: { initial: nubankCard.id } });
-    expect(await csv([interCard], 77)).toEqual({ account: interCard });
-  });
-});
-
-describe("resolveAccount for a CSV mapped by hand", () => {
-  const mapped = (accounts: Account[], remembered: number | null) =>
-    resolveAccount(stmt({ bank: "unknown" }), "a-uuid", deps(accounts, remembered));
-
-  it("goes_to_the_remembered_account", async () => {
-    expect(await mapped([interCard, oldCard], 7)).toEqual({ account: oldCard });
-  });
-
-  it("asks_the_first_time_or_when_the_account_is_gone", async () => {
-    expect(await mapped([interCard], null)).toEqual({ ask: { initial: null } });
-    expect(await mapped([], null)).toEqual({ ask: { initial: null } });
-    expect(await mapped([interCard], 77)).toEqual({ ask: { initial: null } });
+  // Mapping a card bill by hand said "checking account" unless changed. A new
+  // account would hold its rows a second time, with no warning.
+  it("before_a_new_account_it_asks_about_one_mapped_by_hand_as_another_kind", () => {
+    expect(csv([acc(9)])).toEqual({ ask: true });
+    expect(csv([acc(9), nubankCard])).toEqual({ ask: true });
+    expect(csv([acc(9, { ofx_acctid: "123" })])).toHaveProperty("create");
   });
 });
 
 describe("resolveAccount for an OFX", () => {
   const ofx = stmt({ ofxAcctid: "123", displayName: "Inter · conta 123", type: "checking" });
   const created = { create: { name: "Inter · conta 123", bank: "inter", ofx_acctid: "123", kind: "checking" } };
-  const resolve = (accounts: Account[], parsed = ofx) => resolveAccount(parsed, undefined, deps(accounts));
+  const resolve = (accounts: Account[], parsed = ofx) => resolveAccount(parsed, accounts, false);
   const fromCsv = acc(1, { bank: "inter" });
 
-  it("uses_the_account_with_its_number", async () => {
+  it("uses_the_account_with_its_number", () => {
     const mine = acc(3, { ofx_acctid: "123" });
-    const d = deps([fromCsv, mine]);
-    expect(await resolveAccount(ofx, undefined, d)).toEqual({ account: mine });
-    expect(d.getFormatAccount).not.toHaveBeenCalled();
+    expect(resolve([fromCsv, mine])).toEqual({ account: mine });
   });
 
-  it("asks_about_an_account_of_its_bank_and_kind_with_no_number", async () => {
+  it("asks_about_an_account_of_its_bank_and_kind_with_no_number", () => {
     const second = acc(2, { bank: "inter" });
-    expect(await resolve([interCard, fromCsv, second])).toEqual({ askSame: [fromCsv, second] });
+    expect(resolve([interCard, fromCsv, second])).toEqual({ askSame: [fromCsv, second] });
   });
 
   // A CSV mapped by hand made it, and nothing says which bank that was.
-  it("an_account_with_no_known_bank_may_be_the_same_one", async () => {
+  it("an_account_with_no_known_bank_may_be_the_same_one", () => {
     const unknown = acc(4);
-    expect(await resolve([unknown])).toEqual({ askSame: [unknown] });
-    expect(await resolve([fromCsv, unknown], stmt({ ...ofx.account, bank: "unknown" }))).toEqual({ askSame: [unknown] });
+    expect(resolve([unknown])).toEqual({ askSame: [unknown] });
+    expect(resolve([fromCsv, unknown], stmt({ ...ofx.account, bank: "unknown" }))).toEqual({ askSame: [unknown] });
   });
 
-  it("goes_on_without_asking_otherwise", async () => {
+  it("goes_on_without_asking_otherwise", () => {
     const others = [
       interCard,
       acc(6, { bank: "nubank" }),
@@ -153,29 +130,25 @@ describe("resolveAccount for an OFX", () => {
       acc(8, { ofx_acctid: "888" }),
       oldCard,
     ];
-    expect(await resolve([])).toEqual(created);
-    expect(await resolve(others)).toEqual(created);
+    expect(resolve([])).toEqual(created);
+    expect(resolve(others)).toEqual(created);
   });
 
   // With no number to record, the answer could not be kept.
-  it("a_file_that_names_no_account_does_not_ask", async () => {
-    expect(await resolve([fromCsv], stmt({ ...ofx.account, ofxAcctid: null }))).toHaveProperty("create");
+  it("a_file_that_names_no_account_does_not_ask", () => {
+    expect(resolve([fromCsv], stmt({ ...ofx.account, ofxAcctid: null }))).toHaveProperty("create");
   });
 });
 
 describe("the account picker", () => {
   it("starts_on_the_initial_account", () => {
-    expect(defaultPick([interCard, nubankCard], "inter", nubankCard.id)).toBe(nubankCard.id);
-    expect(defaultPick([interCard], "inter", NEW_ACCOUNT)).toBe(NEW_ACCOUNT);
+    expect(defaultPick([interCard, nubankCard], nubankCard.id)).toBe(nubankCard.id);
+    expect(defaultPick([interCard], NEW_ACCOUNT)).toBe(NEW_ACCOUNT);
   });
 
   // One click on a preselected account would put the statement in it for good.
-  it("starts_on_nothing_when_a_known_bank_is_in_doubt", () => {
-    expect(defaultPick([interCard, oldCard], "inter", null)).toBe(null);
-  });
-
-  it("starts_on_a_new_account_when_the_bank_is_unknown", () => {
-    expect(defaultPick([interCard], null, null)).toBe(NEW_ACCOUNT);
+  it("starts_on_nothing_when_the_account_is_in_doubt", () => {
+    expect(defaultPick([interCard, oldCard], null)).toBe(null);
   });
 
   it("knows_a_taken_name", () => {
@@ -188,7 +161,6 @@ describe("the account picker", () => {
     expect(chosenTarget({ newName: "Card" }, [interCard], stmt())).toEqual({
       create: { name: "Card", bank: "inter", ofx_acctid: null, kind: "credit_card" },
     });
-    expect(chosenTarget({ newName: "Card" }, [], stmt({ bank: "unknown" }))).toMatchObject({ create: { bank: null } });
   });
 });
 
@@ -197,7 +169,6 @@ describe("importing into the account", () => {
     fillAccountNumber: vi.fn(async (id: number, number: string) => acc(id, { ofx_acctid: number })),
     createOrGetAccount: vi.fn(async (n: NewAccount) => acc(9, { ...n, kind: n.kind ?? "checking" })),
     fillAccountBank: vi.fn(async () => {}),
-    setFormatAccount: vi.fn(async () => {}),
   });
 
   it("creates_the_proposed_account", async () => {
@@ -223,36 +194,28 @@ describe("importing into the account", () => {
     });
   });
 
-  it("remembers_the_choice_and_fills_in_the_bank", async () => {
+  it("fills_in_the_bank_of_an_account_that_had_none", async () => {
     const d = writes();
-    await rememberAccount(oldCard, stmt(), "inter-card", d);
-    expect(d.setFormatAccount).toHaveBeenCalledWith("inter-card", 7);
+    await recordBank(oldCard, stmt(), d);
     expect(d.fillAccountBank).toHaveBeenCalledWith(7, "inter");
   });
 
-  it("never_touches_a_known_bank_or_fills_in_an_unknown_one", async () => {
+  it("never_touches_a_known_bank_or_an_account_of_another_kind", async () => {
     const d = writes();
-    await rememberAccount(nubankCard, stmt(), "inter-card", d);
-    await rememberAccount(oldCard, stmt({ bank: "unknown" }), "a-uuid", d);
+    await recordBank(nubankCard, stmt(), d);
+    // Of another kind: with a bank it would no longer be asked about.
+    await recordBank(acc(9), stmt(), d);
     expect(d.fillAccountBank).not.toHaveBeenCalled();
-    expect(d.setFormatAccount).toHaveBeenCalledTimes(2);
   });
 
+  // The account of a layout mapped by hand has no known bank.
   it("the_next_csv_after_a_choice_does_not_ask", async () => {
     const accounts = [{ ...oldCard }];
-    let remembered: number | null = null;
-    const store = {
-      fillAccountNumber: async () => { throw new Error("no number to record"); },
-      listAccounts: async () => accounts,
-      getFormatAccount: async () => remembered,
-      createOrGetAccount: async () => { throw new Error("no account to create"); },
-      fillAccountBank: async (id: number, bank: string) => { accounts.find((a) => a.id === id)!.bank = bank; },
-      setFormatAccount: async (_: string, id: number) => { remembered = id; },
-    };
-    expect(await resolveAccount(stmt(), "inter-card", store)).toHaveProperty("ask");
+    const fillAccountBank = async (id: number, bank: string) => { accounts.find((a) => a.id === id)!.bank = bank; };
+    expect(resolveAccount(stmt(), accounts, true)).toEqual({ ask: true });
     const target = chosenTarget({ accountId: 7 }, accounts, stmt()) as AccountTarget;
-    await rememberAccount(await ensureAccount(target, stmt(), store), stmt(), "inter-card", store);
-    expect(await resolveAccount(stmt(), "inter-card", store)).toHaveProperty("account.id", 7);
+    await recordBank(await ensureAccount(target, stmt(), writes()), stmt(), { fillAccountBank });
+    expect(resolveAccount(stmt(), accounts, true)).toHaveProperty("account.id", 7);
   });
 
   describe("an OFX that follows a CSV", () => {
@@ -262,7 +225,6 @@ describe("importing into the account", () => {
     const store = (accounts: Account[]) => ({
       accounts,
       listAccounts: async () => accounts.map((a) => ({ ...a })),
-      getFormatAccount: async () => null,
       createOrGetAccount: async (n: NewAccount) => {
         let found = accounts.find((a) => a.ofx_acctid === n.ofx_acctid);
         if (!found) accounts.push((found = acc(accounts.length + 1, { ...n, kind: n.kind ?? "checking" })));
@@ -278,7 +240,7 @@ describe("importing into the account", () => {
 
     it("yes_records_the_number_on_import_and_does_not_ask_again", async () => {
       const db = store([acc(1, { name: "My Inter" })]);
-      expect(await resolveAccount(parsed, undefined, db)).toHaveProperty("askSame");
+      expect(resolveAccount(parsed, await db.listAccounts(), false)).toHaveProperty("askSame");
       const target = chosenTarget({ accountId: 1 }, await db.listAccounts(), parsed) as AccountTarget;
       expect(recordsNumber(target, parsed)).toBe(true);
       expect(db.accounts[0].ofx_acctid).toBe(null);
@@ -286,7 +248,7 @@ describe("importing into the account", () => {
       const account = await ensureAccount(target, parsed, db);
       expect(account).toMatchObject({ id: 1, name: "My Inter", bank: "inter", ofx_acctid: "123", kind: "checking" });
       expect(db.accounts).toHaveLength(1);
-      const next = (await resolveAccount(parsed, undefined, db)) as AccountTarget;
+      const next = (resolveAccount(parsed, await db.listAccounts(), false)) as AccountTarget;
       expect(next).toHaveProperty("account.id", 1);
       expect(recordsNumber(next, parsed)).toBe(false);
     });
@@ -296,15 +258,15 @@ describe("importing into the account", () => {
       const target = separateAccount(parsed);
       expect(recordsNumber(target, parsed)).toBe(false);
       // Cancelled here: nothing was written, so the answer is not kept.
-      expect(await resolveAccount(parsed, undefined, db)).toHaveProperty("askSame");
+      expect(resolveAccount(parsed, await db.listAccounts(), false)).toHaveProperty("askSame");
 
       await ensureAccount(target, parsed, db);
       expect(db.accounts).toHaveLength(2);
       expect(db.accounts[0].ofx_acctid).toBe(null);
-      expect(await resolveAccount(parsed, undefined, db)).toHaveProperty("account.id", 2);
+      expect(resolveAccount(parsed, await db.listAccounts(), false)).toHaveProperty("account.id", 2);
       // Another account of the same bank is another question.
       const other = stmt({ ...parsed.account, ofxAcctid: "456" });
-      expect(await resolveAccount(other, undefined, db)).toEqual({ askSame: [db.accounts[0]] });
+      expect(resolveAccount(other, await db.listAccounts(), false)).toEqual({ askSame: [db.accounts[0]] });
     });
   });
 });

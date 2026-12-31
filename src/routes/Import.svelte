@@ -23,24 +23,20 @@
   import { listCategories } from "$lib/api/categories";
   import { changeRuleCategory, createRule, deleteRuleWithCleanup, updateRule } from "$lib/api/rules";
   import type { ParsedStatement } from "$lib/statement/types";
-  import { takeStashed, STASHED_EVENT } from "$lib/ofx/open";
+  import { stash, stashedCount, takeStashed, STASHED_EVENT } from "$lib/ofx/open";
   import { activity } from "$lib/stores/activity.svelte";
   import { watch, type Discovery } from "$lib/stores/watch.svelte";
-  import { loadStatement, loadStatementFromPath, type LoadResult } from "$lib/statement/load";
-  import { getFormatAccount, listCsvFormats, saveCsvFormat, setFormatAccount } from "$lib/api/csvFormats";
-  import { draftToFormat, type MappingDraft } from "$lib/csv/mapping";
-  import type { CsvTable } from "$lib/csv/read";
-  import type { CsvFormat } from "$lib/csv/formats";
-  import CsvMapping from "$lib/components/import/CsvMapping.svelte";
+  import { loadStatementFromPath, type LoadResult, type RefusedCsv as Refused } from "$lib/statement/load";
+  import type { Layout } from "$lib/csv/layouts";
+  import RefusedCsv from "$lib/components/import/RefusedCsv.svelte";
   import {
     type AccountChoice,
     type AccountTarget,
     chosenTarget,
     ensureAccount,
-    knownBank,
     NEW_ACCOUNT,
+    recordBank,
     recordsNumber,
-    rememberAccount,
     resolveAccount,
     separateAccount,
     suggestedName,
@@ -62,8 +58,8 @@
   type PendingImport = {
     file: File;
     parsed: ParsedStatement;
-    /** The CSV format it was read with; absent for OFX. */
-    formatId?: string;
+    /** The layout a CSV was read with; absent for OFX. */
+    layout?: Layout;
   };
 
   let pending = $state<PendingImport | null>(null);
@@ -89,12 +85,15 @@
   /** Set while an OFX waits for the user to say whether it is from one of them. */
   let askSame = $state(false);
   let accounts = $state<Account[]>([]);
-  /** A CSV whose layout no format knows, waiting on the mapping screen. */
-  let mapping = $state<{ file: File; table: CsvTable; seed?: CsvFormat } | null>(null);
+  /** The last file, when it was a CSV Finoinc can't read. It asks for nothing:
+   *  whatever comes next takes its place. */
+  let refused = $state.raw<Refused | null>(null);
+  /** Files opened together with this one, still waiting behind its message. */
+  let waiting = $state(0);
   /** The account is not settled: nothing can be imported yet. */
   let asking = $derived(askSame || askAccount !== null);
   /** Only an account that was in doubt: any other OFX names its own. */
-  let canChangeAccount = $derived(!asking && (!!pending?.formatId || maybeSame.length > 0));
+  let canChangeAccount = $derived(!asking && (!!pending?.layout || maybeSame.length > 0));
   /** What importing no row at all is still worth doing for: keeping the answer
    *  about an OFX. Until it is saved, every file of that account asks again. */
   let keepAnswer = $derived.by(() => {
@@ -122,7 +121,7 @@
 
   // The toast never interrupts someone already reviewing a statement.
   $effect(() => {
-    watch.suppressToast = pending !== null || mapping !== null;
+    watch.suppressToast = pending !== null;
     return () => (watch.suppressToast = false);
   });
 
@@ -137,16 +136,18 @@
    *  review — that one is finished or cancelled first, then `reset` calls in.
    *  A finished import's result screen gives way right away. */
   function serveStashed() {
-    if (busy || mapping || (pending && !importResult) || moreAccounts.length > 0) return;
+    waiting = stashedCount();
+    if (busy || (pending && !importResult) || moreAccounts.length > 0) return;
     if (importResult) return reset();
-    const stash = takeStashed();
-    if (!stash) return;
-    if ("error" in stash) {
-      error = stash.error;
+    const next = takeStashed();
+    waiting = stashedCount();
+    if (!next) return;
+    if ("error" in next) {
+      onerror(next.error);
       return;
     }
-    watchHash = stash.watchHash;
-    void accept(stash);
+    watchHash = next.watchHash;
+    void accept(next);
   }
 
   // "Review" in the toast only asks; this screen opens. That covers both a
@@ -163,14 +164,11 @@
     busy = true;
     busyMsg = t("import.preparing");
     try {
-      const r = await resolveAccount(parsed, pending?.formatId, {
-        getFormatAccount,
-        listAccounts,
-      });
+      accounts = await listAccounts();
+      const r = resolveAccount(parsed, accounts, !!pending?.layout);
       if ("ask" in r || "askSame" in r) {
         if ("ask" in r) {
-          accounts = await listAccounts();
-          askAccount = r.ask;
+          askAccount = { initial: null };
         } else {
           maybeSame = r.askSame;
           askSame = true;
@@ -198,7 +196,7 @@
       .filter((t): t is typeof t & { fitid: string } => !!t.fitid)
       .map((t) => ({ ofx_fitid: t.fitid, date: t.date, amount: t.amount }));
     const existing = id === null ? new Set<string>() : await checkExistingTxKeys(id, candidates);
-    const probableKeys = id === null ? new Set<string>() : await probableDuplicateKeys(id, candidates, !!pending?.formatId);
+    const probableKeys = id === null ? new Set<string>() : await probableDuplicateKeys(id, candidates, !!pending?.layout);
     // Only now, all at once: were a check to fail, an account whose duplicates
     // are unknown could be imported into.
     target = chosen;
@@ -259,11 +257,16 @@
   async function accept(result: LoadResult): Promise<void> {
     // An earlier file's error would read as this one's.
     error = null;
-    if (result.kind === "needs_mapping") {
-      mapping = { file: result.file, table: result.table, seed: result.seed };
+    if (result.kind === "refused_csv") {
+      refused = result;
+      // Out of this round, as any file that didn't open. The hash goes too: the
+      // OFX dropped next is another file.
+      if (watchHash) watch.skip(watchHash);
+      watchHash = undefined;
       return;
     }
-    pending = { file: result.file, parsed: result.parsed, formatId: result.formatId };
+    refused = null;
+    pending = { file: result.file, parsed: result.parsed, layout: result.layout };
     moreAccounts = result.more ?? [];
     fileImported = false;
     await prepareImport(result.parsed);
@@ -291,35 +294,13 @@
     await prepareImport(next);
   }
 
-  /** The mapping becomes a saved format, and the file is read again with it —
-   *  the same path any later CSV in this layout takes. */
-  async function saveMapping(draft: MappingDraft) {
-    if (!mapping) return;
-    const { file, table, seed } = mapping;
-    busy = true;
-    error = null;
-    try {
-      const saved = await saveCsvFormat(draftToFormat(draft, table));
-      // Replacing a format that stopped working keeps the account it imported into.
-      if (seed && seed.id !== saved.id) {
-        const remembered = await getFormatAccount(seed.id);
-        if (remembered !== null) await setFormatAccount(saved.id, remembered);
-      }
-      const result = await loadStatement(file, await listCsvFormats());
-      mapping = null;
-      busy = false;
-      await accept(result);
-    } catch (e) {
-      error = e instanceof Error ? e.message : String(e);
-    } finally {
-      busy = false;
-    }
-  }
-
   function onloaded(result: LoadResult) {
-    void accept(result);
+    // Another statement was opened while this file was being read: it waits.
+    if (pending || busy) stash(result);
+    else void accept(result);
   }
   function onerror(msg: string) {
+    refused = null;
     error = msg;
   }
 
@@ -336,7 +317,7 @@
 
   async function confirmImport() {
     if (!pending || !target || busy) return;
-    const { parsed, formatId } = pending;
+    const { parsed, layout } = pending;
     let account: Account | null = null;
     busy = true;
     error = null;
@@ -348,12 +329,12 @@
       target = { account };
       // And it is settled: the answer can't be changed after a failed insert.
       maybeSame = [];
-      importResult = await insertTransactions(account.id, toInsert, !!formatId);
+      importResult = await insertTransactions(account.id, toInsert, !!layout);
       fileImported = true;
-      if (formatId) {
-        // The rows are in: failing to remember only means asking again.
-        await rememberAccount(account, parsed, formatId, { fillAccountBank, setFormatAccount }).catch((e) => {
-          console.error("could not remember the account", e);
+      if (layout) {
+        // The rows are in: failing to record it only means asking again.
+        await recordBank(account, parsed, { fillAccountBank }).catch((e) => {
+          console.error("could not record the account's bank", e);
         });
       }
       // The file leaves the queue only with its last account.
@@ -490,7 +471,7 @@
     askAccount = null;
     maybeSame = [];
     askSame = false;
-    mapping = null;
+    refused = null;
     probable = new Set();
     selected = new Set();
     duplicateKeys = new Set();
@@ -530,12 +511,12 @@
       // moved, deleted, or an iCloud placeholder evicted after the scan) the
       // error landed with `pending` already null — the screen fell back to an
       // empty dropzone with no explanation.
-      const loaded = await loadStatementFromPath(next.path, await listCsvFormats());
+      const loaded = await loadStatementFromPath(next.path);
       reset();
       watchHash = next.hash;
       await accept(loaded);
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e);
+      onerror(e instanceof Error ? e.message : String(e));
       // Takes the file out of the queue so it cannot block `discoveries[0]`;
       // otherwise every "next statement" click would hit it again and the ones
       // behind would never surface. *How* it leaves depends on the failure:
@@ -551,41 +532,34 @@
 
 <Page title={t("nav.import")}>
   {#snippet toolbar()}
-    {#if pending}
+    {const file = $derived((pending ?? refused)?.file)}
+    {#if file}
       <span class="chip text-fg-muted max-w-[280px]">
         <Icon name="fileText" size={12} />
-        <span class="truncate">{pending.file.name}</span>
+        <span class="truncate">{file.name}</span>
       </span>
     {/if}
   {/snippet}
 
-  {#if mapping}
-    <div class="flex flex-col gap-3 pt-2">
-      {#if error}
-        <ErrorNote message={error} />
-      {/if}
-      <CsvMapping
-        table={mapping.table}
-        fileName={mapping.file.name}
-        seed={mapping.seed}
-        {busy}
-        onsave={saveMapping}
-        oncancel={() => {
-          // A full reset: a later drop must not inherit this file's watched-folder
-          // hash, and anything queued meanwhile is served now.
-          error = null;
-          reset();
-        }}
-      />
-    </div>
-  {:else if !pending}
+  {#if !pending}
     <!-- A target has the size of a target: stretched across the full page it
          stops looking like an object and becomes an empty band. -->
     <div class="w-full max-w-xl mx-auto flex flex-col gap-4 pt-4">
       {#if error}
         <ErrorNote message={error} />
       {/if}
+      {#if refused}
+        <!-- Each file starts with its request closed. -->
+        {#key refused}
+          <RefusedCsv {refused} />
+        {/key}
+      {/if}
       <DropZone {onloaded} {onerror} />
+      {#if waiting > 0}
+        <Button variant="outline" class="self-center" onclick={serveStashed} disabled={busy}>
+          {t("import.next_file", { n: waiting })}
+        </Button>
+      {/if}
     </div>
   {:else if importResult}
     <!-- ============ After the import ============ -->
@@ -776,7 +750,6 @@
           <AccountPicker
             {accounts}
             kind={p.account.type}
-            bank={knownBank(p)}
             initial={askAccount.initial}
             suggestedName={target && "create" in target ? targetName(target) : suggestedName(p, accounts)}
             {busy}

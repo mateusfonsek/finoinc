@@ -3,7 +3,7 @@ import type { LayoutData } from "$lib/csv/layouts";
 /** What every entry of `layouts` in a `bank.json` says: which statement it is,
  *  and how we know what it looks like. */
 export type Evidence = {
-  /** Never changes: the account a CSV layout imports into is stored under it. */
+  /** Never changes: reports, issues and the published table name the layout by it. */
   id: string;
   kind: "checking" | "credit_card";
   status: "from public examples" | "confirmed";

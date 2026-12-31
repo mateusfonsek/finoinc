@@ -7,7 +7,7 @@
   import AboutDialog from "$lib/components/shell/AboutDialog.svelte";
   import ActivityCenter from "$lib/components/shell/ActivityCenter.svelte";
   import LanguageGate from "$lib/components/shell/LanguageGate.svelte";
-  import { openStatementPath } from "$lib/ofx/open";
+  import { openStatementPaths } from "$lib/ofx/open";
   import { takePendingOfx } from "$lib/api/files";
   import { locale, LOCALE_CHOSEN_KEY } from "$lib/i18n/locale.svelte";
   import { getAppSetting } from "$lib/api/watch";
@@ -66,8 +66,7 @@
   // "Open with Finoinc": drains the .ofx opened via Finder, loads them and hands
   // them to the Import screen through the same stash it already reads.
   async function handleOpenedOfx() {
-    const paths = await takePendingOfx();
-    for (const path of paths) await openStatementPath(path);
+    await openStatementPaths(await takePendingOfx());
   }
 
   const SHORTCUTS: Record<string, () => void> = {

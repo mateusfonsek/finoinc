@@ -13,7 +13,7 @@ describe("signatureOf", () => {
 });
 
 describe("LAYOUTS", () => {
-  // The account a layout imports into is stored under its id.
+  // Reports, issues and the published table name a layout by its id.
   it("ids_never_change", () => {
     const ids = LAYOUTS.map((l) => l.id);
     expect(ids).toEqual(expect.arrayContaining([

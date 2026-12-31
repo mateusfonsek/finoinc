@@ -109,7 +109,7 @@ One entry per header the bank uses, for one kind of account. Adding one needs no
 }
 ```
 
-- `id` starts with the bank's folder name. Never change it: the app remembers accounts by it.
+- `id` starts with the bank's folder name. Never change it: reports, issues and the published table name the layout by it.
 - `kind` is `checking` or `credit_card`.
 - `header` is every column name. It is what recognizes the file, wherever it is in it, ignoring order,
   case, accents and anything in parentheses. Lines above it are skipped.

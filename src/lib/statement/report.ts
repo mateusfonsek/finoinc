@@ -87,15 +87,14 @@ export async function statementFacts(loaded: LoadResult | LoadFailure): Promise<
   facts.encoding = file === "ofx" ? ofxEncoding(bytes) : csvEncoding(bytes);
   if (loaded.kind === "failed") return facts;
 
-  const id = loaded.kind === "parsed" ? loaded.formatId : loaded.seed?.id;
-  facts.layout = LAYOUTS.find((l) => l.id === id) ?? null;
+  facts.layout = loaded.layout ?? null;
   // The layout's own names: the file's may say more in parentheses.
   facts.columns = facts.layout?.header ?? null;
   if (loaded.kind === "parsed") {
     return { ...facts, result: "read", accounts: statementsOf(loaded).map((s) => accountFacts(s, facts.layout)) };
   }
   facts.rows = loaded.table.rows.length;
-  if (facts.layout) return { ...facts, result: "unreadable layout", unreadable: loaded.failed ?? null };
+  if (facts.layout) return { ...facts, result: "unreadable layout", unreadable: loaded.unreadable ?? null };
   const found = headerOf(loaded.table);
   return {
     ...facts,

@@ -49,7 +49,7 @@ export function isStatementName(name: string): boolean {
 export async function loadStatement(file: File, saved: CsvFormat[]): Promise<LoadResult> {
   if (/\.ofx$/i.test(file.name)) {
     const [parsed, ...more] = await Promise.all(
-      parseOfxAccounts(await decodeOfxFile(file)).map(withMissingFitids),
+      parseOfxAccounts(await decodeOfxFile(file)).map(withFitids),
     );
     // A web page saved as `.ofx`, an empty download.
     if (!parsed) throw new UnsupportedFileError();
@@ -77,12 +77,12 @@ export async function loadStatement(file: File, saved: CsvFormat[]): Promise<Loa
   return {
     kind: "parsed",
     file,
-    parsed: await withMissingFitids(parsed),
+    parsed: await withFitids(parsed),
     formatId: format.id,
   };
 }
 
-async function withMissingFitids(statement: ParsedStatement): Promise<ParsedStatement> {
+async function withFitids(statement: ParsedStatement): Promise<ParsedStatement> {
   return { ...statement, transactions: await withSyntheticFitids(statement.transactions) };
 }
 

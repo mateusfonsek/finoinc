@@ -400,6 +400,15 @@ CHARSET:1252
     expect((await rowsIn(f)).map((r) => r[0])).toEqual(["csv:d7ea76811707dda0#1", "csv:11d52d11c8b1dc6b#1"]);
   });
 
+  it("ofx_ignored_lines_without_an_id_do_not_count", async () => {
+    const f = withRows(
+      row("", "20260105", "-50", "SALDO DO DIA") + row("", "20260230", "-50", "AÇAÍ MODELO") +
+        row("", "20260105", "N/D", "AÇAÍ MODELO") + row("", "20260105", "-50", "AÇAÍ MODELO"),
+    );
+    expect((await rowsIn(f)).map((r) => r[0])).toEqual(["csv:d7ea76811707dda0#1"]);
+    expect((await ignoredIn(f))[0].map((s) => s.reason)).toEqual(["balance", "date", "amount"]);
+  });
+
   it("ofx_ids_from_the_bank_stay_the_same_beside_transactions_without_one", async () => {
     const withIds =
       row("a", "20260105", "-1.00") + row("a", "20260105", "-1.00") + row(" -2", "20260105", "-1.00") +

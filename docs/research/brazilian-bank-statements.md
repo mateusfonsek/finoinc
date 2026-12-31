@@ -38,6 +38,7 @@ Quirks a reader has to survive:
   `SALDO TOTAL DISPONÍVEL DIA`, `SALDO BLOQUEADO`, `SALDO TOTAL`, `SALDO FINAL`. Real transactions may
   start with the same word, as in `Saldo Aplic Aut Resgate` (Banco do Brasil).
 - One transaction id may repeat across distinct transactions.
+- Transactions may have no id at all, as in a C6 card statement in Bolsiq.
 
 ## CSV
 

@@ -34,6 +34,17 @@ async createOrGetAccount(input: NewAccount) : Promise<Result<Account, string>> {
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Records the bank of an account that had none. A known bank is never replaced.
+ */
+async fillAccountBank(accountId: number, bank: string) : Promise<Result<Account, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fill_account_bank", { accountId, bank }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async listCategories() : Promise<Result<Category[], string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("list_categories") };

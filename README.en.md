@@ -279,18 +279,21 @@ A language changes only the text. The currency, the rules and the banks belong t
 
 <br>
 
-## 🗺️ Other countries
+## 🗺️ Country support
 
-**Only Brazil comes ready today.** It is where I bank, so it is what I can check. But each country is a
-folder of its own, almost all of it JSON:
+Finoinc natively supports Brazil only. Currency, categories, classification rules and statement formats
+are kept apart from the code, in `countries/<code>/`, so other countries can be added.
 
-1. **Copy** `countries/BR/` to your country's folder, such as `countries/PT/`.
-2. **Adjust** the currency, the categories and the rules. What you don't know can stay empty.
-3. **Add the banks**, each with a made-up statement in the format it exports.
+**Current limitation:** the app does not offer country selection yet. It will be implemented along with
+the first contribution.
 
-The app still has no way to choose a country: that comes with the first one to arrive. So
-[open an issue](https://github.com/MateusFonseK/finoinc/issues) before you start, and follow the
-[steps](countries/README.md).
+**To add a country:**
+
+1. Open an [issue](https://github.com/MateusFonseK/finoinc/issues) with the country and the banks you plan to cover.
+2. Create `countries/<code>/` from `countries/BR/`, with the local currency, categories and rules.
+3. Include the banks, each with made-up statements that reproduce the original format.
+
+The full specification is in the [countries guide](countries/README.md).
 
 <br>
 

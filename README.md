@@ -277,18 +277,21 @@ O idioma só muda o texto. A moeda, as regras e os bancos são do país.
 
 <br>
 
-## 🗺️ Outros países
+## 🗺️ Suporte a países
 
-**Hoje só o Brasil vem pronto.** É onde eu tenho conta e consigo conferir se tudo funciona. Mas cada
-país é uma pasta separada, feita quase toda de JSON:
+O Finoinc tem suporte nativo apenas ao Brasil. Moeda, categorias, regras de classificação e formatos de
+extrato ficam separados do código, em `countries/<código>/`, o que permite adicionar outros países.
 
-1. **Copie** `countries/BR/` para a pasta do seu país, como `countries/PT/`.
-2. **Ajuste** a moeda, as categorias e as regras. O que você não souber pode ficar vazio.
-3. **Acrescente os bancos**, cada um com um extrato inventado no formato que ele exporta.
+**Limitação atual:** o app ainda não oferece a seleção de país. Ela será implementada junto com a
+primeira contribuição.
 
-Ainda falta no app a opção de escolher o país: ela entra junto com o primeiro que chegar. Por isso,
-[abra uma issue](https://github.com/MateusFonseK/finoinc/issues) antes de começar, e siga o
-[passo a passo](countries/README.md) (em inglês).
+**Para adicionar um país:**
+
+1. Abra uma [issue](https://github.com/MateusFonseK/finoinc/issues) informando o país e os bancos previstos.
+2. Crie `countries/<código>/` a partir de `countries/BR/`, com a moeda, as categorias e as regras locais.
+3. Inclua os bancos, cada um com extratos fictícios que reproduzam o formato original.
+
+A especificação completa está no [guia de países](countries/README.md) (em inglês).
 
 <br>
 

@@ -57,15 +57,11 @@ fn create_or_get(conn: &Connection, input: NewAccount) -> AppResult<Account> {
         let existing: Option<Account> = conn
             .query_row(&sql, params![acctid], row_to_account)
             .ok();
-        if let Some(mut account) = existing {
-            if account.bank.is_none() && input.bank.is_some() {
-                conn.execute(
-                    "UPDATE accounts SET bank = ?1 WHERE id = ?2",
-                    params![input.bank, account.id],
-                )?;
-                account.bank = input.bank;
-            }
-            return Ok(account);
+        if let Some(account) = existing {
+            return match input.bank {
+                Some(bank) => fill_bank(conn, account.id, &bank),
+                None => Ok(account),
+            };
         }
     }
 
@@ -73,8 +69,26 @@ fn create_or_get(conn: &Connection, input: NewAccount) -> AppResult<Account> {
         "INSERT INTO accounts (name, bank, ofx_acctid, kind) VALUES (?1, ?2, ?3, ?4)",
         params![input.name, input.bank, input.ofx_acctid, input.kind],
     )?;
-    let id = conn.last_insert_rowid();
+    find(conn, conn.last_insert_rowid())
+}
 
+/// Records the bank of an account that had none. A known bank is never replaced.
+#[tauri::command]
+#[specta::specta]
+pub fn fill_account_bank(db: State<'_, Db>, account_id: i64, bank: String) -> AppResult<Account> {
+    let conn = db.conn.lock().expect("db mutex poisoned");
+    fill_bank(&conn, account_id, &bank)
+}
+
+fn fill_bank(conn: &Connection, account_id: i64, bank: &str) -> AppResult<Account> {
+    conn.execute(
+        "UPDATE accounts SET bank = ?1 WHERE id = ?2 AND bank IS NULL",
+        params![bank, account_id],
+    )?;
+    find(conn, account_id)
+}
+
+fn find(conn: &Connection, id: i64) -> AppResult<Account> {
     let sql = format!("SELECT {SELECT_COLS} FROM accounts WHERE id = ?1");
     conn.query_row(&sql, params![id], row_to_account)
         .map_err(AppError::from)
@@ -190,6 +204,36 @@ mod tests {
                 .unwrap();
             assert_eq!(stored.as_deref(), Some("itau"));
         }
+    }
+
+    #[test]
+    fn an_account_with_no_bank_gets_the_one_its_csv_came_from() {
+        let conn = fresh_conn();
+        let id = create_account_raw(&conn, "My card", None, None, "credit_card");
+        let other = create_account_raw(&conn, "Other", None, None, "credit_card");
+
+        let filled = fill_bank(&conn, id, "inter").unwrap();
+
+        assert_eq!(filled.bank.as_deref(), Some("inter"));
+        assert_eq!(filled.name, "My card");
+        assert_eq!(filled.kind, "credit_card");
+        assert_eq!(find(&conn, other).unwrap().bank, None);
+    }
+
+    #[test]
+    fn filling_a_bank_never_replaces_one() {
+        let conn = fresh_conn();
+        let id = create_account_raw(&conn, "Nubank", Some("nubank"), None, "checking");
+
+        let kept = fill_bank(&conn, id, "inter").unwrap();
+
+        assert_eq!(kept.bank.as_deref(), Some("nubank"));
+        assert_eq!(find(&conn, id).unwrap().bank.as_deref(), Some("nubank"));
+    }
+
+    #[test]
+    fn filling_the_bank_of_a_missing_account_is_an_error() {
+        assert!(fill_bank(&fresh_conn(), 99, "inter").is_err());
     }
 
     #[test]

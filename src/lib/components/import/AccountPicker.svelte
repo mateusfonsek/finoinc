@@ -3,7 +3,7 @@
   import Icon from "$lib/components/ui/Icon.svelte";
   import { locale } from "$lib/i18n/locale.svelte";
   import type { Account } from "$lib/bindings";
-  import { defaultPick, NEW_ACCOUNT, type AccountChoice } from "$lib/import/account";
+  import { defaultPick, isTaken, NEW_ACCOUNT, type AccountChoice } from "$lib/import/account";
 
   const t = locale.t;
 
@@ -12,11 +12,11 @@
     accounts: Account[];
     /** The statement's account type; matching accounts are listed first. */
     kind: string;
-    /** The statement's bank, when the format names one. */
+    /** The statement's bank, when it is known. */
     bank: string | null;
-    /** Pre-selected account, when the user is changing a remembered one. */
+    /** Pre-selected account, or `NEW_ACCOUNT`; `null` when there is none. */
     initial: number | null;
-    /** Name suggested for a new account (the format's name). */
+    /** Name suggested for a new account. */
     suggestedName: string;
     busy?: boolean;
     onconfirm: (choice: AccountChoice) => void;
@@ -34,14 +34,15 @@
 
   const NEW = NEW_ACCOUNT;
   // svelte-ignore state_referenced_locally — props seed the initial pick only.
-  let picked = $state<number>(defaultPick(accounts, kind, bank, initial));
+  let picked = $state(defaultPick(accounts, bank, initial));
   // svelte-ignore state_referenced_locally
   let newName = $state(suggestedName);
 
-  let canConfirm = $derived(picked !== NEW || newName.trim() !== "");
+  let nameTaken = $derived(isTaken(newName, accounts));
+  let canConfirm = $derived(picked === NEW ? newName.trim() !== "" && !nameTaken : picked !== null);
 
   function confirm() {
-    if (!canConfirm || busy) return;
+    if (!canConfirm || busy || picked === null) return;
     onconfirm(picked === NEW ? { newName: newName.trim() } : { accountId: picked });
   }
 </script>
@@ -49,7 +50,7 @@
 <div class="card p-4 flex flex-col gap-3">
   <div class="flex flex-col gap-0.5">
     <h3 class="text-title3 font-semibold text-fg">{t("import.account_pick_title")}</h3>
-    <p class="text-sub text-fg-muted leading-relaxed">{t("import.account_pick_hint")}</p>
+    <p class="text-sub text-fg-muted leading-relaxed">{bank === null ? t("import.account_pick_hint") : t("import.account_pick_hint_bank")}</p>
   </div>
 
   <div role="radiogroup" aria-label={t("import.account_pick_title")} class="flex flex-col gap-1">
@@ -81,11 +82,15 @@
           bind:value={newName}
           placeholder={t("import.account_new_placeholder")}
           aria-label={t("import.account_new_placeholder")}
+          aria-invalid={nameTaken}
           autofocus
           onkeydown={(e) => e.key === "Enter" && confirm()}
         />
       {/if}
     </label>
+    {#if picked === NEW && nameTaken}
+      <p class="text-cap text-neg px-2.5" role="alert">{t("import.account_name_taken")}</p>
+    {/if}
   </div>
 
   <div class="flex justify-end gap-2">

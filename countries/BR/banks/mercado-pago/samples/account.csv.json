@@ -1,0 +1,15 @@
+{
+  "accounts": [
+    {
+      "bank": "mercado-pago",
+      "id": null,
+      "type": "checking",
+      "transactions": [
+        { "id": "900000000001", "date": "2026-03-02", "amount": "2500.00", "description": "Pix recebido Maria Modelo da Conceição" },
+        { "id": "900000000002", "date": "2026-03-03", "amount": "-20.50", "description": "Pagamento com QR Pix Padaria Modelo" },
+        { "id": "900000000003", "date": "2026-03-03", "amount": "1.42", "description": "Rendimentos" },
+        { "id": "900000000004", "date": "2026-03-10", "amount": "-1100.00", "description": "Pagamento Loja Modelo" }
+      ]
+    }
+  ]
+}

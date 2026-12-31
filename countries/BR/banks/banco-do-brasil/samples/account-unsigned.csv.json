@@ -1,0 +1,13 @@
+{
+  "accounts": [
+    {
+      "bank": "banco-do-brasil",
+      "id": null,
+      "type": "checking",
+      "transactions": [
+        { "id": "csv:5c015de655083a04#1", "date": "2026-03-30", "amount": "1180.00", "description": "Pix - Recebido - CLIENTE EXEMPLO" },
+        { "id": "csv:c9be081600d1a635#1", "date": "2026-03-30", "amount": "-900.00", "description": "Pix - Enviado - ALUGUEL MODELO" }
+      ]
+    }
+  ]
+}

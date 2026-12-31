@@ -546,6 +546,18 @@ CHARSET:1252
     `Extrato Conta Corrente\nConta ;1\nPeríodo ;x\nSaldo ;1,00\n\nData Lançamento;Histórico;Descrição;Valor;Saldo\n${rows.join("\n")}\n`;
   const interCard = (...rows: string[]) => `"Data","Lançamento","Categoria","Tipo","Valor"\n${rows.join("\n")}\n`;
 
+  const c6Account = (...rows: string[]) =>
+    `Extrato\n\nData Lançamento,Data Contábil,Título,Descrição,Entrada(R$),Saída(R$),Saldo do Dia(R$)\n${rows.join("\n")}\n`;
+  const c6Card = (...rows: string[]) =>
+    `Data de Compra;Nome no Cartão;Final do Cartão;Categoria;Descrição;Parcela;Valor (em US$);Cotação (em R$);Valor (em R$)\n${rows.join("\n")}\n`;
+  const bb = (...rows: string[]) =>
+    `"Data","Lançamento","Detalhes","N° documento","Valor","Tipo Lançamento"\n${rows.join("\n")}\n`;
+  const santander = (...rows: string[]) =>
+    `Extrato de conta corrente\nNome;P\nPeríodo do extrato;x\n\nLançamentos:\nData;Descrição;Valor;Saldo\n${rows.join("\n")}\n`;
+  const itau = (...rows: string[]) => `data;lançamento;ag./origem;valor (R$);saldos (R$)\n${rows.join("\n")}\n`;
+  const mercadoPago = (...rows: string[]) =>
+    `INITIAL_BALANCE;CREDITS;DEBITS;FINAL_BALANCE\n0,00;0,00;0,00;0,00\n\nRELEASE_DATE;TRANSACTION_TYPE;REFERENCE_ID;TRANSACTION_NET_AMOUNT;PARTIAL_BALANCE\n${rows.join("\n")}\n`;
+
   it.each<[string, string, string]>([
     ["nubank account purchase", "Data,Valor,Identificador,Descrição\n01/03/2026,-10.00,a,Compra\n", "-10.00"],
     ["nubank account deposit", "Data,Valor,Identificador,Descrição\n01/03/2026,10.00,a,Pix\n", "10.00"],
@@ -560,6 +572,20 @@ CHARSET:1252
     ["inter card payment, negative", interCard('"01/03/2026","PAGAMENTO ON LINE","OUTROS","Compra à vista","-R$ 10,00"'), "10.00"],
     ["inter card payment, positive", interCard('"01/03/2026","PAGAMENTO ON LINE","OUTROS","Compra à vista","R$ 10,00"'), "10.00"],
     ["inter card payment, other wording", interCard('"01/03/2026","Pagto  Débito Automático","OUTROS","Compra à vista","R$ 10,00"'), "10.00"],
+    ["c6 account purchase", c6Account("01/03/2026,01/03/2026,DEBITO DE CARTAO,LOJA,0.00,10.00,0.00"), "-10.00"],
+    ["c6 account deposit", c6Account("01/03/2026,01/03/2026,Pix recebido,MARIA,10.00,0.00,0.00"), "10.00"],
+    ["c6 card purchase", c6Card("01/03/2026;P;0;Loja;LOJA;Única;0;0;10.00"), "-10.00"],
+    ["c6 card purchase in dollars", c6Card("01/03/2026;P;0;Loja;LOJA;Única;2.00;5.00;10.00"), "-10.00"],
+    ["c6 card payment", c6Card('01/03/2026;P;0;-;"Inclusao de Pagamento    ";Única;0;0;-10.00'), "10.00"],
+    ["banco do brasil purchase", bb('"01/03/2026","Compra com Cartão","LOJA","1","-10,00","Saída"'), "-10.00"],
+    ["banco do brasil purchase, unsigned", bb('"01/03/2026","Compra com Cartão","LOJA","1","10,00","Saída"'), "-10.00"],
+    ["banco do brasil deposit", bb('"01/03/2026","Pix - Recebido","MARIA","1","10,00","Entrada"'), "10.00"],
+    ["santander purchase", santander('01/03/2026;"Pix enviado\nLoja";-10,00;0,00'), "-10.00"],
+    ["santander deposit", santander('01/03/2026;"Pix recebido\nMaria";10,00;0,00'), "10.00"],
+    ["itau purchase", itau("01/03/2026;RSHOP-LOJA-01/03;;-10,00;"), "-10.00"],
+    ["itau deposit", itau("01/03/2026;PIX TRANSF MARIA01/03;;10,00;"), "10.00"],
+    ["mercado pago purchase", mercadoPago("01-03-2026;Pagamento Loja;1;-10,00;0,00"), "-10.00"],
+    ["mercado pago deposit", mercadoPago("01-03-2026;Pix recebido Maria;1;10,00;0,00"), "10.00"],
     // A merchant whose name only starts like a payment is a purchase.
     ["inter card purchase at a payment company", interCard('"01/03/2026","PAGAMENTO ON LINE LOJA","OUTROS","Compra à vista","R$ 10,00"'), "-10.00"],
   ])("csv_sign_of_%s", async (_, content, amount) => {
@@ -601,6 +627,171 @@ CHARSET:1252
     };
     expect(await id("Parcela 3/12")).not.toBe(await id("Parcela 4/12"));
     expect(await id("Parcela 3/12")).toBe(await id("Parcela 3/12 da compra"));
+  });
+
+  /** The lines a CSV's review lists as ignored. */
+  async function csvIgnored(content: string) {
+    const r = await loadStatement(file("extrato.csv", content), []);
+    if (r.kind !== "parsed") throw new Error("expected a parsed statement");
+    return r.parsed.skipped;
+  }
+
+  it("csv_balance_lines_are_listed_with_what_the_bank_wrote", async () => {
+    const f = interAccount(
+      "01/03/2026;SALDO ANTERIOR;Saldo Anterior;1.500,00;1.500,00",
+      "02/03/2026;Pix enviado;Saldo Anterior Bar;-10,00;1.490,00",
+      "Saldo final;;;;1.490,00",
+    );
+    expect(await csvRows(f)).toEqual([["2026-03-02", "-10.00", "Pix enviado - Saldo Anterior Bar"]]);
+    expect(await csvIgnored(f)).toEqual([
+      { date: "2026-03-01", amount: "1500.00", description: "Saldo Anterior", reason: "balance" },
+      { date: "", amount: "", description: "Saldo final", reason: "balance" },
+    ]);
+  });
+
+  it("csv_with_only_balance_lines_is_a_valid_empty_statement", async () => {
+    expect(await csvRows(itau("01/03/2026;SALDO ANTERIOR;;;3,00"))).toEqual([]);
+    expect(await csvRows(itau("01/03/2026;SALDO ANTERIOR;;;3,00", "x;LOJA;;-1,00;"))).toBe("needs_mapping");
+  });
+
+  it("itau_future_transactions_are_never_imported", async () => {
+    const f = itau(
+      "01/03/2026;RSHOP-LOJA-01/03;;-10,00;",
+      "05/04/2026;LANÇAMENTO FUTURO;;-99,00;",
+      "02/03/2026;TAR EXEMPLO;;-5,00;",
+      "06/04/2026;LANÇAMENTO FUTURO - PIX;;-9,00;",
+      "lançamentos futuros 04/2026;;;;",
+      "10/04/2026;SISPAG SALÁRIO;;8.500,00;",
+    );
+    expect(await csvRows(f)).toEqual([["2026-03-01", "-10.00", "RSHOP-LOJA-01/03"], ["2026-03-02", "-5.00", "TAR EXEMPLO"]]);
+    expect(await csvIgnored(f)).toEqual([
+      { date: "2026-04-05", amount: "-99.00", description: "LANÇAMENTO FUTURO", reason: "future" },
+      { date: "2026-04-06", amount: "-9.00", description: "LANÇAMENTO FUTURO - PIX", reason: "future" },
+      { date: "", amount: "", description: "lançamentos futuros 04/2026", reason: "future" },
+      { date: "2026-04-10", amount: "8500.00", description: "SISPAG SALÁRIO", reason: "future" },
+    ]);
+  });
+
+  // The type says which way the money went, so without it a line could be
+  // anything: a balance worded in a new way would become income.
+  it.each([["10,00", ""], ["-10,00", "Entrada"], ["10,00", "Outro"]])(
+    "banco_do_brasil_%s_of_type_%j_is_refused",
+    async (amount, type) => {
+      const f = bb('"01/03/2026","Tarifa","","1","-5,00","Saída"', `"02/03/2026","Lançamento","","2","${amount}","${type}"`);
+      expect(await csvRows(f)).toHaveLength(1);
+      expect(await csvIgnored(f)).toEqual([{ line: 3, reason: "amount" }]);
+    },
+  );
+
+  it("c6_amounts_are_read_with_either_decimal_mark_and_never_guessed", async () => {
+    const amounts = async (written: string) => {
+      const rows = await csvRows(c6Account(`01/03/2026,01/03/2026,A,B,0.00,1.00,0.00`, `02/03/2026,02/03/2026,A,B,"0,00","${written}",0.00`));
+      return (rows as string[][])[1]?.[1] ?? null;
+    };
+    expect(await amounts("1234.56")).toBe("-1234.56");
+    expect(await amounts("1.234,56")).toBe("-1234.56");
+    expect(await amounts("1,234.56")).toBe("-1234.56");
+    expect(await amounts("23,8")).toBe("-23.80");
+    expect(await amounts("1234")).toBe("-1234.00");
+    // A thousand or one and a bit: nothing in the row says which.
+    expect(await amounts("1.234")).toBeNull();
+    expect(await amounts("1,234")).toBeNull();
+  });
+
+  it("c6_negative_money_in_is_refused_not_income", async () => {
+    const f = c6Account(
+      "01/03/2026,01/03/2026,A,B,-10.00,0.00,0.00",
+      "01/03/2026,01/03/2026,A,B,(10.00),0.00,0.00",
+      "02/03/2026,02/03/2026,A,B,5.00,0.00,0.00",
+    );
+    expect((await csvRows(f) as string[][]).map((r) => r[1])).toEqual(["5.00"]);
+    expect(await csvIgnored(f)).toEqual([{ line: 4, reason: "amount" }, { line: 5, reason: "amount" }]);
+    expect(await csvRows(itau("01/03/2026;LOJA;;(-10,00);"))).toBe("needs_mapping");
+  });
+
+  // An unquoted delimiter pushes every amount one column to the right.
+  it.each([
+    ["itau, one more", itau("01/03/2026;LOJA;;-5,00;", "02/03/2026;LOJA;FILIAL;1234;-87,30;")],
+    ["santander, one more", santander("01/03/2026;LOJA;-5,00;0,00", "02/03/2026;LOJA;10,00;-87,30;")],
+    ["c6, one less", c6Account("01/03/2026,01/03/2026,A,B,0.00,5.00,0.00", "02/03/2026,02/03/2026,LOJA,0.00,10.00,55.00")],
+  ])("csv_row_with_other_columns_than_the_header_is_refused_%s", async (_, f) => {
+    expect((await csvRows(f) as string[][]).map((r) => r[1])).toEqual(["-5.00"]);
+    expect((await csvIgnored(f)).map((s) => s.reason)).toEqual(["amount"]);
+  });
+
+  it("csv_rows_may_all_end_in_a_delimiter_the_header_lacks", async () => {
+    const f = interAccount("01/03/2026;Pix;A;-10,00;0,00;", "02/03/2026;Pix;B;5,00;0,00;");
+    expect((await csvRows(f) as string[][]).map((r) => r[1])).toEqual(["-10.00", "5.00"]);
+  });
+
+  it("csv_rows_may_all_leave_the_last_column_out", async () => {
+    const f = interAccount("01/03/2026;Pix;A;-10,00", "02/03/2026;Pix;B;5,00");
+    expect((await csvRows(f) as string[][]).map((r) => r[1])).toEqual(["-10.00", "5.00"]);
+  });
+
+  it("csv_ignored_line_is_its_line_in_the_file", async () => {
+    const f = santander('01/03/2026;"Pix\nA";-1,00;0,00', "", '02/03/2026;"Pix\nB";-1,00;0,00', "03/03/2026;C;x;0,00");
+    expect(await csvIgnored(f)).toEqual([{ line: 12, reason: "amount" }]);
+  });
+
+  // The whole statement read as one row, or a row gone, is never silent.
+  it("csv_quote_never_closed_in_the_last_column_loses_no_row", async () => {
+    const f = bb(
+      '"02/03/2026","Tarifa","","1","-5,00","Saída',
+      '"03/03/2026","Pix","ANA","2","-7,00","Saída"',
+      '"04/03/2026","Pix","BIA","3","-8,00","Saída"',
+    );
+    expect((await csvRows(f) as string[][]).map((r) => r[1])).toEqual(["-5.00", "-7.00", "-8.00"]);
+  });
+
+  it.each([
+    ["santander", santander("01/03/2026;LOJA;-5,00;0,00", "02/03/2026;Saldo anterior;500,00;500,00")],
+    ["mercado pago", mercadoPago("01-03-2026;Loja;1;-5,00;0,00", "02-03-2026;Saldo anterior;2;500,00;500,00")],
+    ["c6", c6Account("01/03/2026,01/03/2026,A,B,0.00,5.00,0.00", "02/03/2026,02/03/2026,Saldo anterior,,500.00,0.00,0.00")],
+    ["inter, with a text of its own", interAccount("01/03/2026;Pix;A;-5,00;0,00", "02/03/2026;SALDO ANTERIOR;Fevereiro;500,00;500,00")],
+  ])("csv_balance_is_not_income_in_%s", async (_, f) => {
+    expect((await csvRows(f) as string[][]).map((r) => r[1])).toEqual(["-5.00"]);
+    expect((await csvIgnored(f)).map((s) => s.reason)).toEqual(["balance"]);
+  });
+
+  it("csv_row_with_more_columns_than_the_header_is_refused_not_misread", async () => {
+    const f = c6Account(
+      "01/03/2026,01/03/2026,DEBITO,LOJA,0.00,10.00,5.00",
+      "02/03/2026,02/03/2026,PIX, MARIA,Pix,10.00,0.00,5.00",
+      "03/03/2026,03/03/2026,PIX,MARIA,1500,00,0,00,5,00",
+      "04/03/2026,04/03/2026,PIX,MARIA,5.00,0.00,5.00",
+    );
+    expect((await csvRows(f) as string[][]).map((r) => r[1])).toEqual(["-10.00", "5.00"]);
+    expect(await csvIgnored(f)).toEqual([{ line: 5, reason: "amount" }, { line: 6, reason: "amount" }]);
+  });
+
+  it("c6_card_reads_reais_whatever_the_order_and_case_of_the_columns", async () => {
+    const f = "Valor (Em R$);Data De Compra;Nome no Cartão;Final do Cartão;Categoria;Descrição;Parcela;Cotação (em R$);Valor (Em US$)\n10.00;01/03/2026;P;0;x;LOJA;Única;5.00;2.00\n";
+    expect(await csvRows(f)).toEqual([["2026-03-01", "-10.00", "LOJA"]]);
+    expect(await csvRows(f.replace("Em R$", "a").replace("Em US$", "b"))).toBe("needs_mapping");
+  });
+
+  it("c6_card_installments_of_one_purchase_are_different_transactions", async () => {
+    const rows = await csvRows(c6Card("05/01/2026;P;0;x;LOJA;3/12;0;0;10.00", "05/01/2026;P;0;x;LOJA;4/12;0;0;10.00"));
+    expect((rows as string[][]).map((r) => r[2])).toEqual(["LOJA - Parcela 3/12", "LOJA - Parcela 4/12"]);
+  });
+
+  it("a_file_with_santanders_header_alone_is_not_taken_for_santander", async () => {
+    const row = "01/03/2026;Loja;-10,00;0,00";
+    expect(await csvRows(santander(row))).toHaveLength(1);
+    expect(await csvRows(`Data;Descrição;Valor;Saldo\n${row}\n`)).toBe("needs_mapping");
+    expect(await csvRows(`Extrato\nOutro Banco;x\nPeríodo;x\nData;Descrição;Valor;Saldo\n${row}\n`)).toBe("needs_mapping");
+  });
+
+  it("mercado_pago_repeated_ids_are_told_apart", async () => {
+    const r = await loadStatement(file("a.csv", mercadoPago(
+      "01-03-2026;Pagamento Loja;7;-10,00;0,00",
+      "01-03-2026;Pagamento Loja;7;-10,00;0,00",
+      "02-03-2026;Pagamento Loja;7;10,00;0,00",
+      "02-03-2026;Rendimentos;8;1,00;0,00",
+    )), []);
+    if (r.kind !== "parsed") throw new Error("expected a parsed statement");
+    expect(r.parsed.transactions.map((t) => t.fitid)).toEqual(["7#2026-03-01", "7#2026-03-01#2", "7#2026-03-02", "8"]);
   });
 
   it("the_users_own_format_beats_the_banks_layout", async () => {

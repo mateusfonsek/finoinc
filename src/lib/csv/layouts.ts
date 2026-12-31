@@ -10,6 +10,8 @@ export type LayoutData = {
   file: "csv";
   kind: CsvReading["kind"];
   header: string[];
+  /** Lines the file has above a header other banks could also write. */
+  above?: string[];
   columns: {
     date: string;
     description: string[];
@@ -18,12 +20,16 @@ export type LayoutData = {
     amount?: string;
     inflow?: string;
     outflow?: string;
+    direction?: string;
   };
   dateFormat: CsvReading["dateFormat"];
   decimal?: CsvReading["decimal"];
   /** The sign spending has in the `amount` column. */
   spending?: "negative" | "positive";
   payments?: string[];
+  /** What the `direction` column says for money in and for money out. */
+  direction?: { in: string[]; out: string[] };
+  futureLines?: string[];
   status: "from public examples" | "confirmed";
   sources: string[];
   confirmedOn?: string;
@@ -39,16 +45,26 @@ export const LAYOUTS: Layout[] = BANKS.flatMap((bank) =>
   })),
 );
 
-/** The layout this header belongs to, or `null`. */
-export function matchLayout(header: string[]): Layout | null {
+/** The layout this header, under these lines, belongs to. `null` when there is
+ *  none, or when the names don't say which column is which. */
+export function matchLayout(header: string[], above: string[][] = []): Layout | null {
   const signature = signatureOf(header);
-  return LAYOUTS.find((l) => signatureOf(l.header) === signature) ?? null;
+  const linesAbove = above.map((line) => normalizeName(line[0] ?? ""));
+  return (
+    LAYOUTS.find(
+      (l) =>
+        signatureOf(l.header) === signature &&
+        (l.above ?? []).every((line) => linesAbove.includes(normalizeName(line))) &&
+        Object.values(l.columns).flat().every((column) => locate(header, column) !== null),
+    ) ?? null
+  );
 }
 
-/** The layout as the parser takes it, its columns found in this file's header. */
+/** The layout as the parser takes it, its columns found in this file's header,
+ *  which `matchLayout` has checked. */
 export function layoutReading(layout: Layout, header: string[]): CsvReading {
-  const { name, bank, kind, dateFormat, decimal, payments, columns: c } = layout;
-  const at = (column: string) => locate(header, column) ?? layout.header.indexOf(column);
+  const { name, bank, kind, dateFormat, decimal, payments, direction, futureLines, columns: c } = layout;
+  const at = (column: string) => locate(header, column)!;
   const maybe = (column: string | undefined) => (column === undefined ? undefined : at(column));
   return {
     name,
@@ -57,6 +73,11 @@ export function layoutReading(layout: Layout, header: string[]): CsvReading {
     dateFormat,
     decimal,
     payments,
+    direction,
+    futureLines,
+    // Nubank's layouts have no `decimal`: what they read was stored before
+    // these checks existed, and must stay the same.
+    strict: decimal !== undefined,
     invertSign: layout.spending === "positive",
     columns: {
       date: at(c.date),
@@ -66,6 +87,7 @@ export function layoutReading(layout: Layout, header: string[]): CsvReading {
       amount: maybe(c.amount),
       inflow: maybe(c.inflow),
       outflow: maybe(c.outflow),
+      direction: maybe(c.direction),
     },
   };
 }
@@ -93,12 +115,15 @@ export function signatureOf(header: string[]): string {
     .join("|");
 }
 
-/** Where a column is in this header. The exact name first; then the
- *  normalized one, but only when it is unambiguous ("Valor (R$)" and
- *  "Valor (US$)" both normalize to "valor"). */
+/** Where a column is in this header. The exact name first, then whatever its
+ *  case; then the normalized one, but only when it is unambiguous
+ *  ("Valor (R$)" and "Valor (US$)" both normalize to "valor"). */
 export function locate(header: string[], column: string): number | null {
-  const exact = header.findIndex((h) => h.replace(/^\uFEFF/, "").trim() === column.trim());
+  const written = header.map((h) => h.replace(/^\uFEFF/, "").trim());
+  const exact = written.indexOf(column.trim());
   if (exact >= 0) return exact;
+  const anyCase = written.map((h) => h.toLowerCase()).indexOf(column.trim().toLowerCase());
+  if (anyCase >= 0) return anyCase;
   const names = header.map(normalizeName);
   const first = names.indexOf(normalizeName(column));
   return first >= 0 && first === names.lastIndexOf(normalizeName(column)) ? first : null;

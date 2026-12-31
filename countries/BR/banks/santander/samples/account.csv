@@ -1,0 +1,17 @@
+﻿Extrato de conta corrente
+Nome;Pessoa
+Agência;0000
+Conta;00.000000.0
+Período do extrato;01/03/2026 a 31/03/2026
+
+Lançamentos:
+Data;Descrição;Valor;Saldo
+23/03/2026;"Pix enviado
+Padaria modelo";-45,76;2231,35
+18/03/2026;Aplicacao cdb/rdb;-1000,00;2277,11
+16/03/2026;"Tarifa mensalidade pacote servicos
+Fevereiro / 2026";-86,10;3277,11
+05/03/2026;"Pix recebido
+Maria modelo da conceição";3363,21;3363,21
+
+

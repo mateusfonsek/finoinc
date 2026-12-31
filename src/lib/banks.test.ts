@@ -45,9 +45,13 @@ function layoutProblems(layout: Record<string, unknown>): string[] {
     kind: oneOf("checking", "credit_card"),
     header: texts,
     dateFormat: oneOf("dd/mm/yyyy", "dd-mm-yyyy", "yyyy-mm-dd", "mm/dd/yyyy"),
-    decimal: oneOf(undefined, ",", "."),
-    // Two columns already say which way the money went.
-    spending: split ? oneOf(undefined) : oneOf("negative", "positive"),
+    decimal: oneOf(undefined, ",", ".", "either"),
+    above: (v) => v === undefined || texts(v),
+    futureLines: (v) => v === undefined || texts(v),
+    direction: (v) =>
+      columns.direction === undefined ? v === undefined : texts((v as { in: unknown })?.in) && texts((v as { out: unknown }).out),
+    // Two columns, or one beside the amount, already say which way the money went.
+    spending: split || columns.direction !== undefined ? oneOf(undefined) : oneOf("negative", "positive"),
     payments: (v) => v === undefined || texts(v),
     status: oneOf("from public examples", "confirmed"),
     sources: (v) => texts(v) && (v as string[]).every((s) => s.startsWith("https://")),
@@ -60,6 +64,7 @@ function layoutProblems(layout: Record<string, unknown>): string[] {
     description: (v) => texts(v) && (v as string[]).every(inHeader),
     installment: optional,
     bankId: optional,
+    direction: optional,
     amount: (v) => (split ? v === undefined : inHeader(v)),
     inflow: (v) => !split || inHeader(v),
     outflow: (v) => !split || inHeader(v),
@@ -96,6 +101,9 @@ describe("problems", () => {
     [{ colums: {} }, ["unknown field layout colums"]],
     [{ columns: { ...layout.columns, amount: "Preço" } }, ["bad layout column amount"]],
     [{ columns: { ...noAmount, inflow: "Valor", outflow: "Texto" }, spending: undefined }, []],
+    [{ columns: { ...layout.columns, direction: "Texto" }, spending: undefined, direction: { in: ["E"], out: ["S"] } }, []],
+    [{ columns: { ...layout.columns, direction: "Texto" }, spending: undefined }, ["bad layout direction"]],
+    [{ direction: { in: ["E"], out: ["S"] } }, ["bad layout direction"]],
     [{ columns: { ...noAmount, inflow: "Valor" }, spending: undefined }, ["bad layout column outflow"]],
   ])("a layout with %o has %o", (change, expected) => {
     expect(problems({ ...good, layouts: [{ ...layout, ...change }] })).toEqual(expected);

@@ -19,9 +19,14 @@ const files = import.meta.glob<BankData>("/countries/BR/banks/*/bank.json", { ea
 
 export const BANKS: Bank[] = Object.entries(files).map(([path, data]) => ({ ...data, key: path.split("/")[4] }));
 
+/** The bank with this key, or `null` when it is not a known bank's. */
+export function bankWithKey(key: string | null): Bank | null {
+  return BANKS.find((b) => b.key === key) ?? null;
+}
+
 /** The name a bank goes by, or `null` when the key is not a known bank's. */
 export function bankName(key: string): string | null {
-  return BANKS.find((b) => b.key === key)?.name ?? null;
+  return bankWithKey(key)?.name ?? null;
 }
 
 /**

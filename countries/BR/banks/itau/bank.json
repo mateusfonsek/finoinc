@@ -9,5 +9,27 @@
     "SALDO FINAL",
     "SALDO TOTAL",
     "SALDO TOTAL DISPONÍVEL DIA"
+  ],
+  "layouts": [
+    {
+      "id": "itau-checking",
+      "file": "csv",
+      "kind": "checking",
+      "header": ["data", "lançamento", "ag./origem", "valor (R$)", "saldos (R$)"],
+      "columns": {
+        "date": "data",
+        "description": ["lançamento"],
+        "amount": "valor (R$)"
+      },
+      "dateFormat": "dd/mm/yyyy",
+      "decimal": ",",
+      "spending": "negative",
+      "futureLines": ["LANÇAMENTO FUTURO", "LANÇAMENTOS FUTUROS"],
+      "status": "from public examples",
+      "sources": [
+        "https://github.com/knuppe/treasury/blob/HEAD/crates/treasury-core/src/import/fixtures/itau_latin1.csv",
+        "https://github.com/leandrojtv/Bolsiq/blob/HEAD/packages/finance/src/importacao/fixtures/itau-conta.csv"
+      ]
+    }
   ]
 }

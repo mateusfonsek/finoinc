@@ -118,7 +118,8 @@ brew install --cask mateusfonsek/tap/finoinc
 Arraste o `.ofx` ou o `.csv`, abra com o Finoinc pelo gerenciador de arquivos, ou aponte uma pasta e deixe o app achar
 os extratos novos sozinho. Nada é gravado até você mandar.
 
-O CSV do Nubank ou do Inter (conta ou cartão) é reconhecido direto. Para qualquer outro banco, o Finoinc
+O CSV do Nubank, do Inter ou do C6 (conta ou cartão), ou da conta do Banco do Brasil, do Santander,
+do Itaú ou do Mercado Pago, é reconhecido direto. Para qualquer outro banco, o Finoinc
 mostra as colunas do arquivo uma vez e pergunta qual é a data, a descrição e o valor; o
 mapeamento fica salvo e o próximo CSV com esse layout vai direto para a revisão. Como o CSV
 não diz de qual conta ele é, o Finoinc usa a sua única conta daquele banco e tipo, ou cria uma

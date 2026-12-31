@@ -1,0 +1,9 @@
+Extrato de conta corrente
+Agência: 0001  Conta: 0000000-0
+Período: 01/03/2026 a 31/03/2026
+
+Data Lançamento;Data Contábil;Título;Descrição;Entrada(R$);Saída(R$);Saldo do Dia(R$)
+04/03/2026;04/03/2026;Pix enviado;CAFÉ MODELO;;23,80;976,20
+05/03/2026;05/03/2026;TED recebida;CLIENTE EXEMPLO;1.800,00;;2.776,20
+05/03/2026;05/03/2026;Saldo do dia;;;;2.776,20
+06/03/2026;06/03/2026;Pagamento de fatura;CARTÃO EXEMPLO;0,00;1.040,10;1.736,10

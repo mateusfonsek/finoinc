@@ -63,7 +63,7 @@ export async function loadStatement(file: File, saved: CsvFormat[]): Promise<Loa
   try {
     table = readCsv(
       new Uint8Array(await file.arrayBuffer()),
-      (header) => matchFormat(header, saved) !== null || matchLayout(header) !== null,
+      (header, above) => matchFormat(header, saved) !== null || matchLayout(header, above) !== null,
     );
   } catch (e) {
     if (e instanceof CsvEmptyError) throw new CsvEmptyError(t("import.csv_empty"));
@@ -71,7 +71,7 @@ export async function loadStatement(file: File, saved: CsvFormat[]): Promise<Loa
   }
   // The user's own mapping beats the bank's layout.
   const format = matchFormat(table.header, saved);
-  const layout = matchLayout(table.header);
+  const layout = matchLayout(table.header, table.above);
   const known = format
     ? { reading: format, seed: format }
     : layout && { reading: layoutReading(layout, table.header), seed: layoutSeed(layout, table.header) };

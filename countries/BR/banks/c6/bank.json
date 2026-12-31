@@ -1,5 +1,61 @@
 {
   "name": "C6 Bank",
   "code": "336",
-  "namesInStatements": ["C6"]
+  "namesInStatements": ["C6"],
+  "balanceLines": ["Saldo Anterior", "Saldo do dia", "Saldo final"],
+  "layouts": [
+    {
+      "id": "c6-checking",
+      "file": "csv",
+      "kind": "checking",
+      "header": ["Data Lançamento", "Data Contábil", "Título", "Descrição", "Entrada(R$)", "Saída(R$)", "Saldo do Dia(R$)"],
+      "columns": {
+        "date": "Data Lançamento",
+        "description": ["Título", "Descrição"],
+        "inflow": "Entrada(R$)",
+        "outflow": "Saída(R$)"
+      },
+      "dateFormat": "dd/mm/yyyy",
+      "decimal": "either",
+      "status": "from public examples",
+      "sources": [
+        "https://github.com/B0RGESdaniel/dnheiro/blob/HEAD/src/features/import/parsers/__fixtures__/c6-statement.csv",
+        "https://github.com/BrunoBlanck/HomeFinance/blob/HEAD/backend/internal/importer/c6/testdata/c6_checking_v1.csv",
+        "https://github.com/joaofigueroa/be-rich/blob/HEAD/apps/web/src/server/services/imports/__fixtures__/c6-account-with-preamble.csv",
+        "https://github.com/knuppe/treasury/blob/HEAD/crates/treasury-core/src/import/fixtures/c6.csv"
+      ]
+    },
+    {
+      "id": "c6-card",
+      "file": "csv",
+      "kind": "credit_card",
+      "header": [
+        "Data de Compra",
+        "Nome no Cartão",
+        "Final do Cartão",
+        "Categoria",
+        "Descrição",
+        "Parcela",
+        "Valor (em US$)",
+        "Cotação (em R$)",
+        "Valor (em R$)"
+      ],
+      "columns": {
+        "date": "Data de Compra",
+        "description": ["Descrição"],
+        "installment": "Parcela",
+        "amount": "Valor (em R$)"
+      },
+      "dateFormat": "dd/mm/yyyy",
+      "decimal": "either",
+      "spending": "positive",
+      "status": "from public examples",
+      "sources": [
+        "https://github.com/B0RGESdaniel/dnheiro/blob/HEAD/src/features/import/parsers/__fixtures__/c6-bill.csv",
+        "https://github.com/BrunoBlanck/HomeFinance/blob/HEAD/backend/internal/importer/c6/testdata/c6_card_statement_v1.csv",
+        "https://github.com/hhenriqu/pulodogato/blob/HEAD/scripts/fixtures/c6-fatura-cartao.csv",
+        "https://github.com/leandrojtv/Bolsiq/blob/HEAD/packages/finance/src/importacao/fixtures/c6-Fatura_2026-11-10.csv"
+      ]
+    }
+  ]
 }

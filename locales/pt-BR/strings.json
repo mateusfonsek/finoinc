@@ -428,6 +428,7 @@
     "rows_ignored_reason_date": "sem data válida",
     "rows_ignored_reason_amount": "sem valor válido",
     "rows_ignored_reason_balance": "é um saldo, não um lançamento",
+    "rows_ignored_reason_future": "ainda não aconteceu",
     "rows_ignored_blank": "Lançamento sem dados",
     "none_readable": "Nenhum lançamento deste extrato pôde ser lido: falta data ou valor válido em todos. Baixe o arquivo de novo no banco e tente outra vez.",
     "no_transactions": "Este extrato não tem lançamentos no período.",

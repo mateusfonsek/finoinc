@@ -428,6 +428,7 @@
     "rows_ignored_reason_date": "no valid date",
     "rows_ignored_reason_amount": "no valid amount",
     "rows_ignored_reason_balance": "a balance, not a transaction",
+    "rows_ignored_reason_future": "has not happened yet",
     "rows_ignored_blank": "Transaction with no data",
     "none_readable": "None of the transactions in this statement could be read: they all lack a valid date or amount. Download the file from your bank again and retry.",
     "no_transactions": "This statement has no transactions in the period.",

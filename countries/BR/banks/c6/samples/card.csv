@@ -1,0 +1,9 @@
+Data de Compra;Nome no Cartão;Final do Cartão;Categoria;Descrição;Parcela;Valor (em US$);Cotação (em R$);Valor (em R$)
+08/01/2026;PESSOA MODELO;0000;Casa / Escritório Mobiliário;LOJA MODELO MOVEIS;3/12;0;0;1284.01
+10/03/2026;PESSOA MODELO;0000;-;"Inclusao de Pagamento    ";Única;0;0;-2500.00
+12/03/2026;PESSOA MODELO;0000;Elétrico;SOFTWARE* MODELO  SA;Única;20.00;5.40;108.00
+12/03/2026;PESSOA MODELO;0000;Elétrico;SOFTWARE* MODELO  SA;Única;0;0;3.78
+14/03/2026;PESSOA MODELO;0001;Transporte;"CORRIDA; MODELO";Única;0;0;24.96
+14/03/2026;PESSOA MODELO;0001;Transporte;"CORRIDA; MODELO";Única;0;0;24.96
+20/03/2026;PESSOA MODELO;0000;-;Anuidade Exemplo;1/12;0;0;50.00
+20/03/2026;PESSOA MODELO;0000;-;Estorno Tarifa;Única;0;0;-50.00

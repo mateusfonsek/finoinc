@@ -1,5 +1,28 @@
 {
   "name": "Santander",
   "code": "033",
-  "namesInStatements": ["Santander"]
+  "namesInStatements": ["Santander"],
+  "balanceLines": ["Saldo Anterior", "Saldo do dia", "Saldo final"],
+  "layouts": [
+    {
+      "id": "santander-checking",
+      "file": "csv",
+      "kind": "checking",
+      "header": ["Data", "Descrição", "Valor", "Saldo"],
+      "above": ["Extrato de conta corrente", "Período do extrato", "Lançamentos"],
+      "columns": {
+        "date": "Data",
+        "description": ["Descrição"],
+        "amount": "Valor"
+      },
+      "dateFormat": "dd/mm/yyyy",
+      "decimal": ",",
+      "spending": "negative",
+      "status": "from public examples",
+      "sources": [
+        "https://github.com/lucasherrerods/hds-finance/blob/HEAD/api/tests/samples/santander-conta.csv",
+        "https://github.com/nerdrico2025/finapp/blob/HEAD/src/lib/import/__fixtures__/santander-extrato.csv"
+      ]
+    }
+  ]
 }

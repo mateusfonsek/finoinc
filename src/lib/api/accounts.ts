@@ -13,3 +13,8 @@ export async function listAccounts(): Promise<Account[]> {
 export async function createOrGetAccount(input: NewAccount): Promise<Account> {
   return unwrap(await commands.createOrGetAccount(input));
 }
+
+/** Records the bank of an account that had none; a known one is never replaced. */
+export async function fillAccountBank(accountId: number, bank: string): Promise<Account> {
+  return unwrap(await commands.fillAccountBank(accountId, bank));
+}

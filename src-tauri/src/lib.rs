@@ -17,6 +17,7 @@ pub fn run() {
         commands::health::health_check,
         commands::accounts::list_accounts,
         commands::accounts::create_or_get_account,
+        commands::accounts::fill_account_bank,
         commands::categories::list_categories,
         commands::categories::list_categories_with_count,
         commands::categories::create_category,

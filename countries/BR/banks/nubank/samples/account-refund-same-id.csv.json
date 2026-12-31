@@ -1,0 +1,14 @@
+{
+  "accounts": [
+    {
+      "bank": "nubank",
+      "id": null,
+      "type": "checking",
+      "transactions": [
+        { "id": "6a1f0c2e-0000-4000-8000-000000000011", "date": "2026-11-02", "amount": "-80.00", "description": "Compra no débito - LOJA EXEMPLO" },
+        { "id": "6a1f0c2e-0000-4000-8000-000000000012", "date": "2026-11-03", "amount": "-12.00", "description": "Compra no débito - PADARIA EXEMPLO" },
+        { "id": "6a1f0c2e-0000-4000-8000-000000000011", "date": "2026-11-04", "amount": "80.00", "description": "Estorno - Compra no débito - LOJA EXEMPLO" }
+      ]
+    }
+  ]
+}

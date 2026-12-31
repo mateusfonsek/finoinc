@@ -186,7 +186,7 @@ What each bank does is in the [research](../../../docs/research/brazilian-bank-s
   `-50` here, not `-50.00`. A decimal comma becomes a point and grouping goes away.
 - When a bank's id repeats within a day, the later ones end in `#2`, `#3`. When it repeats on other days,
   each one ends in its date: `#2026-03-05`. Ignored lines count too. Nubank's
-  CSVs keep the id as it is.
+  CSVs keep the id as it is, so a refund may share its purchase's: the date and amount tell them apart.
 - A transaction the bank left without an id gets one from its content: `csv:`, the first 16
   characters of a SHA-256, and `#1` (`#2`, `#3` for identical ones in the same account). This is
   the same for OFX and CSV. The text to hash is the date, the amount and the description in

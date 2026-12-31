@@ -27,15 +27,20 @@ for (const country of folders(COUNTRIES)) {
         const expected = JSON.parse(readFileSync(join(dir, `${name}.json`), "utf-8"));
         const loaded = await loadStatement(new File([readFileSync(join(dir, name))], name), []);
         if (loaded.kind !== "parsed") throw new Error(`${name} is not a known layout`);
-        const accounts = [loaded.parsed, ...(loaded.more ?? [])].map(({ account, transactions }) => ({
+        const accounts = [loaded.parsed, ...(loaded.more ?? [])].map(({ account, transactions, skipped }) => ({
           bank: account.bank === "unknown" ? null : account.bank,
           id: account.ofxAcctid,
           type: account.type,
           transactions: transactions.map(({ fitid, date, amount, description }) => ({
             id: fitid, date, amount, description,
           })),
+          ignored: skipped ?? [],
         }));
-        expect({ accounts }).toEqual(expected);
+        // A sample that ignores nothing may leave `ignored` out.
+        expect({ accounts }).toEqual({
+          ...expected,
+          accounts: expected.accounts.map((a: object) => ({ ignored: [], ...a })),
+        });
       });
     });
   }

@@ -1,21 +1,24 @@
-import { type Bank, recognizeBank } from "$lib/banks";
+import { type Bank, isBalanceLine, recognizeBank } from "$lib/banks";
 import { t } from "$lib/i18n/locale.svelte";
 import type {
   ParsedAccount,
   ParsedStatement,
   ParsedTransaction,
+  SkippedRow,
 } from "$lib/statement/types";
+import { parseDate } from "$lib/csv/parse";
+import { isDecimal } from "$lib/statement/skipped";
 import { computeSummary } from "$lib/statement/summary";
 import { decodeEntities, type OfxFile, type OfxStatement, readOfx } from "./read";
 
-/** Every account in the file, each as its own statement. Accounts without
- *  transactions are left out when another one has some. Empty when the file
+/** Every account in the file, each as its own statement. Accounts with nothing
+ *  to show, not even an ignored line, are left out when another one has some. Empty when the file
  *  holds no statement at all. */
 export function parseOfxAccounts(content: string): ParsedStatement[] {
   const file = readOfx(content);
   const statements = file.statements.map((s) => toParsedStatement(file, s));
-  const moved = statements.filter((s) => s.transactions.length > 0);
-  return moved.length > 0 ? moved : statements.slice(0, 1);
+  const withLines = statements.filter((s) => s.transactions.length > 0 || s.skipped!.length > 0);
+  return withLines.length > 0 ? withLines : statements.slice(0, 1);
 }
 
 /** The first of [`parseOfxAccounts`], for a file known to hold one account. */
@@ -42,14 +45,17 @@ function toParsedStatement({ org, fid }: OfxFile, statement: OfxStatement): Pars
   // contains it, or re-importing an overlapping statement inserts it twice.
   // So repeats are numbered within their day ("#2", "#3" — what Nubank rows
   // have always been stored as), and a FITID that recurs on other days also
-  // carries its date.
-  const dated = statement.transactions.map((t) => ({ t, date: parseOfxDate(t.dtposted ?? "") }));
+  // carries its date. Lines left out below still count here: the ids of the
+  // ones that stay are stored, and must not depend on what is ignored.
+  const dated = statement.transactions.map((t) => ({ t, date: writtenDate(t.dtposted) }));
   const daysOf = new Map<string, Set<string>>();
   for (const { t, date } of dated) {
     if (t.fitid) daysOf.set(t.fitid, (daysOf.get(t.fitid) ?? new Set()).add(date));
   }
   const seenThatDay = new Map<string, number>();
-  const transactions: ParsedTransaction[] = dated.map(({ t, date }) => {
+  const transactions: ParsedTransaction[] = [];
+  const skipped: SkippedRow[] = [];
+  for (const { t, date } of dated) {
     const rawFitid = t.fitid || null;
     let fitid = rawFitid;
     if (rawFitid) {
@@ -59,40 +65,63 @@ function toParsedStatement({ org, fid }: OfxFile, statement: OfxStatement): Pars
       if (count > 0) fitid = `${fitid}#${count + 1}`;
       seenThatDay.set(dayKey, count + 1);
     }
-    return {
-      fitid,
-      date,
-      amount: parseOfxAmount(t.trnamt ?? "0"),
-      // Decoded once more because some banks escape the text twice.
-      description: decodeEntities((t.memo?.trim() ? t.memo : t.name) ?? ""),
-    };
-  });
+    const amount = parseOfxAmount(t.trnamt ?? "");
+    // Decoded once more because some banks escape the text twice.
+    const description = decodeEntities((t.memo?.trim() ? t.memo : t.name) ?? "");
+    const reason = isBalanceLine(bank, description)
+      ? "balance"
+      : !isRealDate(date)
+        ? "date"
+        : amount === null
+          ? "amount"
+          : null;
+    if (reason === null && amount !== null) transactions.push({ fitid, date, amount, description });
+    else if (reason !== null) {
+      skipped.push({
+        reason,
+        date: date || (t.dtposted ?? "").trim(),
+        amount: amount ?? (t.trnamt ?? "").trim(),
+        description,
+      });
+    }
+  }
 
   const summary = computeSummary(transactions);
 
-  return { account, transactions, summary };
+  return { account, transactions, summary, skipped };
 }
 
-/** Raw OFX timestamp (`YYYYMMDDHHmmss...`), or an ISO one, → `YYYY-MM-DD`.
+/** Raw OFX timestamp (`YYYYMMDDHHmmss...`), or an ISO one, → `YYYY-MM-DD`,
+ *  whether or not that day exists. Empty when it is not shaped like a date.
  *  The time zone is ignored: the bank already wrote the local day. */
-function parseOfxDate(raw: string): string {
-  const m = raw.trim().match(/^(\d{4})(-?)(\d{2})\2(\d{2})/);
+function writtenDate(raw: string | null): string {
+  const m = (raw ?? "").trim().match(/^(\d{4})(-?)(\d{2})\2(\d{2})/);
   return m ? `${m[1]}-${m[3]}-${m[4]}` : "";
+}
+
+/** Whether a `YYYY-MM-DD` is on the calendar. Years before 1900 are how some
+ *  systems write a date they don't have (`0001-01-01`). */
+function isRealDate(iso: string): boolean {
+  return iso >= "1900" && parseDate(iso, "yyyy-mm-dd") !== null;
 }
 
 /** The amount with a decimal point and no grouping, its digits untouched:
  *  duplicates are matched on the exact text, so `-50` must stay `-50`.
+ *  `null` when it is not an amount.
  *
  *  The last separator is the decimal one, whichever it is (`-1.061.52` is
  *  -1061.52), unless it repeats before a group of three (`1.234.567`). */
-function parseOfxAmount(raw: string): string {
+function parseOfxAmount(raw: string): string | null {
   const amount = raw.replace(/\s+/g, "");
   const m = amount.match(/^([+-]?[\d.,]*)([.,])(\d*)$/);
-  if (!m) return amount;
+  if (!m) return isDecimal(amount) ? amount : null;
   const [, before, separator, after] = m;
+  // Grouping comes in threes: `1.2.3` could be anything.
+  if (!/^[+-]?\d*([.,]\d{3})*$/.test(before)) return null;
   const whole = before.replace(/[.,]/g, "");
   const grouped = before.includes(separator) && !before.includes(separator === "." ? "," : ".");
-  return grouped && after.length === 3 ? whole + after : `${whole}.${after}`;
+  const plain = grouped && after.length === 3 ? whole + after : `${whole}.${after}`;
+  return isDecimal(plain) ? plain : null;
 }
 
 function formatDisplayName(

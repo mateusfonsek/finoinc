@@ -2,7 +2,17 @@ export interface ParsedStatement {
   account: ParsedAccount;
   transactions: ParsedTransaction[];
   summary: ParsedSummary;
+  /** Lines of the file left out of `transactions`. */
+  skipped?: SkippedRow[];
 }
+
+/** A line left out of the import, and why. A CSV row is found by its 1-based
+ *  line in the file. An OFX has no useful line number, so it carries what the
+ *  bank wrote: `date` and `amount` are normalized when they can be read, the
+ *  original text when not, and empty when missing. */
+export type SkippedRow =
+  | { reason: "date" | "amount"; line: number }
+  | { reason: "date" | "amount" | "balance"; date: string; amount: string; description: string };
 
 export interface ParsedAccount {
   /** The bank's key (its folder in `countries/BR/banks/`), or `unknown`. */

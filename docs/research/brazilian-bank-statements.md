@@ -33,8 +33,10 @@ Quirks a reader has to survive:
 - Transactions may sit outside the usual list wrapper, as in a Nubank card statement in ofx-reader.
 - Amounts may use a decimal comma, group thousands, or repeat the point (`-1.061.52`, Caixa).
 - A transaction may have no date (Sicoob) or no description.
-- Banco do Brasil and Itaú list balance lines as transactions: `Saldo Anterior`, `Saldo do dia`,
-  `S A L D O`, `SALDO DO DIA`.
+- Banco do Brasil and Itaú list balance lines as transactions. Banco do Brasil: `Saldo Anterior`,
+  `Saldo do dia`, `S A L D O`, often with an empty id. Itaú: `SALDO ANTERIOR`, `SALDO DO DIA`,
+  `SALDO TOTAL DISPONÍVEL DIA`, `SALDO BLOQUEADO`, `SALDO TOTAL`, `SALDO FINAL`. Real transactions may
+  start with the same word, as in `Saldo Aplic Aut Resgate` (Banco do Brasil).
 - One transaction id may repeat across distinct transactions.
 
 ## CSV

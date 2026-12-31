@@ -18,7 +18,7 @@ vi.mock("$lib/statement/load", () => ({ loadStatementFromPath }));
 const listCsvFormats = vi.hoisted(() => vi.fn(async () => []));
 vi.mock("$lib/api/csvFormats", () => ({ listCsvFormats }));
 
-import { StatementReadError } from "$lib/statement/errors";
+import { StatementReadError, UnreadableStatementError } from "$lib/statement/errors";
 import { createWatchStore } from "./watch.svelte";
 
 function discovered(hash: string, name: string) {
@@ -87,6 +87,19 @@ describe("watch store", () => {
 
     expect(store.pendingCount).toBe(0);
     expect(api.markFile).toHaveBeenCalledWith("h2", "invalid");
+  });
+
+  // The bank's statement arrived and did not go in: hiding it would be a silent
+  // loss. Opening it from the notice shows the error.
+  it("a statement with nothing readable is announced, not buried", async () => {
+    api.scanWatchedFolders.mockResolvedValue([discovered("h12", "extrato.ofx")]);
+    loadStatementFromPath.mockRejectedValue(new UnreadableStatementError("nothing readable"));
+
+    const store = createWatchStore();
+    await store.refresh();
+
+    expect(store.discoveries).toMatchObject([{ hash: "h12", txCount: 0, earliest: null, latest: null }]);
+    expect(api.markFile).not.toHaveBeenCalled();
   });
 
   // A Downloads folder is full of CSVs that are not statements. One whose

@@ -2,11 +2,12 @@ import { readFileBytes } from "$lib/api/files";
 import { t } from "$lib/i18n/locale.svelte";
 import { withSyntheticFitids } from "$lib/csv/fitid";
 import { type CsvFormat, guessColumns, matchFormat } from "$lib/csv/formats";
-import { CsvMappingError, parseCsv, type SkippedRow } from "$lib/csv/parse";
+import { CsvMappingError, parseCsv } from "$lib/csv/parse";
 import { CsvEmptyError, type CsvTable, readCsv } from "$lib/csv/read";
 import { decodeOfxFile } from "$lib/ofx/normalize";
 import { parseOfxAccounts } from "$lib/ofx/parse";
-import { StatementReadError } from "./errors";
+import { StatementReadError, UnreadableStatementError } from "./errors";
+import { nothingReadable } from "./skipped";
 import type { ParsedStatement } from "./types";
 
 /** A statement ready for the preview, or a CSV whose layout Finoinc does not
@@ -15,7 +16,7 @@ export type LoadResult =
   | {
       kind: "parsed";
       file: File;
-      parsed: ParsedStatement & { skipped?: SkippedRow[] };
+      parsed: ParsedStatement;
       /** The file's other accounts, reviewed one by one after `parsed`. */
       more?: ParsedStatement[];
       formatId?: string;
@@ -50,6 +51,7 @@ export async function loadStatement(file: File, saved: CsvFormat[]): Promise<Loa
     const [parsed, ...more] = parseOfxAccounts(await decodeOfxFile(file));
     // A web page saved as `.ofx`, an empty download.
     if (!parsed) throw new UnsupportedFileError();
+    if (nothingReadable([parsed, ...more])) throw new UnreadableStatementError(t("import.none_readable"));
     return { kind: "parsed", file, parsed, more };
   }
   if (!/\.csv$/i.test(file.name)) throw new UnsupportedFileError();

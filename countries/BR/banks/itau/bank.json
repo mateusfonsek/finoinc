@@ -1,5 +1,13 @@
 {
   "name": "Itaú",
   "code": "341",
-  "namesInStatements": ["Itaú"]
+  "namesInStatements": ["Itaú"],
+  "balanceLines": [
+    "SALDO ANTERIOR",
+    "SALDO DO DIA",
+    "SALDO BLOQUEADO",
+    "SALDO FINAL",
+    "SALDO TOTAL",
+    "SALDO TOTAL DISPONÍVEL DIA"
+  ]
 }

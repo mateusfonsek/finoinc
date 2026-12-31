@@ -6,11 +6,12 @@ import {
   WATCH_ENABLED_KEY,
   type FileStatus,
 } from "$lib/api/watch";
-import { StatementReadError } from "$lib/statement/errors";
+import { StatementReadError, UnreadableStatementError } from "$lib/statement/errors";
 import { listCsvFormats } from "$lib/api/csvFormats";
 import { loadStatementFromPath } from "$lib/statement/load";
 
-/** A validated discovery: only what parsed as OFX gets here. */
+/** A validated discovery: only a statement gets here. One whose transactions
+ *  could not be read counts zero, and opening it shows the error. */
 export type Discovery = {
   hash: string;
   path: string;
@@ -99,6 +100,17 @@ export function createWatchStore() {
             latest: days[days.length - 1] ?? null,
           });
         } catch (e) {
+          if (e instanceof UnreadableStatementError) {
+            next.push({
+              hash: f.content_hash,
+              path: f.path,
+              fileName: f.file_name,
+              txCount: 0,
+              earliest: null,
+              latest: null,
+            });
+            continue;
+          }
           await noteLoadFailure(f.content_hash, e);
         }
       }

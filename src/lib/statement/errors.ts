@@ -1,3 +1,5 @@
+import type { ParsedStatement } from "./types";
+
 /** Failure to *read the bytes* of a statement (`.ofx`/`.csv`) from disk — distinct from "the
  *  bytes are not a valid statement".
  *
@@ -25,8 +27,12 @@ export class StatementReadError extends Error {
  *  Unlike other invalid content, a watched folder still announces it: the user
  *  has to know that this statement did not go in. */
 export class NoReadableTransactionsError extends Error {
-  constructor(message: string) {
+  /** What was found: every line of it is in `skipped`. */
+  readonly statements: ParsedStatement[];
+
+  constructor(message: string, statements: ParsedStatement[] = []) {
     super(message);
+    this.statements = statements;
     this.name = "NoReadableTransactionsError";
   }
 }

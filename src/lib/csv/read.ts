@@ -21,7 +21,7 @@ export class CsvEmptyError extends Error {
 const DELIMITERS = [",", ";", "\t"] as const;
 
 /** Lines checked for a known header; no bank writes more above it. */
-const HEADER_WITHIN = 50;
+export const HEADER_WITHIN = 50;
 
 type Record_ = { fields: string[]; line: number };
 
@@ -79,13 +79,18 @@ function fieldsOf(records: Record_[]): string[][] {
 }
 
 function decode(bytes: Uint8Array): string {
-  let text: string;
-  try {
-    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-  } catch {
-    text = new TextDecoder("windows-1252").decode(bytes);
-  }
+  const text = new TextDecoder(csvEncoding(bytes)).decode(bytes);
   return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+}
+
+/** The character set a CSV is read in. */
+export function csvEncoding(bytes: Uint8Array): "utf-8" | "windows-1252" {
+  try {
+    new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    return "utf-8";
+  } catch {
+    return "windows-1252";
+  }
 }
 
 function trailingEmpty(fields: string[]): number {

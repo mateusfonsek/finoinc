@@ -5,10 +5,12 @@
  */
 export async function decodeOfxFile(file: File): Promise<string> {
   const buf = await file.arrayBuffer();
-  return new TextDecoder(chooseEncoding(new Uint8Array(buf))).decode(buf);
+  return new TextDecoder(ofxEncoding(new Uint8Array(buf))).decode(buf);
 }
 
-function chooseEncoding(bytes: Uint8Array): string {
+/** The character set an OFX is read in: one of a fixed few, never the file's
+ *  own text. */
+export function ofxEncoding(bytes: Uint8Array): string {
   if (bytes[0] === 0xff && bytes[1] === 0xfe) return "utf-16le";
   if (bytes[0] === 0xfe && bytes[1] === 0xff) return "utf-16be";
   if (looksUtf8(bytes)) return "utf-8";

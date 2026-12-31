@@ -141,7 +141,8 @@ One entry per header the bank uses, for one kind of account. Adding one needs no
   are listed as ignored. One with no date is a title, and leaves out everything below it.
 - `status` is `from public examples` or `confirmed`, as defined in the [glossary](../../../GLOSSARY.md).
 - `sources` are links to where the layout was seen.
-- `confirmedOn` is the date a `confirmed` layout was checked, as `2026-12-31`.
+- `confirmedOn` is the date a `confirmed` layout was checked, as `2026-12-31`. It comes from a
+  [bank check](../../../CONTRIBUTING.md#checking-your-bank), never from a sample.
 
 A row with no `bankId` is stored under its date, amount and description. Once a layout has shipped,
 changing how those three are read makes every row people already imported come in again.

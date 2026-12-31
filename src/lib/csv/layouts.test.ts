@@ -1,0 +1,33 @@
+import { describe, expect, it } from "vitest";
+import { LAYOUTS, matchLayout, signatureOf } from "./layouts";
+
+describe("signatureOf", () => {
+  it("signature_ignores_order_case_accents", () => {
+    expect(signatureOf(["Data", "Descrição", "Valor"])).toBe(signatureOf(["valor", "DATA", "descricao"]));
+  });
+
+  it("signature_ignores_bom_and_empty_trailing_columns", () => {
+    expect(signatureOf(["﻿Data", "Valor", ""])).toBe(signatureOf(["Data", "Valor"]));
+  });
+});
+
+describe("LAYOUTS", () => {
+  // The account a layout imports into is stored under its id.
+  it("ids_never_change", () => {
+    const ids = LAYOUTS.map((l) => l.id);
+    expect(ids).toEqual(expect.arrayContaining([
+      "inter-card", "inter-checking", "inter-checking-without-type", "nubank-card", "nubank-checking",
+    ]));
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("no_two_layouts_share_a_header", () => {
+    const signatures = LAYOUTS.map((l) => signatureOf(l.header));
+    expect(new Set(signatures).size).toBe(signatures.length);
+  });
+
+  it("names_the_bank_and_the_kind_of_account", () => {
+    expect(matchLayout(["date", "title", "amount"])?.name).toBe("Nubank — cartão");
+    expect(matchLayout(["foo", "bar"])).toBeNull();
+  });
+});

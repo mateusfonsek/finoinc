@@ -1,0 +1,19 @@
+{
+  "accounts": [
+    {
+      "bank": "inter",
+      "id": null,
+      "type": "checking",
+      "transactions": [
+        { "id": "csv:4416593404b9f107#1", "date": "2026-03-20", "amount": "37.45", "description": "Estorno - Farmácia Modelo" },
+        { "id": "csv:d3709a737a41db20#1", "date": "2026-03-16", "amount": "-1234.00", "description": "Pagamento efetuado - Fatura cartão Inter" },
+        { "id": "csv:79d4b9d372a70294#1", "date": "2026-03-12", "amount": "-500.00", "description": "Aplicação - Cdb Exemplo Banco Inter Sa" },
+        { "id": "csv:a2c333b198cb5d9b#1", "date": "2026-03-10", "amount": "-18.75", "description": "Pix enviado - Cp :00000000-Padaria; Modelo" },
+        { "id": "csv:2d21df476c0168a6#1", "date": "2026-03-06", "amount": "4200.00", "description": "Pix recebido - Maria Modelo Da Conceição" },
+        { "id": "csv:b7dd6a9d5fb24c72#1", "date": "2026-03-03", "amount": "-8.00", "description": "Compra no débito - Café Modelo Cidade Bra" },
+        { "id": "csv:b7dd6a9d5fb24c72#2", "date": "2026-03-03", "amount": "-8.00", "description": "Compra no débito - Café Modelo Cidade Bra" },
+        { "id": "csv:e31b6308b9d39094#1", "date": "2026-03-02", "amount": "-37.45", "description": "Compra no débito - Farmácia Modelo" }
+      ]
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { signatureOf } from "./formats";
+import { signatureOf } from "./layouts";
 import { draftToFormat, mappingDraft, previewRows, validateDraft } from "./mapping";
 import type { CsvTable } from "./read";
 

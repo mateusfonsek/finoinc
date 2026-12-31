@@ -1,0 +1,15 @@
+{
+  "accounts": [
+    {
+      "bank": "inter",
+      "id": null,
+      "type": "checking",
+      "transactions": [
+        { "id": "csv:0f7a6536d33b6162#1", "date": "2026-03-02", "amount": "4200.00", "description": "Pix recebido: \"Cp :00000000-MARIA MODELO DA CONCEIÇÃO\"" },
+        { "id": "csv:b10f3547794274a2#1", "date": "2026-03-03", "amount": "-37.45", "description": "Compra no debito: \"No estabelecimento FARMACIA MODELO CIDADE BRA\"" },
+        { "id": "csv:20aafcd77b6dfa43#1", "date": "2026-03-09", "amount": "-2.00", "description": "Aplicacao: \"CDB EXEMPLO BANCO INTER SA\"" },
+        { "id": "csv:ff98efebbe6a6ce9#1", "date": "2026-03-16", "amount": "-1234.00", "description": "Pagamento efetuado: \"Pagamento fatura cartao Inter\"" }
+      ]
+    }
+  ]
+}

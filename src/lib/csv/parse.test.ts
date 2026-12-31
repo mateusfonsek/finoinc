@@ -39,6 +39,24 @@ describe("parseAmount", () => {
   it("amount_lone_dot_is_decimal", () => {
     expect(parseAmount("1.234")).toBe("1.234");
     expect(parseAmount("1.234.567")).toBe("1234567.00");
+    expect(parseAmount("5000.00")).toBe("5000.00");
+    expect(parseAmount("R$ 1234.56")).toBe("1234.56");
+  });
+
+  it("reais_with_a_lone_dot_before_three_digits_are_thousands", () => {
+    expect(parseAmount("R$ 1.234")).toBe("1234.00");
+    expect(parseAmount("-R$\u00a01.234")).toBe("-1234.00");
+    expect(parseAmount("R$ 1.23")).toBe("1.23");
+  });
+
+  it("a_declared_decimal_mark_is_never_guessed", () => {
+    expect(parseAmount("1.234", ",")).toBe("1234.00");
+    expect(parseAmount("-1.234,5", ",")).toBe("-1234.50");
+    expect(parseAmount("1500,00", ",")).toBe("1500.00");
+    expect(parseAmount("1234.56", ",")).toBeNull();
+    expect(parseAmount("1,234.56", ".")).toBe("1234.56");
+    expect(parseAmount("1234.56", ".")).toBe("1234.56");
+    expect(parseAmount("10,50", ".")).toBeNull();
   });
 });
 

@@ -1,5 +1,6 @@
 import type { ParsedTransaction } from "$lib/statement/types";
-import { type ColumnRole, type CsvFormat, guessColumns, guessDateFormat, signatureOf } from "./formats";
+import { type ColumnRole, type CsvFormat, guessColumns, guessDateFormat } from "./formats";
+import { signatureOf } from "./layouts";
 import { parseAmount, parseCsv, parseDate } from "./parse";
 import type { CsvTable } from "./read";
 

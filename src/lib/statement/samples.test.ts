@@ -23,6 +23,15 @@ for (const country of folders(COUNTRIES)) {
         expect(orphans).toEqual([]);
       });
 
+      it("has a sample for every layout", async () => {
+        const { layouts = [] } = JSON.parse(readFileSync(join(banks, bank, "bank.json"), "utf-8"));
+        const read = await Promise.all(files.filter((f) => f.endsWith(".csv")).map(async (name) => {
+          const loaded = await loadStatement(new File([readFileSync(join(dir, name))], name), []);
+          return loaded.kind === "parsed" ? loaded.formatId : null;
+        }));
+        expect(layouts.map((l: { id: string }) => l.id).filter((id: string) => !read.includes(id))).toEqual([]);
+      });
+
       it.each(files.filter((f) => !f.endsWith(".json")))("%s", async (name) => {
         const expected = JSON.parse(readFileSync(join(dir, `${name}.json`), "utf-8"));
         const loaded = await loadStatement(new File([readFileSync(join(dir, name))], name), []);

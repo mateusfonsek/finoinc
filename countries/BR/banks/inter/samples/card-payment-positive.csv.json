@@ -1,0 +1,14 @@
+{
+  "accounts": [
+    {
+      "bank": "inter",
+      "id": null,
+      "type": "credit_card",
+      "transactions": [
+        { "id": "csv:6d928032ed186ee2#1", "date": "2025-03-18", "amount": "-221.06", "description": "POSTO MODELO CIDADE BRA" },
+        { "id": "csv:7bf6b3136f1a9598#1", "date": "2025-02-27", "amount": "2026.79", "description": "PAGAMENTO ON LINE" },
+        { "id": "csv:6a33d45a99399f9b#1", "date": "2025-02-25", "amount": "-108.69", "description": "LOJA MODELO CIDADE SC - Parcela 1/2" }
+      ]
+    }
+  ]
+}

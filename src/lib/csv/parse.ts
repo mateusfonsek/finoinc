@@ -1,8 +1,33 @@
 import { normalizeTransactionText } from "$lib/ofx/normalize";
 import { computeSummary } from "$lib/statement/summary";
 import type { ParsedStatement, ParsedTransaction, SkippedRow } from "$lib/statement/types";
-import type { CsvFormat } from "./formats";
+import { words } from "$lib/banks";
 import type { CsvTable } from "./read";
+
+/** How to read a CSV's rows. Columns are indexes into the header. */
+export type CsvReading = {
+  name: string;
+  bank: string | null;
+  kind: "checking" | "credit_card";
+  columns: {
+    date: number;
+    /** Several are joined, in this order. */
+    description: number | number[];
+    /** Holds `3/12` when the row is one installment of a purchase. */
+    installment?: number;
+    amount?: number;
+    inflow?: number;
+    outflow?: number;
+    bankId?: number;
+  };
+  dateFormat: "dd/mm/yyyy" | "yyyy-mm-dd" | "mm/dd/yyyy";
+  /** The decimal mark every amount uses. Without it, each amount is guessed. */
+  decimal?: "," | ".";
+  /** Card bills list purchases as positive; flip them to spending. */
+  invertSign: boolean;
+  /** Descriptions of a card bill's payment: money in, whatever its sign. */
+  payments?: string[];
+};
 
 /** No row parsed: the mapping is wrong, and `column` says where. */
 export class CsvMappingError extends Error {
@@ -19,9 +44,13 @@ export class CsvMappingError extends Error {
  * A money string as a plain decimal (`"-1234.56"`). Accepts `R$`, Brazilian
  * and US grouping and accounting parentheses. With both `.` and `,` the
  * rightmost is the decimal mark; a single `.` alone is decimal too, because
- * banks that use `.` for thousands also print cents with `,`.
+ * banks that use `.` for thousands also print cents with `,` — except in
+ * `R$ 1.234`, which is written the Brazilian way and has no cents.
+ *
+ * `decimal` says which mark the file uses. Then nothing is guessed, and an
+ * amount written another way is refused instead of read a hundred times off.
  */
-export function parseAmount(raw: string): string | null {
+export function parseAmount(raw: string, decimal?: "," | "."): string | null {
   let s = raw.replace(/R\$/gi, "").replace(/\s/g, "");
   let negative = false;
   if (/^\(.*\)$/.test(s)) {
@@ -35,6 +64,14 @@ export function parseAmount(raw: string): string | null {
     s = s.slice(1);
   }
   if (!/^[\d.,]+$/.test(s) || !/\d/.test(s)) return null;
+
+  if (decimal) {
+    const group = decimal === "," ? "." : ",";
+    if (!new RegExp(`^(\\d+|\\d{1,3}(\\${group}\\d{3})+)(\\${decimal}\\d{1,2})?$`).test(s)) return null;
+    s = s.replaceAll(group, "").replace(",", ".");
+  } else if (/R\$/i.test(raw) && /^[1-9]\d{0,2}\.\d{3}$/.test(s)) {
+    s = s.replace(".", "");
+  }
 
   const lastDot = s.lastIndexOf(".");
   const lastComma = s.lastIndexOf(",");
@@ -60,7 +97,7 @@ export function parseAmount(raw: string): string | null {
 }
 
 /** A date in one of the formats banks use, as ISO `YYYY-MM-DD`. */
-export function parseDate(raw: string, fmt: CsvFormat["dateFormat"]): string | null {
+export function parseDate(raw: string, fmt: CsvReading["dateFormat"]): string | null {
   const s = raw.trim();
   const m =
     fmt === "yyyy-mm-dd"
@@ -81,24 +118,24 @@ function negate(amount: string): string {
 
 /** A split column's value: `null` when the cell says nothing (empty, `-`,
  *  zero), so the other column decides. */
-function sideAmount(raw: string): string | null {
-  const v = parseAmount(raw);
+function sideAmount(raw: string, decimal: CsvReading["decimal"]): string | null {
+  const v = parseAmount(raw, decimal);
   return v === null || !/[1-9]/.test(v) ? null : v.replace(/^-/, "");
 }
 
-function rowAmount(row: string[], f: CsvFormat): string | null {
+function rowAmount(row: string[], f: CsvReading): string | null {
   const c = f.columns;
   let amount: string | null;
   if (c.amount !== undefined) {
-    amount = parseAmount(row[c.amount] ?? "");
+    amount = parseAmount(row[c.amount] ?? "", f.decimal);
   } else {
     // Banks with Crédito/Débito columns fill the unused side with "", "-" or
     // "0,00". Whatever is left is inflow minus outflow.
     const cell = (i: number | undefined) => (i === undefined ? "" : (row[i] ?? "").trim());
-    const inflow = sideAmount(cell(c.inflow));
-    const outflow = sideAmount(cell(c.outflow));
+    const inflow = sideAmount(cell(c.inflow), f.decimal);
+    const outflow = sideAmount(cell(c.outflow), f.decimal);
     if (inflow === null && outflow === null) {
-      const zero = [cell(c.inflow), cell(c.outflow)].some((v) => parseAmount(v) !== null);
+      const zero = [cell(c.inflow), cell(c.outflow)].some((v) => parseAmount(v, f.decimal) !== null);
       amount = zero ? "0.00" : null;
     } else if (outflow === null) amount = inflow;
     else if (inflow === null) amount = negate(outflow);
@@ -112,14 +149,36 @@ function rowAmount(row: string[], f: CsvFormat): string | null {
 }
 
 /**
+ * The kind of movement comes before the merchant (`Compra no débito - LOJA`):
+ * rules look for the merchant anywhere, while grouping and reversals read the
+ * start. A part the next one opens with is said only once.
+ *
+ * Part of what a row is stored under: changing how a description is put
+ * together brings every row already imported in again.
+ */
+function rowDescription(row: string[], f: CsvReading): string {
+  const parts = [f.columns.description].flat().map((i) => normalizeTransactionText(row[i] ?? "")).filter((p) => p !== "");
+  return parts.filter((p, i) => !(i + 1 < parts.length && words(parts[i + 1]).startsWith(words(p)))).join(" - ");
+}
+
+/** ` - Parcela 3/12`, or nothing. Every bill repeats the date of the purchase,
+ *  so without it the next installment would look like the same row. */
+function rowInstallment(row: string[], f: CsvReading): string {
+  const i = f.columns.installment;
+  const m = i === undefined ? null : (row[i] ?? "").match(/(\d+)\s*\/\s*(\d+)/);
+  return m ? ` - Parcela ${Number(m[1])}/${Number(m[2])}` : "";
+}
+
+/**
  * Turns a CSV into the statement the import preview reads. A row without a
  * valid date or amount (footers such as "Saldo final", blank cells) is left
  * out and reported, never fatal — unless every row fails, which means the
  * mapping itself is wrong.
  */
-export function parseCsv(table: CsvTable, format: CsvFormat): ParsedStatement {
+export function parseCsv(table: CsvTable, format: CsvReading): ParsedStatement {
   const transactions: ParsedTransaction[] = [];
   const skipped: SkippedRow[] = [];
+  const payments = (format.payments ?? []).map(words);
   let anyDate = false;
   table.rows.forEach((row, i) => {
     const line = table.preamble + 2 + i;
@@ -129,17 +188,19 @@ export function parseCsv(table: CsvTable, format: CsvFormat): ParsedStatement {
       return;
     }
     anyDate = true;
-    const amount = rowAmount(row, format);
+    let amount = rowAmount(row, format);
     if (amount === null) {
       skipped.push({ line, reason: "amount" });
       return;
     }
+    const description = rowDescription(row, format);
+    if (payments.includes(words(description))) amount = amount.replace("-", "");
     const bankId = format.columns.bankId !== undefined ? (row[format.columns.bankId] ?? "").trim() : "";
     transactions.push({
       fitid: bankId || null,
       date,
       amount,
-      description: normalizeTransactionText(row[format.columns.description] ?? ""),
+      description: description + rowInstallment(row, format),
     });
   });
   if (transactions.length === 0) throw new CsvMappingError(anyDate ? "amount" : "date");

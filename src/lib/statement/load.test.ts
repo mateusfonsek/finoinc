@@ -7,6 +7,8 @@ vi.mock("$lib/api/files", () => ({ readFileBytes }));
 
 import { StatementReadError, NoReadableTransactionsError } from "./errors";
 import { loadStatement, loadStatementFromPath, UnsupportedFileError } from "./load";
+import type { CsvFormat } from "$lib/csv/formats";
+import { signatureOf } from "$lib/csv/layouts";
 import { CsvEmptyError } from "$lib/csv/read";
 import { txKeyString } from "$lib/api/transactions";
 import { planImport } from "$lib/ofx/selection";
@@ -430,12 +432,128 @@ CHARSET:1252
   });
 
   it("nubank_csv_parsed_with_builtin", async () => {
-    const r = await loadStatement(file("Nubank_2026-10.csv", bytes("csv/__fixtures__/nubank-card.csv")), []);
+    const r = await loadStatement(file("Nubank_2026-10.csv", bytes("../../countries/BR/banks/nubank/samples/card.csv")), []);
     expect(r.kind).toBe("parsed");
     if (r.kind !== "parsed") return;
     expect(r.formatId).toBe("nubank-card");
     expect(r.parsed.transactions.every((t) => t.fitid?.startsWith("csv:"))).toBe(true);
     expect(r.parsed.skipped).toEqual([]);
+  });
+
+  // Rows without a bank id are stored under a hash of date, amount and
+  // description. These were taken from the app before layouts became data:
+  // changing one makes every Nubank card row already imported a new one.
+  it("nubank_card_ids_never_change", async () => {
+    const bill = `date,title,amount
+2026-10-01,Café Modelo,"12,90"
+2026-10-02,Loja Modelo -  Parcela 3/4,"1.050,00"
+2026-10-03,Pagamento recebido,"- 2.859,82"
+2026-10-04,Loja Grande,5000.00
+2026-10-05, Café  Modelo ,7.5
+2026-10-05,Café Modelo,7.50
+2026-10-06,Loja Modelo,1.234
+2026-10-07,Loja Modelo,1234.56
+2026-10-08,Ajuste,0
+2026-10-09,Depósito Modelo,-1234.56
+`;
+    const ids = async (content: string | Uint8Array) => {
+      const r = await loadStatement(file("Nubank.csv", content), []);
+      if (r.kind !== "parsed") throw new Error("expected a parsed statement");
+      return r.parsed.transactions.map((t) => `${t.date} ${t.amount} ${t.description} ${t.fitid}`);
+    };
+    const pinned = [
+      "2026-10-01 -12.90 Café Modelo csv:edc651a79f31b373#1",
+      "2026-10-02 -1050.00 Loja Modelo - Parcela 3/4 csv:c261c66973c34a27#1",
+      "2026-10-03 2859.82 Pagamento recebido csv:065ac6708d74b6a4#1",
+      "2026-10-04 -5000.00 Loja Grande csv:68c11f5d2f671bd0#1",
+      "2026-10-05 -7.50 Café Modelo csv:715b7f57f5fa9204#1",
+      "2026-10-05 -7.50 Café Modelo csv:715b7f57f5fa9204#2",
+      "2026-10-06 -1.234 Loja Modelo csv:602acc6f7a3be634#1",
+      "2026-10-07 -1234.56 Loja Modelo csv:242416ef1206a0d5#1",
+      "2026-10-08 0.00 Ajuste csv:77065e5e360573ff#1",
+      "2026-10-09 1234.56 Depósito Modelo csv:6b4367ea8b60bda7#1",
+    ];
+    expect(await ids(bill)).toEqual(pinned);
+    expect(await ids("\uFEFF" + bill.replace(/\n/g, "\r\n"))).toEqual(pinned);
+    expect(await ids(single(bill))).toEqual(pinned);
+  });
+
+  /** `[date, amount, description]` of every row of a CSV, or why not. */
+  async function csvRows(content: string, saved: CsvFormat[] = []) {
+    const r = await loadStatement(file("extrato.csv", content), saved);
+    if (r.kind !== "parsed") return r.kind;
+    return r.parsed.transactions.map((t) => [t.date, t.amount, t.description]);
+  }
+  const interAccount = (...rows: string[]) =>
+    `Extrato Conta Corrente\nConta ;1\nPeríodo ;x\nSaldo ;1,00\n\nData Lançamento;Histórico;Descrição;Valor;Saldo\n${rows.join("\n")}\n`;
+  const interCard = (...rows: string[]) => `"Data","Lançamento","Categoria","Tipo","Valor"\n${rows.join("\n")}\n`;
+
+  it.each<[string, string, string]>([
+    ["nubank account purchase", "Data,Valor,Identificador,Descrição\n01/03/2026,-10.00,a,Compra\n", "-10.00"],
+    ["nubank account deposit", "Data,Valor,Identificador,Descrição\n01/03/2026,10.00,a,Pix\n", "10.00"],
+    ["nubank card purchase", "date,title,amount\n2026-03-01,Loja,10.00\n", "-10.00"],
+    ["nubank card payment", "date,title,amount\n2026-03-01,Pagamento recebido,-10.00\n", "10.00"],
+    ["inter account purchase", interAccount("01/03/2026;Compra no débito;Loja;-10,00;0,00"), "-10.00"],
+    ["inter account deposit", interAccount("01/03/2026;Pix recebido;Maria;10,00;0,00"), "10.00"],
+    ["inter account without type purchase", 'Data Lançamento;Descrição;Valor;Saldo\n01/03/2026;Compra: "Loja";-10,00;0,00\n', "-10.00"],
+    ["inter account without type deposit", 'Data Lançamento;Descrição;Valor;Saldo\n01/03/2026;Pix: "Maria";10,00;0,00\n', "10.00"],
+    ["inter card purchase", interCard('"01/03/2026","LOJA","COMPRAS","Compra à vista","R$ 10,00"'), "-10.00"],
+    ["inter card refund", interCard('"01/03/2026","LOJA","COMPRAS","Compra à vista","-R$ 10,00"'), "10.00"],
+    ["inter card payment, negative", interCard('"01/03/2026","PAGAMENTO ON LINE","OUTROS","Compra à vista","-R$ 10,00"'), "10.00"],
+    ["inter card payment, positive", interCard('"01/03/2026","PAGAMENTO ON LINE","OUTROS","Compra à vista","R$ 10,00"'), "10.00"],
+    ["inter card payment, other wording", interCard('"01/03/2026","Pagto  Débito Automático","OUTROS","Compra à vista","R$ 10,00"'), "10.00"],
+    // A merchant whose name only starts like a payment is a purchase.
+    ["inter card purchase at a payment company", interCard('"01/03/2026","PAGAMENTO ON LINE LOJA","OUTROS","Compra à vista","R$ 10,00"'), "-10.00"],
+  ])("csv_sign_of_%s", async (_, content, amount) => {
+    expect((await csvRows(content))[0][1]).toBe(amount);
+  });
+
+  it("inter_statement_with_a_single_transaction_is_recognized", async () => {
+    expect(await csvRows(interAccount("01/03/2026;Pix enviado ;Loja Modelo;-10,00;0,00"))).toEqual([
+      ["2026-03-01", "-10.00", "Pix enviado - Loja Modelo"],
+    ]);
+  });
+
+  it("inter_amount_without_cents_is_thousands", async () => {
+    expect(await csvRows(interCard('"01/03/2026","LOJA","COMPRAS","Compra à vista","R$ 1.234"'))).toEqual([
+      ["2026-03-01", "-1234.00", "LOJA"],
+    ]);
+  });
+
+  // `-35.50` read with a decimal comma would be 3550.
+  it("inter_amount_with_a_decimal_point_is_refused_not_misread", async () => {
+    expect(await csvRows(interAccount("01/03/2026;Pix enviado;Loja;-35.50;0.00"))).toBe("needs_mapping");
+  });
+
+  it("inter_description_does_not_repeat_the_movement", async () => {
+    const rows = await csvRows(interAccount(
+      "01/03/2026;Compra no débito;Compra no debito - Loja Modelo;-10,00;0,00",
+      "01/03/2026;Pix;Pixel Loja;-10,00;0,00",
+      "01/03/2026;Tarifa;;-10,00;0,00",
+    ));
+    expect((rows as string[][]).map((r) => r[2])).toEqual(["Compra no debito - Loja Modelo", "Pix - Pixel Loja", "Tarifa"]);
+  });
+
+  // The date is the purchase's in every bill, so only the number tells the
+  // March installment from April's.
+  it("inter_installments_of_one_purchase_are_different_transactions", async () => {
+    const id = async (kind: string) => {
+      const r = await loadStatement(file("a.csv", interCard(`"05/01/2026","LOJA","COMPRAS","${kind}","R$ 10,00"`)), []);
+      return r.kind === "parsed" && r.parsed.transactions[0].fitid;
+    };
+    expect(await id("Parcela 3/12")).not.toBe(await id("Parcela 4/12"));
+    expect(await id("Parcela 3/12")).toBe(await id("Parcela 3/12 da compra"));
+  });
+
+  it("the_users_own_format_beats_the_banks_layout", async () => {
+    const header = ["date", "title", "amount"];
+    const mine: CsvFormat = {
+      id: "mine", name: "Meu", bank: null, kind: "credit_card", signature: signatureOf(header),
+      columns: { date: 0, description: 1, amount: 2 },
+      columnNames: { date: "date", description: "title", amount: "amount" },
+      dateFormat: "yyyy-mm-dd", invertSign: false, builtin: false,
+    };
+    expect(await csvRows("date,title,amount\n2026-03-01,Loja,10.00\n", [mine])).toEqual([["2026-03-01", "10.00", "Loja"]]);
   });
 
   it("unknown_csv_needs_mapping", async () => {
@@ -458,7 +576,7 @@ CHARSET:1252
   });
 
   it("extension_is_case_insensitive", async () => {
-    const r = await loadStatement(file("EXTRATO.CSV", bytes("csv/__fixtures__/nubank-checking.csv")), []);
+    const r = await loadStatement(file("EXTRATO.CSV", bytes("../../countries/BR/banks/nubank/samples/account.csv")), []);
     expect(r.kind).toBe("parsed");
   });
 
@@ -480,7 +598,7 @@ describe("loadStatementFromPath", () => {
   });
 
   it("names_file_after_path", async () => {
-    readFileBytes.mockResolvedValue(bytes("csv/__fixtures__/nubank-card.csv"));
+    readFileBytes.mockResolvedValue(bytes("../../countries/BR/banks/nubank/samples/card.csv"));
     const r = await loadStatementFromPath("C:\\Users\\a\\Nubank.csv", []);
     expect(r.file.name).toBe("Nubank.csv");
   });

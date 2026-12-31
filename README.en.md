@@ -136,7 +136,8 @@ accounts.
 Re-importing an overlapping statement is safe and expected: every row you already have is
 flagged **duplicate** and left unchecked, so only genuinely new transactions are selected.
 One that already came in from another file, such as a CSV before the OFX, shows as a **probable
-duplicate**: it is left unchecked too, and you check it if it isn't the same one.
+duplicate**. So does one the bank gives the same id and a date up to five days away. Both are left
+unchecked too, and you check them if they aren't the same one.
 When Finoinc recognizes a charge and its refund in the same statement, it marks the pair and leaves
 both unchecked, since they add up to zero.
 
@@ -338,7 +339,8 @@ A few decisions worth knowing about:
 - **Deduplication is `(account, FITID, date, amount)`, not the FITID alone.** Some banks
   reuse one FITID across genuinely different transactions — a purchase and its refund, a
   fee and its principal, instalments 3/12 and 4/12. Keying on FITID alone silently drops
-  half of them.
+  half of them. Rows that share all four in an OFX are counted: with eight stored, a ninth is
+  new.
 - **Rules reference a category `key`, never its name.** That is what lets you rename
   "Groceries" without breaking classification, and what lets one rule set work in any
   language.

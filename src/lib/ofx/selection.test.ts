@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { planImport, rowsToImport } from "./selection";
+import { planImport, rowsToImport, selectableRows } from "./selection";
 import { repeatedRows, rowKey } from "$lib/statement/key";
 import type { ReversalPhase } from "./reversals";
 import type { ParsedTransaction } from "$lib/statement/types";
@@ -115,5 +115,16 @@ describe("rows identical in id, date and amount", () => {
   it("imports the first and leaves the others out", () => {
     const plan = planImport([other, again], new Set(), PHASES);
     expect(rowsToImport([other, again], plan.selected).map((t) => t.description)).toEqual(["PADARIA"]);
+  });
+});
+
+// The database refuses only the exact same row. One stored under another
+// position of its id would go in again.
+describe("selecting everything", () => {
+  it("leaves out what is stored already and keeps what only may be", () => {
+    const txs = [purchase, refund, other];
+    const duplicates = new Set(keys(purchase));
+    expect([...selectableRows(txs, duplicates)].sort()).toEqual(keys(other, refund));
+    expect(planImport(txs, duplicates, PHASES, new Set(keys(other))).probable).toEqual(new Set(keys(other)));
   });
 });

@@ -3,6 +3,7 @@
   import { locale } from "$lib/i18n/locale.svelte";
   import Icon from "$lib/components/ui/Icon.svelte";
   import { repeatedRows, rowKey } from "$lib/statement/key";
+  import { selectableRows } from "$lib/ofx/selection";
   import type { ParsedTransaction } from "$lib/statement/types";
   import type { ReversalInfo, ReversalRole } from "$lib/ofx/reversals";
 
@@ -14,7 +15,7 @@
      *  a `rowKey`, never a bare id: a statement may repeat one. */
     duplicateKeys: Set<string>;
     reversalMap?: Map<string, ReversalInfo>;
-    /** Rows that probably repeat a row stored under another id. */
+    /** Rows that probably repeat one stored under another id or on a close day. */
     probable?: Set<string>;
     selected: Set<string>;
     ontoggle: (key: string) => void;
@@ -32,9 +33,8 @@
   }: Props = $props();
 
   let repeated = $derived(repeatedRows(transactions));
-  let allChecked = $derived(
-    transactions.length > 0 && transactions.every((t) => !t.fitid || selected.has(rowKey(t)!)),
-  );
+  let selectable = $derived(selectableRows(transactions, duplicateKeys));
+  let allChecked = $derived(selectable.size > 0 && [...selectable].every((key) => selected.has(key)));
 
   function reversalLabel(role: ReversalRole): string {
     return tr("import.role_" + role);
@@ -60,6 +60,7 @@
             checked={allChecked}
             onchange={(e) => ontoggleAll((e.currentTarget as HTMLInputElement).checked)}
             aria-label={tr("import.toggle_all")}
+            disabled={selectable.size === 0}
             class="accent-[var(--color-accent)]"
           />
         </th>
@@ -93,7 +94,7 @@
             <input
               type="checkbox"
               checked={isSel}
-              disabled={own === null}
+              disabled={own === null || isDup}
               onchange={() => own !== null && ontoggle(own)}
               aria-label={t.description}
               class="accent-[var(--color-accent)]"

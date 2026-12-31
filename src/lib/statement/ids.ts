@@ -3,12 +3,14 @@
  *
  * Some banks reuse one id across distinct transactions. Nubank does it
  * within a day (the IOF fee and its purchase); others repeat a constant
- * id on every row. Each row still needs an id unique in the file (the
- * keyed `{#each}`, the selection) and the SAME id in every statement that
- * contains it, or re-importing an overlapping statement inserts it twice.
+ * id on every row. Each row still needs an id unique in the file, for the
+ * selection and the database's UNIQUE.
  * So repeats are numbered within their day ("#2", "#3" — what Nubank rows
  * have always been stored as), and an id that recurs on other days also
- * carries its date.
+ * carries its date. A bank may list them in another order in the next file, so
+ * the same row can come with another number: `bank_id` in the transactions
+ * command takes both off to find what is stored. Rows are stored with these
+ * ids, so their form can't change without it.
  *
  * Pass every line, also the ones left out of the import: the ids of the ones
  * that stay are stored, and must not depend on what is ignored.

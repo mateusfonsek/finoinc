@@ -12,6 +12,10 @@ import type { ParsedTransaction } from "$lib/statement/types";
  * equal purchases on a card's closing day, one on each bill: both are `#1`, and
  * the second reads as already imported.
  *
+ * The date is part of the id, so a row whose date the bank moves comes in as a
+ * new one, with no warning: with no id from the bank, nothing tells it from the
+ * same bus fare paid the next day.
+ *
  * These ids are stored, so their form can never change. OFX rows get `csv:`
  * too: a transaction written the same way in both files is then the same one,
  * whichever comes in first.

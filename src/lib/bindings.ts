@@ -111,10 +111,13 @@ async listTransactions(filters: TransactionFilters | null) : Promise<Result<Tran
 },
 /**
  * Insert a batch of new transactions. Returns counts of inserted vs skipped (duplicates).
- * Dedup happens via UNIQUE(account_id, ofx_fitid, date, amount) + INSERT OR IGNORE.
- * The triple matches genuinely identical transactions — the same FITID with a
- * different amount or date (typical Nubank case: original purchase plus
+ * Dedup happens via UNIQUE(account_id, ofx_fitid, date, amount): the same FITID
+ * with a different amount or date (typical Nubank case: original purchase plus
  * refund) is stored as a distinct tx.
+ * 
+ * That only stops a row stored under the very same id. One stored under another
+ * position of it is for [`existing_keys`] to find, and must not be sent here:
+ * from the selected rows alone, a ninth equal instalment looks like the first.
  */
 async insertTransactions(accountId: number, txs: NewTransaction[], fromCsv: boolean) : Promise<Result<InsertResult, string>> {
     try {
@@ -1026,7 +1029,11 @@ export type TransferSummary = { total_out: string; total_in: string; count: numb
  * Triple used to dedupe against the composite UNIQUE
  * `(account_id, ofx_fitid, date, amount)` from the `transactions` table.
  */
-export type TxKey = { ofx_fitid: string; date: string; amount: string }
+export type TxKey = { ofx_fitid: string; date: string; amount: string; 
+/**
+ * Not part of the key: tells apart rows that share the bank's id.
+ */
+description: string }
 export type UpdateCategory = { name: string; color_token: string | null; kind: string }
 /**
  * Whether the updater can replace this install in place.

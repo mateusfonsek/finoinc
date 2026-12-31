@@ -10,6 +10,7 @@
   import Page from "$lib/components/ui/Page.svelte";
   import Card from "$lib/components/ui/Card.svelte";
   import Icon from "$lib/components/ui/Icon.svelte";
+  import EmptyState from "$lib/components/ui/EmptyState.svelte";
   import ErrorNote from "$lib/components/ui/ErrorNote.svelte";
   import Spinner from "$lib/components/ui/Spinner.svelte";
   import { rise } from "$lib/motion";
@@ -33,7 +34,7 @@
   import CsvMapping from "$lib/components/import/CsvMapping.svelte";
   import { resolveAccount, type AccountChoice } from "$lib/import/account";
   import AccountPicker from "$lib/components/import/AccountPicker.svelte";
-  import type { SkippedRow } from "$lib/csv/parse";
+  import { describeSkipped, nothingReadable } from "$lib/statement/skipped";
   import type { ReversalInfo } from "$lib/ofx/reversals";
   import { planImport } from "$lib/ofx/selection";
   import type {
@@ -46,7 +47,7 @@
 
   type PendingImport = {
     file: File;
-    parsed: ParsedStatement & { skipped?: SkippedRow[] };
+    parsed: ParsedStatement;
     /** The CSV format it was read with; absent for OFX. */
     formatId?: string;
   };
@@ -215,8 +216,9 @@
 
   /** A loaded statement enters the preview. */
   async function accept(result: LoadResult): Promise<void> {
+    // An earlier file's error would read as this one's.
+    error = null;
     if (result.kind === "needs_mapping") {
-      error = null;
       mapping = { file: result.file, table: result.table, seed: result.seed };
       return;
     }
@@ -768,7 +770,7 @@
           </div>
         </div>
 
-        {#if p.skipped && p.skipped.length > 0}
+        {#if p.skipped.length > 0}
           <details class="card px-3.5 py-2.5 text-sub text-fg-muted">
             <summary class="cursor-pointer select-none">
               {p.skipped.length === 1
@@ -776,27 +778,31 @@
                 : t("import.rows_ignored_many", { n: p.skipped.length })}
             </summary>
             <ul class="mt-2 flex flex-col gap-0.5 tabular">
-              {#each p.skipped as row (row.line)}
-                <li>
-                  {t("import.rows_ignored_line", {
-                    line: row.line,
-                    reason: t("import.rows_ignored_reason_" + row.reason),
-                  })}
-                </li>
+              {#each p.skipped as row}
+                <li>{describeSkipped(row)}</li>
               {/each}
             </ul>
           </details>
         {/if}
 
-        <ImportPreview
-          transactions={p.transactions}
-          {duplicateKeys}
-          {probable}
-          {reversalMap}
-          {selected}
-          ontoggle={toggle}
-          ontoggleAll={toggleAll}
-        />
+        {#if p.transactions.length > 0}
+          <ImportPreview
+            transactions={p.transactions}
+            {duplicateKeys}
+            {probable}
+            {reversalMap}
+            {selected}
+            ontoggle={toggle}
+            ontoggleAll={toggleAll}
+          />
+        {:else if nothingReadable([p])}
+          <!-- Only one account of several: a whole file like this never gets here. -->
+          <ErrorNote message={t("import.none_readable")} />
+        {:else}
+          <div class="card">
+            <EmptyState icon="inbox" title={t("import.no_transactions")} compact />
+          </div>
+        {/if}
       </div>
 
       <aside class="card p-4 flex flex-col gap-2 text-sub sticky top-[calc(var(--titlebar-h)+64px)]">

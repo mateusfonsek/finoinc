@@ -1,11 +1,8 @@
 import { normalizeTransactionText } from "$lib/ofx/normalize";
 import { computeSummary } from "$lib/statement/summary";
-import type { ParsedStatement, ParsedTransaction } from "$lib/statement/types";
+import type { ParsedStatement, ParsedTransaction, SkippedRow } from "$lib/statement/types";
 import type { CsvFormat } from "./formats";
 import type { CsvTable } from "./read";
-
-/** A data row left out of the statement, by its 1-based line in the file. */
-export type SkippedRow = { line: number; reason: "date" | "amount" };
 
 /** No row parsed: the mapping is wrong, and `column` says where. */
 export class CsvMappingError extends Error {
@@ -120,7 +117,7 @@ function rowAmount(row: string[], f: CsvFormat): string | null {
  * out and reported, never fatal — unless every row fails, which means the
  * mapping itself is wrong.
  */
-export function parseCsv(table: CsvTable, format: CsvFormat): ParsedStatement & { skipped: SkippedRow[] } {
+export function parseCsv(table: CsvTable, format: CsvFormat): ParsedStatement {
   const transactions: ParsedTransaction[] = [];
   const skipped: SkippedRow[] = [];
   let anyDate = false;

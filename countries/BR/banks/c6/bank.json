@@ -2,7 +2,7 @@
   "name": "C6 Bank",
   "code": "336",
   "namesInStatements": ["C6"],
-  "balanceLines": ["Saldo do dia"],
+  "balanceLines": ["Saldo Anterior", "Saldo do dia", "Saldo final"],
   "layouts": [
     {
       "id": "c6-checking",

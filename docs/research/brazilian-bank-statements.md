@@ -50,7 +50,7 @@ Quirks a reader has to survive:
 | Inter, card | `,` | nothing, BOM | `Data,Lançamento,Categoria,Tipo,Valor` | `dd/mm/yyyy` | `R$ 15,00`; purchases positive |
 | C6, account | `,` | title, account, dates, BOM | `Data Lançamento,Data Contábil,Título,Descrição,Entrada(R$),Saída(R$)`; also with `Saldo do Dia(R$)` | `dd/mm/yyyy` | two unsigned columns, decimal point; two files use `;` and a decimal comma |
 | C6, card | `;` | nothing | `Data de Compra;Nome no Cartão;Final do Cartão;Categoria;Descrição;Parcela;Valor (em US$);Cotação (em R$);Valor (em R$)` | `dd/mm/yyyy` | last column, decimal point; purchases positive |
-| Banco do Brasil, account | `,` | nothing, Windows-1252 | `Data,Lançamento,Detalhes,N° documento,Valor,Tipo Lançamento` (`N°` or `Nº`) | `dd/mm/yyyy` | signed, decimal comma |
+| Banco do Brasil, account | `,` | nothing, Windows-1252 | `Data,Lançamento,Detalhes,N° documento,Valor,Tipo Lançamento` (`N°` or `Nº`) | `dd/mm/yyyy` | decimal comma; signed, but not in every file |
 | Santander, account | `;` | title, holder, account, period | `Data;Descrição;Valor;Saldo` | `dd/mm/yyyy` | signed, decimal comma |
 | Itaú, account | `;` | nothing | `data;lançamento;ag./origem;valor (R$);saldos (R$)` | `dd/mm/yyyy` | signed, decimal comma |
 | Mercado Pago, account | `;` | a totals header and its row | `RELEASE_DATE;TRANSACTION_TYPE;REFERENCE_ID;TRANSACTION_NET_AMOUNT;PARTIAL_BALANCE` | `dd-mm-yyyy` | signed, decimal comma |
@@ -67,6 +67,7 @@ Notes per layout:
   pulodogato, so Finoinc does not recognize it yet.
 - **C6, card.** An older header reads `Data;Nome Cartão;Final Cartão;…`, with a decimal comma. It has
   one source, c6bank-transactions, so Finoinc does not recognize it yet.
+  Every file with the current header uses a decimal point, except one its author calls unconfirmed.
 - **Banco do Brasil.** The counterparty is in `Detalhes`. Balance lines have no `Tipo Lançamento`,
   and some are dated `00/00/0000`. In ofx-reader and in
   [mohit-1710/fecho](https://github.com/mohit-1710/fecho/tree/HEAD/fixtures/statements) money out has no
@@ -75,6 +76,7 @@ Notes per layout:
 - **Itaú.** Balance lines leave `valor (R$)` empty. A `LANÇAMENTO FUTURO` line, in treasury, has not
   happened yet; in Itaú's spreadsheet and PDF those lines come under a `lançamentos futuros` title.
 - **Mercado Pago.** `REFERENCE_ID` is the operation's id. It is unique in the three files found.
+  The bank code, 323, is the one [bank lists](https://www.remessaonline.com.br/blog/codigo-mercado-pago/) give.
 
 Sources: [B0RGESdaniel/dnheiro](https://github.com/B0RGESdaniel/dnheiro/tree/HEAD/src/features/import/parsers/__fixtures__),
 [hhenriqu/pulodogato](https://github.com/hhenriqu/pulodogato/tree/HEAD/scripts/fixtures),

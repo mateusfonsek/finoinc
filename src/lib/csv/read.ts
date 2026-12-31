@@ -1,7 +1,14 @@
 /** A CSV as rows of text, before anything is interpreted. `preamble` is how
  *  many file lines come before the header (bank title, period, blank lines);
- *  `above` is what they say. */
-export type CsvTable = { header: string[]; rows: string[][]; preamble: number; above?: string[][] };
+ *  `above` is what they say. `lines` is where in the file each row starts,
+ *  counting from 1. */
+export type CsvTable = {
+  header: string[];
+  rows: string[][];
+  preamble: number;
+  above?: string[][];
+  lines?: number[];
+};
 
 /** The file has no data rows — empty, or a header alone. */
 export class CsvEmptyError extends Error {
@@ -55,9 +62,16 @@ export function readCsv(bytes: Uint8Array, isKnownHeader: (header: string[], abo
 
 function tableAt(records: Record_[], headerAt: number): CsvTable {
   const header = records[headerAt];
-  const rows = fieldsOf(records.slice(headerAt + 1));
+  const below = records.slice(headerAt + 1);
+  const rows = fieldsOf(below);
   if (rows.length === 0) throw new CsvEmptyError();
-  return { header: header.fields.map((h) => h.trim()), rows, preamble: header.line, above: fieldsOf(records.slice(0, headerAt)) };
+  return {
+    header: header.fields.map((h) => h.trim()),
+    rows,
+    preamble: header.line,
+    above: fieldsOf(records.slice(0, headerAt)),
+    lines: below.map((r) => r.line + 1),
+  };
 }
 
 function fieldsOf(records: Record_[]): string[][] {
@@ -128,7 +142,7 @@ function split(text: string, delimiter: string): Record_[] {
         const closed = next === undefined || next === delimiter || next === "\n" || next === "\r";
         if (ranIntoRows(field, delimiter, closed)) i = reopenAsText();
       } else {
-        if (c === "\n") line++;
+        if (c === "\n" || (c === "\r" && text[i + 1] !== "\n")) line++;
         field += c;
       }
       if (quoted && i >= text.length - 1 && ranIntoRows(field, delimiter, false)) i = reopenAsText();
@@ -157,10 +171,13 @@ function split(text: string, delimiter: string): Record_[] {
   return out;
 }
 
-/** Whether a quoted field holds the rows below it: it spans lines and
- *  delimiters, and its quote closes mid-text or a line in it opens with a date. */
+/** Whether a quoted field holds the rows below it. It spans lines, and either
+ *  its closing quote is the one that opens the next row, or it spans delimiters
+ *  too and closes mid-text or has a line that opens with a date. */
 function ranIntoRows(field: string, delimiter: string, closed: boolean): boolean {
   const lines = field.split(/[\r\n]+/);
-  if (lines.length < 2 || !field.includes(delimiter)) return false;
+  if (lines.length < 2) return false;
+  if (!closed && lines.at(-1)!.trim() === "") return true;
+  if (!field.includes(delimiter)) return false;
   return !closed || lines.slice(1).some((l) => /^\s*"?\d{1,4}[/-]\d{1,2}[/-]\d{1,4}"?$/.test(l.split(delimiter)[0]) && l.includes(delimiter));
 }

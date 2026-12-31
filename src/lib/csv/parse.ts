@@ -36,9 +36,9 @@ export type CsvReading = {
   direction?: { in: string[]; out: string[] };
   /** Descriptions of what has not happened yet. */
   futureLines?: string[];
-  /** How many columns a row may have. In one with more, an unquoted delimiter
-   *  pushed the amounts out of place. */
-  strictWidth?: number;
+  /** Refuse a row whose columns are not the header's (an unquoted delimiter
+   *  pushes the amounts out of place), and tell repeated bank ids apart. */
+  strict?: boolean;
 };
 
 /** No row parsed: the mapping is wrong, and `column` says where. */
@@ -74,6 +74,8 @@ export function parseAmount(raw: string, decimal?: CsvReading["decimal"]): strin
     s = s.slice(1, -1);
   }
   if (s.startsWith("-")) {
+    // Negative twice: nothing says which was meant.
+    if (negative && decimal) return null;
     negative = !negative;
     s = s.slice(1);
   } else if (s.startsWith("+")) {
@@ -139,6 +141,27 @@ function sideAmount(raw: string, decimal: CsvReading["decimal"]): string | null 
   return v === null || !/[1-9]/.test(v) ? null : v.replace(/^-/, "");
 }
 
+function cellAt(row: string[], i: number | undefined): string {
+  return i === undefined ? "" : (row[i] ?? "").trim();
+}
+
+/** Tells whether a row has the header's columns, so that each amount is in its
+ *  place. Some exports end every row in delimiters the header lacks, or leave
+ *  the last columns out of every row. It takes two rows to tell that from a row
+ *  with a column out of place. */
+function widthCheck(table: CsvTable): (row: string[]) => boolean {
+  const { header, rows } = table;
+  let width = header.length;
+  while (width > 0 && header[width - 1].trim() === "") width--;
+  const lengths = rows.map((r) => r.length);
+  const full = lengths.filter((n) => n >= width);
+  const widest = Math.max(header.length, full.length > 1 ? Math.min(...full) : 0);
+  const longest = Math.max(...lengths);
+  const narrowest = lengths.filter((n) => n === longest).length > 1 ? Math.min(width, longest) : width;
+  return (row) =>
+    row.length >= narrowest && row.length <= widest && row.slice(width).every((v) => v.trim() === "");
+}
+
 function rowAmount(row: string[], f: CsvReading): string | null {
   const c = f.columns;
   let amount: string | null;
@@ -147,15 +170,14 @@ function rowAmount(row: string[], f: CsvReading): string | null {
   } else {
     // Banks with Crédito/Débito columns fill the unused side with "", "-" or
     // "0,00". Whatever is left is inflow minus outflow.
-    const cell = (i: number | undefined) => (i === undefined ? "" : (row[i] ?? "").trim());
     // A number that can't be read must not leave the other side to stand alone.
-    if ([cell(c.inflow), cell(c.outflow)].some((v) => /\d/.test(v) && parseAmount(v, f.decimal) === null)) return null;
+    if ([cellAt(row, c.inflow), cellAt(row, c.outflow)].some((v) => /\d/.test(v) && parseAmount(v, f.decimal) === null)) return null;
     // Its sign would be dropped, and money out would become income.
-    if (f.decimal && /^\D*-/.test(cell(c.inflow)) && sideAmount(cell(c.inflow), f.decimal) !== null) return null;
-    const inflow = sideAmount(cell(c.inflow), f.decimal);
-    const outflow = sideAmount(cell(c.outflow), f.decimal);
+    if (f.decimal && parseAmount(cellAt(row, c.inflow), f.decimal)?.startsWith("-")) return null;
+    const inflow = sideAmount(cellAt(row, c.inflow), f.decimal);
+    const outflow = sideAmount(cellAt(row, c.outflow), f.decimal);
     if (inflow === null && outflow === null) {
-      const zero = [cell(c.inflow), cell(c.outflow)].some((v) => parseAmount(v, f.decimal) !== null);
+      const zero = [cellAt(row, c.inflow), cellAt(row, c.outflow)].some((v) => parseAmount(v, f.decimal) !== null);
       amount = zero ? "0.00" : null;
     } else if (outflow === null) amount = inflow;
     else if (inflow === null) amount = negate(outflow);
@@ -211,25 +233,24 @@ export function parseCsv(table: CsvTable, reading: CsvReading): ParsedStatement 
   const bank = bankWithKey(reading.bank);
   const payments = (reading.payments ?? []).map(words);
   const futureLines = (reading.futureLines ?? []).map(words);
-  const { columns, strictWidth } = reading;
-  const cell = (row: string[], i: number | undefined) => (i === undefined ? "" : (row[i] ?? "").trim());
+  const { columns, strict } = reading;
+  const inPlace = strict ? widthCheck(table) : () => true;
   const rows = table.rows.map((row) => ({
     row,
-    date: parseDate(cell(row, columns.date), reading.dateFormat),
-    id: cell(row, columns.bankId) || null,
+    date: parseDate(cellAt(row, columns.date), reading.dateFormat),
+    id: cellAt(row, columns.bankId) || null,
   }));
   const ids =
-    strictWidth === undefined
-      ? rows.map((r) => r.id)
-      : uniqueIds(rows.map(({ row, date, id }) => ({ id, date: date ?? cell(row, columns.date) })));
+    strict
+      ? uniqueIds(rows.map(({ row, date, id }) => ({ id, date: date ?? cellAt(row, columns.date) })))
+      : rows.map((r) => r.id);
   let anyDate = false;
   let inFuture = false;
   for (const [i, { row, date }] of rows.entries()) {
-    const line = table.preamble + 2 + i;
-    const written = cell(row, columns.date);
+    const line = table.lines?.[i] ?? table.preamble + 2 + i;
+    const written = cellAt(row, columns.date);
     const description = rowDescription(row, reading);
-    const misplaced = strictWidth !== undefined && row.slice(strictWidth).some((v) => v.trim() !== "");
-    const read = misplaced ? null : rowAmount(row, reading);
+    const read = inPlace(row) ? rowAmount(row, reading) : null;
 
     // A line with nothing but a title has it in the first column.
     const title = description === "" && !date;
@@ -237,15 +258,17 @@ export function parseCsv(table: CsvTable, reading: CsvReading): ParsedStatement 
     const leaveOut = (reason: "balance" | "future") =>
       skipped.push({
         date: title ? "" : (date ?? written),
-        amount: read ?? cell(row, columns.amount),
+        amount: read ?? cellAt(row, columns.amount),
         description: what,
         reason,
       });
-    if (isBalanceLine(bank, what)) {
+    // The kind of movement alone may say it, whatever the text beside it.
+    const kind = normalizeTransactionText(row[[columns.description].flat()[0]] ?? "");
+    if (isBalanceLine(bank, what) || (kind !== "" && isBalanceLine(bank, kind))) {
       leaveOut("balance");
       continue;
     }
-    const future = futureLines.includes(words(what));
+    const future = futureLines.some((l) => words(what).startsWith(l));
     // With no date it is the title of the lines below it.
     if (future && !date) inFuture = true;
     if (future || inFuture) {

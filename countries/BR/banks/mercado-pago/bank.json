@@ -2,6 +2,7 @@
   "name": "Mercado Pago",
   "code": "323",
   "namesInStatements": ["Mercado Pago"],
+  "balanceLines": ["Saldo Anterior", "Saldo do dia", "Saldo final"],
   "layouts": [
     {
       "id": "mercado-pago-checking",

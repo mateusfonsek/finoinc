@@ -75,9 +75,9 @@ export function layoutReading(layout: Layout, header: string[]): CsvReading {
     payments,
     direction,
     futureLines,
-    // Nubank's layouts have no `decimal`: rows stored before this check
-    // existed must keep the ids they were stored under.
-    strictWidth: decimal === undefined ? undefined : header.length,
+    // Nubank's layouts have no `decimal`: what they read was stored before
+    // these checks existed, and must stay the same.
+    strict: decimal !== undefined,
     invertSign: layout.spending === "positive",
     columns: {
       date: at(c.date),

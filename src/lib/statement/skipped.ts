@@ -9,7 +9,7 @@ export function isUnreadable(row: SkippedRow): boolean {
 }
 
 /** Whether these statements had transactions and none could be read. Balance
- *  lines alone are not that: they are a period with no transactions. */
+ *  and future lines alone are not that: they are a period with no transactions. */
 export function nothingReadable(statements: ParsedStatement[]): boolean {
   return (
     statements.every((s) => s.transactions.length === 0) &&

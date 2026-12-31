@@ -2,6 +2,7 @@
   "name": "Santander",
   "code": "033",
   "namesInStatements": ["Santander"],
+  "balanceLines": ["Saldo Anterior", "Saldo do dia", "Saldo final"],
   "layouts": [
     {
       "id": "santander-checking",

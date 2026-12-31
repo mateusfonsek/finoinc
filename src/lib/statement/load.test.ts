@@ -572,7 +572,6 @@ CHARSET:1252
     ["inter card payment, negative", interCard('"01/03/2026","PAGAMENTO ON LINE","OUTROS","Compra à vista","-R$ 10,00"'), "10.00"],
     ["inter card payment, positive", interCard('"01/03/2026","PAGAMENTO ON LINE","OUTROS","Compra à vista","R$ 10,00"'), "10.00"],
     ["inter card payment, other wording", interCard('"01/03/2026","Pagto  Débito Automático","OUTROS","Compra à vista","R$ 10,00"'), "10.00"],
-    // A merchant whose name only starts like a payment is a purchase.
     ["c6 account purchase", c6Account("01/03/2026,01/03/2026,DEBITO DE CARTAO,LOJA,0.00,10.00,0.00"), "-10.00"],
     ["c6 account deposit", c6Account("01/03/2026,01/03/2026,Pix recebido,MARIA,10.00,0.00,0.00"), "10.00"],
     ["c6 card purchase", c6Card("01/03/2026;P;0;Loja;LOJA;Única;0;0;10.00"), "-10.00"],
@@ -587,6 +586,7 @@ CHARSET:1252
     ["itau deposit", itau("01/03/2026;PIX TRANSF MARIA01/03;;10,00;"), "10.00"],
     ["mercado pago purchase", mercadoPago("01-03-2026;Pagamento Loja;1;-10,00;0,00"), "-10.00"],
     ["mercado pago deposit", mercadoPago("01-03-2026;Pix recebido Maria;1;10,00;0,00"), "10.00"],
+    // A merchant whose name only starts like a payment is a purchase.
     ["inter card purchase at a payment company", interCard('"01/03/2026","PAGAMENTO ON LINE LOJA","OUTROS","Compra à vista","R$ 10,00"'), "-10.00"],
   ])("csv_sign_of_%s", async (_, content, amount) => {
     expect((await csvRows(content))[0][1]).toBe(amount);
@@ -659,13 +659,15 @@ CHARSET:1252
       "01/03/2026;RSHOP-LOJA-01/03;;-10,00;",
       "05/04/2026;LANÇAMENTO FUTURO;;-99,00;",
       "02/03/2026;TAR EXEMPLO;;-5,00;",
-      "lançamentos futuros;;;;",
+      "06/04/2026;LANÇAMENTO FUTURO - PIX;;-9,00;",
+      "lançamentos futuros 04/2026;;;;",
       "10/04/2026;SISPAG SALÁRIO;;8.500,00;",
     );
     expect(await csvRows(f)).toEqual([["2026-03-01", "-10.00", "RSHOP-LOJA-01/03"], ["2026-03-02", "-5.00", "TAR EXEMPLO"]]);
     expect(await csvIgnored(f)).toEqual([
       { date: "2026-04-05", amount: "-99.00", description: "LANÇAMENTO FUTURO", reason: "future" },
-      { date: "", amount: "", description: "lançamentos futuros", reason: "future" },
+      { date: "2026-04-06", amount: "-9.00", description: "LANÇAMENTO FUTURO - PIX", reason: "future" },
+      { date: "", amount: "", description: "lançamentos futuros 04/2026", reason: "future" },
       { date: "2026-04-10", amount: "8500.00", description: "SISPAG SALÁRIO", reason: "future" },
     ]);
   });
@@ -697,18 +699,67 @@ CHARSET:1252
   });
 
   it("c6_negative_money_in_is_refused_not_income", async () => {
-    const f = c6Account("01/03/2026,01/03/2026,A,B,-10.00,0.00,0.00", "02/03/2026,02/03/2026,A,B,5.00,0.00,0.00");
+    const f = c6Account(
+      "01/03/2026,01/03/2026,A,B,-10.00,0.00,0.00",
+      "01/03/2026,01/03/2026,A,B,(10.00),0.00,0.00",
+      "02/03/2026,02/03/2026,A,B,5.00,0.00,0.00",
+    );
     expect((await csvRows(f) as string[][]).map((r) => r[1])).toEqual(["5.00"]);
-    expect(await csvIgnored(f)).toEqual([{ line: 4, reason: "amount" }]);
+    expect(await csvIgnored(f)).toEqual([{ line: 4, reason: "amount" }, { line: 5, reason: "amount" }]);
+    expect(await csvRows(itau("01/03/2026;LOJA;;(-10,00);"))).toBe("needs_mapping");
   });
 
   // An unquoted delimiter pushes every amount one column to the right.
+  it.each([
+    ["itau, one more", itau("01/03/2026;LOJA;;-5,00;", "02/03/2026;LOJA;FILIAL;1234;-87,30;")],
+    ["santander, one more", santander("01/03/2026;LOJA;-5,00;0,00", "02/03/2026;LOJA;10,00;-87,30;")],
+    ["c6, one less", c6Account("01/03/2026,01/03/2026,A,B,0.00,5.00,0.00", "02/03/2026,02/03/2026,LOJA,0.00,10.00,55.00")],
+  ])("csv_row_with_other_columns_than_the_header_is_refused_%s", async (_, f) => {
+    expect((await csvRows(f) as string[][]).map((r) => r[1])).toEqual(["-5.00"]);
+    expect((await csvIgnored(f)).map((s) => s.reason)).toEqual(["amount"]);
+  });
+
+  it("csv_rows_may_all_end_in_a_delimiter_the_header_lacks", async () => {
+    const f = interAccount("01/03/2026;Pix;A;-10,00;0,00;", "02/03/2026;Pix;B;5,00;0,00;");
+    expect((await csvRows(f) as string[][]).map((r) => r[1])).toEqual(["-10.00", "5.00"]);
+  });
+
+  it("csv_rows_may_all_leave_the_last_column_out", async () => {
+    const f = interAccount("01/03/2026;Pix;A;-10,00", "02/03/2026;Pix;B;5,00");
+    expect((await csvRows(f) as string[][]).map((r) => r[1])).toEqual(["-10.00", "5.00"]);
+  });
+
+  it("csv_ignored_line_is_its_line_in_the_file", async () => {
+    const f = santander('01/03/2026;"Pix\nA";-1,00;0,00', "", '02/03/2026;"Pix\nB";-1,00;0,00', "03/03/2026;C;x;0,00");
+    expect(await csvIgnored(f)).toEqual([{ line: 12, reason: "amount" }]);
+  });
+
+  // The whole statement read as one row, or a row gone, is never silent.
+  it("csv_quote_never_closed_in_the_last_column_loses_no_row", async () => {
+    const f = bb(
+      '"02/03/2026","Tarifa","","1","-5,00","Saída',
+      '"03/03/2026","Pix","ANA","2","-7,00","Saída"',
+      '"04/03/2026","Pix","BIA","3","-8,00","Saída"',
+    );
+    expect((await csvRows(f) as string[][]).map((r) => r[1])).toEqual(["-5.00", "-7.00", "-8.00"]);
+  });
+
+  it.each([
+    ["santander", santander("01/03/2026;LOJA;-5,00;0,00", "02/03/2026;Saldo anterior;500,00;500,00")],
+    ["mercado pago", mercadoPago("01-03-2026;Loja;1;-5,00;0,00", "02-03-2026;Saldo anterior;2;500,00;500,00")],
+    ["c6", c6Account("01/03/2026,01/03/2026,A,B,0.00,5.00,0.00", "02/03/2026,02/03/2026,Saldo anterior,,500.00,0.00,0.00")],
+    ["inter, with a text of its own", interAccount("01/03/2026;Pix;A;-5,00;0,00", "02/03/2026;SALDO ANTERIOR;Fevereiro;500,00;500,00")],
+  ])("csv_balance_is_not_income_in_%s", async (_, f) => {
+    expect((await csvRows(f) as string[][]).map((r) => r[1])).toEqual(["-5.00"]);
+    expect((await csvIgnored(f)).map((s) => s.reason)).toEqual(["balance"]);
+  });
+
   it("csv_row_with_more_columns_than_the_header_is_refused_not_misread", async () => {
     const f = c6Account(
       "01/03/2026,01/03/2026,DEBITO,LOJA,0.00,10.00,5.00",
       "02/03/2026,02/03/2026,PIX, MARIA,Pix,10.00,0.00,5.00",
       "03/03/2026,03/03/2026,PIX,MARIA,1500,00,0,00,5,00",
-      "04/03/2026,04/03/2026,PIX,MARIA,5.00,0.00,5.00,,",
+      "04/03/2026,04/03/2026,PIX,MARIA,5.00,0.00,5.00",
     );
     expect((await csvRows(f) as string[][]).map((r) => r[1])).toEqual(["-10.00", "5.00"]);
     expect(await csvIgnored(f)).toEqual([{ line: 5, reason: "amount" }, { line: 6, reason: "amount" }]);

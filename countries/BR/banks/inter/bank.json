@@ -2,7 +2,7 @@
   "name": "Inter",
   "code": "077",
   "namesInStatements": ["Inter"],
-  "balanceLines": ["Saldo Anterior", "Saldo final"],
+  "balanceLines": ["Saldo Anterior", "Saldo do dia", "Saldo final"],
   "layouts": [
     {
       "id": "inter-checking",

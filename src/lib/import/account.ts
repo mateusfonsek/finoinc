@@ -33,7 +33,7 @@ type Writes = {
  * by hand made it, maybe as the wrong kind.
  */
 export function resolveAccount(parsed: ParsedStatement, accounts: Account[]): AccountResolution {
-  const { ofxAcctid, type, hasTwin } = parsed.account;
+  const { ofxAcctid, type, mayHaveTwin } = parsed.account;
   if (ofxAcctid !== null) {
     const found = accounts.find((a) => a.ofx_acctid === ofxAcctid);
     if (found) return { account: found };
@@ -44,9 +44,11 @@ export function resolveAccount(parsed: ParsedStatement, accounts: Account[]): Ac
   const bank = knownBank(parsed);
   const candidates = bank === null ? accounts.filter((a) => a.kind === type) : maybeOf(parsed, accounts);
   const [only] = candidates;
-  const inDoubt = bank === null || hasTwin || only?.bank === null;
+  const inDoubt = bank === null || mayHaveTwin || only?.bank === null;
   if (candidates.length > 1 || (only && inDoubt)) return { ask: true };
-  if (!only && accounts.some((a) => a.bank === null && a.ofx_acctid === null)) return { ask: true };
+  // A blank number was once stored as one, shared by files of any bank.
+  const mayHoldIt = (a: Account) => (a.ofx_acctid === null ? a.bank === null : a.ofx_acctid.trim() === "");
+  if (!only && accounts.some(mayHoldIt)) return { ask: true };
   return only ? { account: only } : { create: newAccount(suggestedName(parsed, accounts), parsed) };
 }
 
@@ -57,7 +59,7 @@ function maybeOf(parsed: ParsedStatement, accounts: Account[]): Account[] {
   return accounts.filter((a) => a.kind === parsed.account.type && (a.bank === null || a.bank === bank));
 }
 
-/** An account of its own for an OFX, named after what the file says. Its number
+/** An account of its own for a numbered OFX, named after what the file says. Its number
  *  is what keeps the question from coming back. */
 export function separateAccount(parsed: ParsedStatement): AccountTarget {
   return { create: newAccount(parsed.account.displayName, parsed) };

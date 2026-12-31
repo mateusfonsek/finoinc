@@ -18,9 +18,9 @@ export function parseOfxAccounts(content: string): ParsedStatement[] {
   const file = readOfx(content);
   const described = file.statements.map((s) => toParsedStatement(file, s));
   for (const { account } of described) {
-    account.hasTwin = described.some((other) => other.account !== account && maybeTwins(account, other.account));
+    account.mayHaveTwin = described.some((other) => other.account !== account && maybeTwins(account, other.account));
   }
-  // With neither a number nor a transaction there is nothing to show.
+  // An account with no number tag and no transaction only counts as a twin.
   const statements = described.filter((_, i) => file.statements[i].acctid !== null || file.statements[i].transactions.length > 0);
   const withLines = statements.filter((s) => s.transactions.length > 0 || s.skipped.length > 0);
   return withLines.length > 0 ? withLines : statements.slice(0, 1);

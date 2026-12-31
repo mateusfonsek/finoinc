@@ -25,7 +25,7 @@ export interface ParsedAccount {
   type: "checking" | "credit_card";
   /** The file has another account that may be of the same bank and kind, even
    *  one with nothing to import. */
-  hasTwin?: boolean;
+  mayHaveTwin?: boolean;
 }
 
 export interface ParsedTransaction {

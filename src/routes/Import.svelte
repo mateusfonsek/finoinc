@@ -81,9 +81,9 @@
   /** Set while a statement with no account number waits for the user to say
    *  which account it is for. */
   let askAccount = $state<{ initial: number | null } | null>(null);
-  /** The accounts an OFX may be from. Empty when there was nothing to ask. */
+  /** The accounts a numbered OFX may be from. Empty when there was nothing to ask. */
   let maybeSame = $state<Account[]>([]);
-  /** Set while an OFX waits for the user to say whether it is from one of them. */
+  /** Set while a numbered OFX waits for the user to say whether it is from one of them. */
   let askSame = $state(false);
   let accounts = $state<Account[]>([]);
   /** The last file, when it was a CSV Finoinc can't read. It asks for nothing:
@@ -754,7 +754,7 @@
             kind={p.account.type}
             initial={askAccount.initial}
             suggestedName={target && "create" in target ? targetName(target) : suggestedName(p, accounts)}
-            severalInFile={!!p.account.hasTwin}
+            severalInFile={!!p.account.mayHaveTwin}
             {busy}
             onconfirm={chooseAccount}
             oncancel={target ? () => (askAccount = null) : undefined}

@@ -193,6 +193,13 @@ describe("an OFX that doesn't say its account number", () => {
     });
   });
 
+  // Older versions put every blank number, of any bank, in one account.
+  it("asks_before_a_new_account_when_one_was_stored_with_a_blank_number", async () => {
+    const db = app([existing(1, { name: "Mixed", ofx_acctid: "" })]);
+    await db.drop(checking(NUBANK, COFFEE, "<ACCTID></ACCTID>"), named("Mixed"));
+    expect(db.asked).toEqual([["Mixed"]]);
+  });
+
   it.each(["<ACCTID></ACCTID>", "<ACCTID> </ACCTID>", "<ACCTID>"])("a_blank_number_is_none (%s)", async (blank) => {
     const db = app();
     await db.drop(checking(INTER, COFFEE, blank));

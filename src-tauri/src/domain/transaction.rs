@@ -39,6 +39,8 @@ pub struct TxKey {
     pub ofx_fitid: String,
     pub date: String,
     pub amount: String,
+    /// Not part of the key: tells apart rows that share the bank's id.
+    pub description: String,
 }
 
 /// A row in the "largest expenses" widget — a transaction with its category

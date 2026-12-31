@@ -1,3 +1,5 @@
+use std::collections::{HashMap, HashSet};
+
 use rusqlite::params;
 use rusqlite::Connection;
 use rust_decimal::Decimal;
@@ -88,10 +90,13 @@ pub fn list_transactions(
 }
 
 /// Insert a batch of new transactions. Returns counts of inserted vs skipped (duplicates).
-/// Dedup happens via UNIQUE(account_id, ofx_fitid, date, amount) + INSERT OR IGNORE.
-/// The triple matches genuinely identical transactions — the same FITID with a
-/// different amount or date (typical Nubank case: original purchase plus
+/// Dedup happens via UNIQUE(account_id, ofx_fitid, date, amount): the same FITID
+/// with a different amount or date (typical Nubank case: original purchase plus
 /// refund) is stored as a distinct tx.
+///
+/// That only stops a row stored under the very same id. One stored under another
+/// position of it is for [`existing_keys`] to find, and must not be sent here:
+/// from the selected rows alone, a ninth equal instalment looks like the first.
 #[tauri::command]
 #[specta::specta]
 pub fn insert_transactions(
@@ -131,25 +136,40 @@ fn insert_batch(
     let mut inserted = 0u32;
     let mut skipped = 0u32;
     {
+        let mut same_row = tx_conn.prepare(
+            "SELECT 1 FROM transactions
+             WHERE account_id = ?1 AND ofx_fitid = ?2 AND date = ?3 AND amount = ?4 AND description = ?5",
+        )?;
         let mut stmt = tx_conn.prepare(
             "INSERT OR IGNORE INTO transactions
                 (account_id, date, amount, description, ofx_fitid, from_csv)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
         )?;
+        let mut insert = |tx: &NewTransaction, fitid: Option<&str>| {
+            stmt.execute(params![account_id, tx.date, tx.amount, tx.description, fitid, from_csv])
+        };
+        let mut taken = Vec::new();
         for tx in txs {
-            let changes = stmt.execute(params![
-                account_id,
-                tx.date,
-                tx.amount,
-                tx.description,
-                tx.ofx_fitid,
-                from_csv,
-            ])?;
-            if changes == 1 {
+            if insert(tx, tx.ofx_fitid.as_deref())? == 1 {
                 inserted += 1;
-            } else {
-                skipped += 1;
+            } else if let Some(fitid) = &tx.ofx_fitid {
+                taken.push((tx, fitid));
             }
+        }
+        // Another transaction has the id, because the bank listed this one first
+        // this time: it takes the next free position. After all the others, which
+        // keep their own.
+        for (tx, fitid) in taken {
+            if same_row.exists(params![account_id, fitid, tx.date, tx.amount, tx.description])? {
+                skipped += 1;
+                continue;
+            }
+            let id = without_position(fitid);
+            let mut position = 2;
+            while insert(tx, Some(&format!("{id}#{position}")))? == 0 {
+                position += 1;
+            }
+            inserted += 1;
         }
     }
     tx_conn.commit()?;
@@ -198,42 +218,172 @@ pub fn top_expenses(
         .map_err(AppError::from)
 }
 
-/// Given `(fitid, date, amount)` triples, returns the subset already present in
-/// this account. The frontend uses the triple as the duplicate key because the
-/// table's UNIQUE is composite — the same FITID with a different amount/date is a
-/// distinct transaction (e.g. an original purchase vs its refund).
-///
-/// The FITID is matched in both forms the parser may give the same row (see
-/// [`fitid_forms`]), so rows stored by earlier versions are recognized too.
-pub fn existing_keys(conn: &Connection, account_id: i64, keys: Vec<TxKey>) -> AppResult<Vec<TxKey>> {
-    let mut stmt = conn.prepare(
-        "SELECT 1 FROM transactions
-         WHERE account_id = ?1 AND ofx_fitid IN (?2, ?3) AND date = ?4 AND amount = ?5
-         LIMIT 1",
-    )?;
-    let mut existing: Vec<TxKey> = Vec::new();
-    for k in keys {
-        let (plain, dated) = fitid_forms(&k.ofx_fitid, &k.date);
-        if stmt.exists(params![account_id, plain, dated, k.date, k.amount])? {
-            existing.push(k);
-        }
-    }
-    Ok(existing)
+/// How many days apart the same transaction may be in two statements. Banks move
+/// a date to the next working day, and the longest wait is five days: from the
+/// Friday before Carnival to Ash Wednesday. Below a week, so that what is charged
+/// every week or month under one id is never taken for the one before it.
+const MOVED_DAYS: i64 = 5;
+
+/// Which rows of a statement are stored already. Each stored row accounts for
+/// one row of the statement at most: with eight equal instalments stored, a ninth
+/// is new.
+struct StoredMatch {
+    /// The statement's rows, without the ones equal in id, date and amount.
+    rows: Vec<(TxKey, DayAmount, Match)>,
+    /// Stored rows near the statement's days that none of its rows accounts for.
+    unmatched: Vec<StoredRow>,
 }
 
-/// The two ids `parseOfx` may give one row: `X` or `X#<date>`, each followed
-/// by `#2`, `#3`… when the FITID repeats within the day. Which one depends on
-/// whether the file repeats the FITID on another day, so the same row can
-/// arrive as either.
-fn fitid_forms(fitid: &str, date: &str) -> (String, String) {
-    let (id, nth) = match fitid.rsplit_once('#') {
-        Some((id, n)) if !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()) => {
-            (id, format!("#{n}"))
+#[derive(Clone, Copy, PartialEq)]
+enum Match {
+    None,
+    Probable,
+    Certain,
+}
+
+struct StoredRow {
+    fitid: Option<String>,
+    date: String,
+    amount: String,
+    description: String,
+    day_amount: DayAmount,
+    from_csv: bool,
+}
+
+/// A row's day and amount, read once to be compared many times.
+struct DayAmount {
+    day: Option<chrono::NaiveDate>,
+    /// To the cent: an OFX keeps the bank's `-50`, a CSV row arrives as `-50.00`.
+    amount: Option<Decimal>,
+}
+
+impl DayAmount {
+    fn read(date: &str, amount: &str) -> Self {
+        DayAmount {
+            day: date.parse().ok(),
+            amount: amount.parse::<Decimal>().ok().map(|a| a.round_dp(2)),
         }
-        _ => (fitid, String::new()),
+    }
+
+    /// Whether the amount is the same, `days` away in either direction.
+    fn matches(&self, other: &DayAmount, days: i64) -> bool {
+        let (Some(a), Some(b)) = (self.day, other.day) else { return false };
+        (a - b).num_days().abs() == days && self.amount.is_some() && self.amount == other.amount
+    }
+}
+
+/// Takes the whole statement: which row is the ninth can't be told from it alone.
+fn match_stored(conn: &Connection, account_id: i64, keys: &[TxKey]) -> AppResult<StoredMatch> {
+    let mut seen = HashSet::new();
+    let mut rows: Vec<_> = keys
+        .iter()
+        .filter(|k| seen.insert((&k.ofx_fitid, &k.date, &k.amount)))
+        .map(|k| (k.clone(), DayAmount::read(&k.date, &k.amount), Match::None))
+        .collect();
+    let dates = || keys.iter().map(|k| k.date.as_str());
+    let (Some(first), Some(last)) = (dates().min(), dates().max()) else {
+        return Ok(StoredMatch { rows, unmatched: Vec::new() });
     };
-    let plain = id.strip_suffix(&format!("#{date}")).unwrap_or(id);
-    (format!("{plain}{nth}"), format!("{plain}#{date}{nth}"))
+    let mut stmt = conn.prepare(
+        "SELECT ofx_fitid, date, amount, description, from_csv FROM transactions
+         WHERE account_id = ?1
+           AND date BETWEEN date(?2, ?4) AND date(?3, ?5)
+         ORDER BY id",
+    )?;
+    let (before, after) = (format!("-{MOVED_DAYS} days"), format!("+{MOVED_DAYS} days"));
+    let mut stored: Vec<Option<StoredRow>> = stmt
+        .query_map(params![account_id, first, last, before, after], |r| {
+            let (date, amount): (String, String) = (r.get(1)?, r.get(2)?);
+            Ok(Some(StoredRow {
+                fitid: r.get(0)?,
+                day_amount: DayAmount::read(&date, &amount),
+                date,
+                amount,
+                description: r.get(3)?,
+                from_csv: r.get(4)?,
+            }))
+        })?
+        .collect::<Result<_, _>>()?;
+
+    let mut by_bank_id: HashMap<String, Vec<usize>> = HashMap::new();
+    for (i, row) in stored.iter().enumerate() {
+        if let Some(StoredRow { fitid: Some(fitid), date, .. }) = row {
+            by_bank_id.entry(bank_id(fitid, date).to_string()).or_default().push(i);
+        }
+    }
+
+    // From the surest to the least sure, each over the whole statement, so that
+    // no row takes the stored one that another matches better.
+    let mut take = |found: Match, same: &dyn Fn(&TxKey, &DayAmount, &StoredRow) -> bool| {
+        for (k, day_amount, state) in rows.iter_mut().filter(|(.., state)| *state == Match::None) {
+            let candidates = by_bank_id.get(bank_id(&k.ofx_fitid, &k.date));
+            let c = candidates.into_iter().flatten().find(|&&c| {
+                stored[c].as_ref().is_some_and(|row| same(k, day_amount, row))
+            });
+            if let Some(&c) = c {
+                stored[c] = None;
+                *state = found;
+            }
+        }
+    };
+    let same_id = |k: &TxKey, row: &StoredRow| row.fitid.as_deref() == Some(&k.ofx_fitid);
+    let same_key = |k: &TxKey, row: &StoredRow| row.date == k.date && row.amount == k.amount;
+    let same_text = |k: &TxKey, row: &StoredRow| row.description == k.description;
+    take(Match::Certain, &|k, _, row| same_id(k, row) && same_key(k, row) && same_text(k, row));
+    take(Match::Certain, &|k, _, row| same_key(k, row) && same_text(k, row));
+    for days in 0..=MOVED_DAYS {
+        take(Match::Probable, &|k, d, row| row.day_amount.matches(d, days) && same_text(k, row));
+    }
+    // An earlier version may have read the text another way (its accents).
+    take(Match::Certain, &|k, _, row| same_id(k, row) && same_key(k, row));
+    // Banks that repeat one id on every row have two merchants under it.
+    take(Match::Probable, &|_, d, row| row.day_amount.matches(d, 0));
+
+    Ok(StoredMatch { rows, unmatched: stored.into_iter().flatten().collect() })
+}
+
+/// The id the bank gave, without what `uniqueIds` (`src/lib/statement/ids.ts`)
+/// adds to tell its rows apart: `X`, `X#2`, `X#<date>` and `X#<date>#2` are all
+/// `X`. The same row may be stored as any of them, because the number is its
+/// position in the file and the date is there only when the file repeats the id
+/// on another day.
+///
+/// In an id made from the content (`csv:…#1`) the number counts equal rows, and
+/// the date and the amount are part of the rest. So it only ever matches a row
+/// of the same day.
+fn bank_id<'a>(fitid: &'a str, date: &str) -> &'a str {
+    let id = without_position(fitid);
+    id.strip_suffix(date).and_then(|rest| rest.strip_suffix('#')).unwrap_or(id)
+}
+
+/// Takes off `#2`, `#3`…, and never a longer number, which would be the bank's own.
+fn without_position(fitid: &str) -> &str {
+    match fitid.rsplit_once('#') {
+        Some((id, "1")) if id.starts_with("csv:") => id,
+        Some((id, n))
+            if n.len() <= 4 && !n.starts_with('0') && n.parse::<u16>().is_ok_and(|n| n > 1) =>
+        {
+            id
+        }
+        _ => fitid,
+    }
+}
+
+impl StoredMatch {
+    fn keys(self, wanted: Match) -> Vec<TxKey> {
+        self.rows.into_iter().filter(|(.., state)| *state == wanted).map(|(k, ..)| k).collect()
+    }
+}
+
+/// The rows of a statement that are certainly stored in this account: same bank
+/// id, day and amount, whatever the position that tells apart rows sharing the id
+/// (see [`bank_id`]). `keys` is the whole statement, because equal rows are counted.
+/// One with another text is certain only under the very same position.
+///
+/// The bank's id alone is not enough: the same one with another amount or on
+/// another day is another transaction, such as a purchase and its refund.
+pub fn existing_keys(conn: &Connection, account_id: i64, keys: &[TxKey]) -> AppResult<Vec<TxKey>> {
+    Ok(match_stored(conn, account_id, keys)?.keys(Match::Certain))
 }
 
 #[tauri::command]
@@ -244,56 +394,42 @@ pub fn check_existing_tx_keys(
     keys: Vec<TxKey>,
 ) -> AppResult<Vec<TxKey>> {
     let conn = db.conn.lock().expect("db mutex poisoned");
-    existing_keys(&conn, account_id, keys)
+    existing_keys(&conn, account_id, &keys)
 }
 
-/// Keys that probably repeat a transaction already stored under a different id:
-/// the same account imported by OFX and by CSV, in either order, where the ids
-/// rarely match. `from_csv` says what `keys` were read from. Two things don't
-/// count:
+/// The rows of a statement that are probably stored already, but not certainly.
+/// `keys` is the whole statement and `from_csv` says what it was read from.
 ///
-/// - A row stored by this same batch (its fitid, date and amount are among
-///   `keys`; a fitid alone may be on several rows). That is an
-///   exact duplicate, and two different coffees of the same price on the same
-///   day must not shadow each other. A row stored under the key's own id counts
-///   when only the amount's text differs (`-50`, `-50.00`): the exact check
-///   misses it.
-/// - Two OFX rows. The bank tells them apart, however alike.
+/// - Same bank id, amount and text, with the day moved (see [`MOVED_DAYS`]).
+/// - Same bank id, day and amount, with the amount written another way (`-50`,
+///   `-50.00`) or another text.
+/// - Another id, same day and amount: the account was imported by OFX and by CSV,
+///   in either order, where the ids rarely match. A stored row that another row
+///   of the statement accounts for doesn't count: two different coffees of the
+///   same price on the same day must not shadow each other. Nor do two OFX rows:
+///   the bank tells them apart, however alike.
+///
+/// A row with an id made from its content (`csv:`) whose day moved is not found:
+/// the day is part of that id, and with no id from the bank nothing tells it from
+/// the same bus fare paid the next day.
 pub fn probable_duplicates(
     conn: &Connection,
     account_id: i64,
     keys: &[TxKey],
     from_csv: bool,
 ) -> AppResult<Vec<TxKey>> {
-    let cents = |amount: &str| amount.parse::<Decimal>().ok().map(|a| a.round_dp(2));
-    let batch: std::collections::HashSet<_> =
-        keys.iter().map(|k| (k.ofx_fitid.as_str(), k.date.as_str(), cents(&k.amount))).collect();
-    let mut stmt = conn.prepare(
-        // Amounts are compared in cents: an OFX keeps the bank's `-50`, a CSV
-        // row arrives as `-50.00`.
-        "SELECT ofx_fitid, amount FROM transactions
-         WHERE account_id = ?1 AND date = ?2
-           AND CAST(ROUND(CAST(amount AS REAL) * 100) AS INTEGER)
-             = CAST(ROUND(CAST(?3 AS REAL) * 100) AS INTEGER)
-           AND (?4 OR from_csv OR ofx_fitid IS NULL)",
-    )?;
-    let mut out = Vec::new();
-    for k in keys {
-        let stored = stmt
-            .query_map(params![account_id, k.date, k.amount, from_csv], |r| {
-                Ok((r.get::<_, Option<String>>(0)?, r.get::<_, String>(1)?))
-            })?
-            .collect::<Result<Vec<_>, _>>()?;
-        if stored.iter().any(|(fitid, amount)| match fitid.as_deref() {
-            None => true,
-            Some(f) if f == k.ofx_fitid => *amount != k.amount,
-            // Its date and cents are `k`'s, or the query would not return it.
-            Some(f) => !batch.contains(&(f, k.date.as_str(), cents(&k.amount))),
-        }) {
-            out.push(k.clone());
+    let mut found = match_stored(conn, account_id, keys)?;
+    let other_file: Vec<_> = found
+        .unmatched
+        .iter()
+        .filter(|row| from_csv || row.from_csv || row.fitid.is_none())
+        .collect();
+    for (_, day_amount, state) in &mut found.rows {
+        if *state == Match::None && other_file.iter().any(|row| row.day_amount.matches(day_amount, 0)) {
+            *state = Match::Probable;
         }
     }
-    Ok(out)
+    Ok(found.keys(Match::Probable))
 }
 
 #[tauri::command]
@@ -383,6 +519,7 @@ mod tests {
             ofx_fitid: fitid.into(),
             date: date.into(),
             amount: amount.into(),
+            description: "X".into(),
         }
     }
 
@@ -643,7 +780,7 @@ mod tests {
         let found = super::existing_keys(
             &conn,
             acc,
-            vec![
+            &[
                 key("F1", "2026-04-12", "10"),
                 key("F1", "2026-04-12", "99"),
                 key("F1", "2026-04-13", "10"),
@@ -665,11 +802,11 @@ mod tests {
         assert_eq!(raw_insert_batch(&mut conn, acc, &[nth(1), nth(2)]), (2, 0));
 
         let overlapping = [nth(1), nth(2), nth(3)];
-        let keys = overlapping
+        let keys: Vec<_> = overlapping
             .iter()
             .map(|t| key(t.ofx_fitid.as_deref().unwrap(), &t.date, &t.amount))
             .collect();
-        let found = super::existing_keys(&conn, acc, keys).unwrap();
+        let found = super::existing_keys(&conn, acc, &keys).unwrap();
         let ids: Vec<_> = found.iter().map(|k| k.ofx_fitid.as_str()).collect();
         assert_eq!(ids, ["csv:50860bac7c7004a4#1", "csv:50860bac7c7004a4#2"]);
         assert_eq!(raw_insert_batch(&mut conn, acc, &overlapping), (1, 2));
@@ -690,7 +827,7 @@ mod tests {
         let found = super::existing_keys(
             &conn,
             acc,
-            vec![
+            &[
                 key("X#2026-01-05", "2026-01-05", "-100.00"),
                 key("X#2026-01-05#2", "2026-01-05", "-3.50"),
                 key("Y", "2026-01-05", "-7.00"),
@@ -701,6 +838,264 @@ mod tests {
         .unwrap();
         let ids: Vec<_> = found.iter().map(|k| k.ofx_fitid.as_str()).collect();
         assert_eq!(ids, ["X#2026-01-05", "X#2026-01-05#2", "Y", "Y#2"]);
+    }
+
+    #[derive(serde::Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct SharedIds {
+        name: String,
+        open: Bill,
+        closed: Bill,
+        closed_after_open: Found,
+        open_after_closed: Found,
+    }
+
+    #[derive(serde::Deserialize)]
+    struct Bill {
+        /// The bank's id, date, amount and text.
+        lines: Vec<[String; 4]>,
+        /// What the app makes of the bank's ids.
+        ids: Vec<String>,
+    }
+
+    /// Positions of the rows found already stored.
+    #[derive(serde::Deserialize, Debug, PartialEq)]
+    struct Found {
+        duplicates: Vec<usize>,
+        probable: Vec<usize>,
+    }
+
+    fn told(tx: NewTransaction, description: &str) -> NewTransaction {
+        NewTransaction { description: description.into(), ..tx }
+    }
+
+    /// What the user sees, whatever the ids.
+    fn seen(conn: &Connection) -> Vec<(String, String, String)> {
+        let mut seen: Vec<_> = super::list(conn, &Default::default())
+            .unwrap()
+            .into_iter()
+            .map(|t| (t.date, t.amount, t.description))
+            .collect();
+        seen.sort();
+        seen
+    }
+
+    impl Bill {
+        fn rows(&self) -> Vec<NewTransaction> {
+            let rows = self.lines.iter().zip(&self.ids);
+            rows.map(|([_, date, amount, text], id)| told(row(id, date, amount), text)).collect()
+        }
+    }
+
+    /// Imports as the review does: only what is neither a duplicate nor a probable one.
+    fn import(conn: &mut Connection, acc: i64, rows: &[NewTransaction], from_csv: bool) -> Found {
+        let keys: Vec<_> = rows
+            .iter()
+            .map(|t| crate::domain::transaction::TxKey {
+                description: t.description.clone(),
+                ..key(t.ofx_fitid.as_deref().unwrap(), &t.date, &t.amount)
+            })
+            .collect();
+        let positions = |found: Vec<crate::domain::transaction::TxKey>| -> Vec<usize> {
+            let same = |a: &crate::domain::transaction::TxKey, b: &crate::domain::transaction::TxKey| {
+                (&a.ofx_fitid, &a.date, &a.amount) == (&b.ofx_fitid, &b.date, &b.amount)
+            };
+            (0..keys.len()).filter(|&i| found.iter().any(|k| same(k, &keys[i]))).collect()
+        };
+        let duplicates = positions(super::existing_keys(conn, acc, &keys).unwrap());
+        let mut probable = positions(super::probable_duplicates(conn, acc, &keys, from_csv).unwrap());
+        probable.retain(|i| !duplicates.contains(i));
+        let fresh: Vec<_> = (0..rows.len())
+            .filter(|i| !duplicates.contains(i) && !probable.contains(i))
+            .map(|i| rows[i].clone())
+            .collect();
+        let stored = super::insert_batch(conn, acc, &fresh, from_csv).unwrap();
+        assert_eq!(stored, (fresh.len() as u32, 0), "a row shown as new was not stored");
+        Found { duplicates, probable }
+    }
+
+    /// The frontend test of the same name checks that a file gives these ids.
+    #[test]
+    fn an_open_bill_and_the_closed_one_store_each_transaction_once() {
+        let cases: Vec<SharedIds> =
+            serde_json::from_str(include_str!("../../../src/lib/import/__fixtures__/shared-ids.json")).unwrap();
+        let mut wrong = Vec::new();
+        for c in &cases {
+            for (order, first, second, expected) in [
+                ("closed after open", &c.open, &c.closed, &c.closed_after_open),
+                ("open after closed", &c.closed, &c.open, &c.open_after_closed),
+            ] {
+                let mut conn = fresh_conn();
+                let acc = insert_account(&conn, "card", Some("1"));
+                import(&mut conn, acc, &first.rows(), false);
+                let before = seen(&conn);
+                let found = import(&mut conn, acc, &second.rows(), false);
+                if found != *expected {
+                    wrong.push(format!("{}, {order}: {found:?}, expected {expected:?}", c.name));
+                }
+                // Nothing is there twice, nor missing.
+                let known = |i: &usize| expected.duplicates.contains(i) || expected.probable.contains(i);
+                let mut after = before;
+                let rows = second.rows();
+                let new = (0..rows.len()).filter(|i| !known(i)).map(|i| &rows[i]);
+                after.extend(new.map(|t| (t.date.clone(), t.amount.clone(), t.description.clone())));
+                after.sort();
+                if seen(&conn) != after {
+                    wrong.push(format!("{}, {order}: stored {:?}", c.name, seen(&conn)));
+                }
+                // Not even when both files come in again.
+                for bill in [first, second] {
+                    import(&mut conn, acc, &bill.rows(), false);
+                }
+                if seen(&conn) != after {
+                    wrong.push(format!("{}, {order}: a third import added rows", c.name));
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    }
+
+    fn rows(rows: &[(&str, &str, &str)]) -> Vec<NewTransaction> {
+        rows.iter().map(|(fitid, date, amount)| row(fitid, date, amount)).collect()
+    }
+
+    fn found(duplicates: &[usize], probable: &[usize]) -> Found {
+        Found { duplicates: duplicates.to_vec(), probable: probable.to_vec() }
+    }
+
+    /// Every form earlier versions stored, one transaction twice among them.
+    #[test]
+    fn a_history_stored_under_any_position_adds_nothing_twice() {
+        let (day, other_day) = ("2026-01-05", "2026-01-20");
+        let histories = [
+            [("X", day, "-50.00"), ("X#2", day, "-1.75"), ("X", other_day, "50.00")],
+            [("X#2", day, "-50.00"), ("X", day, "-1.75"), ("X", other_day, "50.00")],
+            [("X#2026-01-05", day, "-50.00"), ("X#2026-01-05#2", day, "-1.75"), ("X#2026-01-20", other_day, "50.00")],
+            [("X#2026-01-05#2", day, "-50.00"), ("X#2026-01-05", day, "-1.75"), ("X", other_day, "50.00")],
+            [("X#2", day, "-50.00"), ("X#2026-01-05#2", day, "-1.75"), ("X", other_day, "50.00")],
+        ];
+        for stored in &histories {
+            for file in &histories {
+                let mut conn = fresh_conn();
+                let acc = insert_account(&conn, "card", Some("1"));
+                super::insert_batch(&mut conn, acc, &rows(stored), false).unwrap();
+                let twice = row("X#3", day, "-1.75");
+                super::insert_batch(&mut conn, acc, &[twice], false).unwrap();
+                assert_eq!(
+                    import(&mut conn, acc, &rows(file), false),
+                    found(&[0, 1, 2], &[]),
+                    "{file:?} after {stored:?}"
+                );
+            }
+        }
+    }
+
+    /// Mercado Pago's repeats are numbered as an OFX's; Nubank's are left alone.
+    #[test]
+    fn a_csv_with_the_banks_ids_is_matched_the_same_way() {
+        for (first_csv, second_csv) in [(true, true), (true, false), (false, true)] {
+            let mut conn = fresh_conn();
+            let acc = insert_account(&conn, "account", None);
+            let first = [("7", "2026-03-05", "-1.75"), ("7#2", "2026-03-05", "-50.00"), ("8", "2026-03-05", "-9.00")];
+            let second = [
+                ("7", "2026-03-05", "-50.00"),
+                ("7#2", "2026-03-05", "-1.75"),
+                ("7#3", "2026-03-05", "-1.75"),
+                ("8", "2026-03-06", "-9.00"),
+            ];
+            import(&mut conn, acc, &rows(&first), first_csv);
+            assert_eq!(import(&mut conn, acc, &rows(&second), second_csv), found(&[0, 1], &[3]));
+        }
+    }
+
+    /// The day is part of the id, and it could be the next day's bus fare.
+    #[test]
+    fn a_row_with_an_id_from_its_content_is_new_on_another_day() {
+        for from_csv in [true, false] {
+            let mut conn = fresh_conn();
+            let acc = insert_account(&conn, "card", None);
+            import(&mut conn, acc, &rows(&[("csv:aaaa#1", "2026-03-05", "-5.00")]), from_csv);
+            let next_day = rows(&[("csv:bbbb#1", "2026-03-06", "-5.00")]);
+            assert_eq!(import(&mut conn, acc, &next_day, from_csv), found(&[], &[]));
+        }
+    }
+
+    #[test]
+    fn a_day_moved_by_up_to_five_is_probable() {
+        for (day, probable) in [
+            ("2026-02-22", &[][..]),
+            ("2026-02-23", &[0]),
+            ("2026-03-05", &[0]),
+            ("2026-03-06", &[]),
+        ] {
+            let mut conn = fresh_conn();
+            let acc = insert_account(&conn, "card", Some("1"));
+            import(&mut conn, acc, &rows(&[("X", "2026-02-28", "-50.00")]), false);
+            assert_eq!(import(&mut conn, acc, &rows(&[("X", day, "-50.00")]), false), found(&[], probable), "{day}");
+        }
+    }
+
+    #[test]
+    fn a_stored_row_accounts_for_one_moved_row_only_and_the_nearest() {
+        let mut conn = fresh_conn();
+        let acc = insert_account(&conn, "card", Some("1"));
+        import(&mut conn, acc, &rows(&[("X", "2026-03-05", "-50.00")]), false);
+        let file = rows(&[("X#2026-03-08", "2026-03-08", "-50.00"), ("X#2026-03-06", "2026-03-06", "-50.00")]);
+        assert_eq!(import(&mut conn, acc, &file, false), found(&[], &[1]));
+    }
+
+    /// The user looked at it and says it is another transaction.
+    #[test]
+    fn a_probable_duplicate_can_be_stored_and_is_then_a_duplicate() {
+        let mut conn = fresh_conn();
+        let acc = insert_account(&conn, "card", Some("1"));
+        import(&mut conn, acc, &rows(&[("X", "2026-03-05", "-50.00")]), false);
+        let moved = rows(&[("X", "2026-03-06", "-50.00")]);
+        assert_eq!(import(&mut conn, acc, &moved, false), found(&[], &[0]));
+        assert_eq!(super::insert_batch(&mut conn, acc, &moved, false).unwrap(), (1, 0));
+        assert_eq!(import(&mut conn, acc, &moved, false), found(&[0], &[]));
+    }
+
+    /// The accents of a file read before they were decoded right.
+    #[test]
+    fn the_same_id_day_and_amount_with_another_text_is_a_duplicate() {
+        let mut conn = fresh_conn();
+        let acc = insert_account(&conn, "account", Some("1"));
+        let tx = row("X", "2026-03-05", "-50.00");
+        import(&mut conn, acc, &[told(tx.clone(), "PADARIA PÃ£O")], false);
+        assert_eq!(import(&mut conn, acc, &[told(tx, "PADARIA PÃO")], false), found(&[0], &[]));
+    }
+
+    /// `X` belongs to the bakery, and `X#2` to a row of the same file.
+    #[test]
+    fn a_new_row_whose_id_is_taken_gets_a_free_position() {
+        let mut conn = fresh_conn();
+        let acc = insert_account(&conn, "account", Some("1"));
+        let (one, two) = (row("X", "2026-03-05", "-5.00"), row("X#2", "2026-03-05", "-5.00"));
+        super::insert_batch(&mut conn, acc, &[told(one.clone(), "PADARIA")], false).unwrap();
+        let new = [told(one, "CAFE"), told(two, "BANCA")];
+        assert_eq!(super::insert_batch(&mut conn, acc, &new, false).unwrap(), (2, 0));
+        assert_eq!(super::insert_batch(&mut conn, acc, &new[1..], false).unwrap(), (0, 1));
+        let mut ids: Vec<_> = super::list(&conn, &Default::default())
+            .unwrap()
+            .into_iter()
+            .map(|t| (t.ofx_fitid.unwrap(), t.description))
+            .collect();
+        ids.sort();
+        let expected = [("X", "PADARIA"), ("X#2", "BANCA"), ("X#3", "CAFE")];
+        assert_eq!(ids, expected.map(|(id, text)| (id.to_string(), text.to_string())));
+    }
+
+    /// `#1` and long numbers are never the app's on a bank's id, so they are part of it.
+    #[test]
+    fn ids_that_only_look_numbered_are_different_ids() {
+        for (a, b) in [("PIX#1", "PIX"), ("PIX#10001", "PIX#10002"), ("PIX#02", "PIX"), ("PIX#2026-01-01", "PIX")] {
+            let mut conn = fresh_conn();
+            let acc = insert_account(&conn, "account", Some("1"));
+            import(&mut conn, acc, &rows(&[(a, "2026-03-05", "-50.00")]), false);
+            let other = rows(&[(b, "2026-03-05", "-50.00")]);
+            assert_eq!(import(&mut conn, acc, &other, false), found(&[], &[]), "{a} {b}");
+        }
     }
 
     #[test]

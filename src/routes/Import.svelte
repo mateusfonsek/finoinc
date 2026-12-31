@@ -46,8 +46,7 @@
   import SameAccount from "$lib/components/import/SameAccount.svelte";
   import { describeSkipped, nothingReadable } from "$lib/statement/skipped";
   import type { ReversalInfo } from "$lib/ofx/reversals";
-  import { planImport, rowsToImport } from "$lib/ofx/selection";
-  import { rowKeys } from "$lib/statement/key";
+  import { planImport, rowsToImport, selectableRows } from "$lib/ofx/selection";
   import type {
     Account,
     Category,
@@ -76,7 +75,7 @@
   let duplicateKeys = $state<Set<string>>(new Set());
   let selected = $state<Set<string>>(new Set());
   let reversalMap = $state<Map<string, ReversalInfo>>(new Map());
-  /** Rows that probably repeat one stored under another id. */
+  /** Rows that probably repeat one stored under another id or on a close day. */
   let probable = $state<Set<string>>(new Set());
   /** Set while a statement with no account number waits for the user to say
    *  which account it is for. */
@@ -196,7 +195,7 @@
     const id = "account" in chosen ? chosen.account.id : null;
     const candidates = parsed.transactions
       .filter((t): t is typeof t & { fitid: string } => !!t.fitid)
-      .map((t) => ({ ofx_fitid: t.fitid, date: t.date, amount: t.amount }));
+      .map((t) => ({ ofx_fitid: t.fitid, date: t.date, amount: t.amount, description: t.description }));
     const existing = id === null ? new Set<string>() : await checkExistingTxKeys(id, candidates);
     const probableKeys = id === null ? new Set<string>() : await probableDuplicateKeys(id, candidates, !!pending?.layout);
     // Only now, all at once: were a check to fail, an account whose duplicates
@@ -314,7 +313,7 @@
 
   function toggleAll(checked: boolean) {
     if (!pending) return;
-    selected = checked ? rowKeys(pending.parsed.transactions) : new Set();
+    selected = checked ? selectableRows(pending.parsed.transactions, duplicateKeys) : new Set();
   }
 
   async function confirmImport() {

@@ -36,10 +36,12 @@ export async function insertTransactions(
 
 /** Composite key for duplicate detection. The pipe is safe because FITID is a
  *  UUID, date is ISO and amount is decimal — none contains `|`. */
-export function txKeyString(k: TxKey): string {
+export function txKeyString(k: Omit<TxKey, "description">): string {
   return `${k.ofx_fitid}|${k.date}|${k.amount}`;
 }
 
+/** Keys certainly stored already. `keys` is the whole statement, because equal
+ *  rows are counted. */
 export async function checkExistingTxKeys(
   accountId: number,
   keys: TxKey[],
@@ -48,8 +50,9 @@ export async function checkExistingTxKeys(
   return new Set(existing.map(txKeyString));
 }
 
-/** Keys that probably repeat a row stored under another id (an account
- *  imported by OFX and by CSV, in either order). `fromCsv` says which one `keys`
+/** Keys that probably repeat a stored row: under the same bank id with the day
+ *  moved, or under another id (an account imported by OFX and by CSV, in either
+ *  order). `keys` is the whole statement, because equal rows are counted. `fromCsv` says which one `keys`
  *  came from. Same key format as `checkExistingTxKeys`. */
 export async function probableDuplicateKeys(
   accountId: number,

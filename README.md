@@ -134,9 +134,10 @@ não tem número, o Finoinc pergunta se é a mesma, para as duas não virarem du
 
 Reimportar um extrato que se sobrepõe é seguro e esperado: toda linha que você já tem é marcada como
 **duplicada** e fica desmarcada, então só o que é realmente novo vem selecionado. Se o mesmo lançamento
-já veio de outro arquivo, como um CSV antes do OFX, ele aparece como **provável duplicado**: também fica
-desmarcado, e você marca se não for o mesmo. Quando o Finoinc reconhece uma cobrança e o estorno dela no
-mesmo extrato, ele marca o par e deixa os dois desmarcados, porque a soma é zero.
+já veio de outro arquivo, como um CSV antes do OFX, ou se tem o mesmo identificador do banco e uma data
+até cinco dias diferente, ele aparece como **provável duplicado**: também fica desmarcado, e você marca
+se não for o mesmo. Quando o Finoinc reconhece uma cobrança e o estorno dela no mesmo extrato, ele marca
+o par e deixa os dois desmarcados, porque a soma é zero.
 
 ![Importar](docs/screenshots/pt/import.png)
 
@@ -336,7 +337,7 @@ Algumas decisões que valem conhecer:
 - **A deduplicação é `(conta, FITID, data, valor)`, não só o FITID.** Alguns bancos reusam
   um FITID em transações de fato diferentes — uma compra e o estorno dela, o IOF e o
   principal, as parcelas 3/12 e 4/12. Usar só o FITID descarta metade delas em
-  silêncio.
+  silêncio. Linhas de um OFX iguais nos quatro são contadas: com oito guardadas, a nona é nova.
 - **As regras apontam para `key` da categoria, nunca para o nome.** É isso que deixa você
   renomear "Mercado" sem quebrar a classificação, e que faz um conjunto de regras funcionar
   em qualquer idioma.

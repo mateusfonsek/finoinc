@@ -1,0 +1,325 @@
+[
+  {
+    "name": "a purchase and its IOF in the other order",
+    "open": {
+      "lines": [
+        ["X1", "2026-03-05", "-1.75", "IOF de \"LOJA MODELO\""],
+        ["X1", "2026-03-05", "-50.00", "LOJA MODELO"]
+      ],
+      "ids": ["X1", "X1#2"]
+    },
+    "closed": {
+      "lines": [
+        ["X1", "2026-03-05", "-50.00", "LOJA MODELO"],
+        ["X1", "2026-03-05", "-1.75", "IOF de \"LOJA MODELO\""]
+      ],
+      "ids": ["X1", "X1#2"]
+    },
+    "closedAfterOpen": {"duplicates": [0, 1], "probable": []},
+    "openAfterClosed": {"duplicates": [0, 1], "probable": []}
+  },
+  {
+    "name": "a purchase and its IOF moved by a day",
+    "open": {
+      "lines": [
+        ["X1", "2026-03-05", "-50.00", "LOJA MODELO"],
+        ["X1", "2026-03-05", "-1.75", "IOF de \"LOJA MODELO\""]
+      ],
+      "ids": ["X1", "X1#2"]
+    },
+    "closed": {
+      "lines": [
+        ["X1", "2026-03-06", "-50.00", "LOJA MODELO"],
+        ["X1", "2026-03-06", "-1.75", "IOF de \"LOJA MODELO\""]
+      ],
+      "ids": ["X1", "X1#2"]
+    },
+    "closedAfterOpen": {"duplicates": [], "probable": [0, 1]},
+    "openAfterClosed": {"duplicates": [], "probable": [0, 1]}
+  },
+  {
+    "name": "moved by a day and in the other order",
+    "open": {
+      "lines": [
+        ["X1", "2026-03-05", "-1.75", "IOF de \"LOJA MODELO\""],
+        ["X1", "2026-03-05", "-50.00", "LOJA MODELO"]
+      ],
+      "ids": ["X1", "X1#2"]
+    },
+    "closed": {
+      "lines": [
+        ["X1", "2026-03-06", "-50.00", "LOJA MODELO"],
+        ["X1", "2026-03-06", "-1.75", "IOF de \"LOJA MODELO\""]
+      ],
+      "ids": ["X1", "X1#2"]
+    },
+    "closedAfterOpen": {"duplicates": [], "probable": [0, 1]},
+    "openAfterClosed": {"duplicates": [], "probable": [0, 1]}
+  },
+  {
+    "name": "a refund and its IOF in the other order, once the purchase moved",
+    "open": {
+      "lines": [
+        ["X1", "2026-03-05", "-50.00", "LOJA MODELO"],
+        ["X1", "2026-03-05", "-1.75", "IOF de \"LOJA MODELO\""]
+      ],
+      "ids": ["X1", "X1#2"]
+    },
+    "closed": {
+      "lines": [
+        ["X1", "2026-03-06", "-50.00", "LOJA MODELO"],
+        ["X1", "2026-03-06", "-1.75", "IOF de \"LOJA MODELO\""],
+        ["R1", "2026-03-07", "1.75", "Estorno de \"IOF de LOJA MODELO\""],
+        ["R1", "2026-03-07", "50.00", "Estorno de \"LOJA MODELO\""]
+      ],
+      "ids": ["X1", "X1#2", "R1", "R1#2"]
+    },
+    "closedAfterOpen": {"duplicates": [], "probable": [0, 1]},
+    "openAfterClosed": {"duplicates": [], "probable": [0, 1]}
+  },
+  {
+    "name": "a refund and its IOF in the other order",
+    "open": {
+      "lines": [
+        ["R1", "2026-03-07", "50.00", "Estorno de \"LOJA MODELO\""],
+        ["R1", "2026-03-07", "1.75", "Estorno de \"IOF de LOJA MODELO\""]
+      ],
+      "ids": ["R1", "R1#2"]
+    },
+    "closed": {
+      "lines": [
+        ["R1", "2026-03-07", "1.75", "Estorno de \"IOF de LOJA MODELO\""],
+        ["R1", "2026-03-07", "50.00", "Estorno de \"LOJA MODELO\""]
+      ],
+      "ids": ["R1", "R1#2"]
+    },
+    "closedAfterOpen": {"duplicates": [0, 1], "probable": []},
+    "openAfterClosed": {"duplicates": [0, 1], "probable": []}
+  },
+  {
+    "name": "eight equal instalments and a credit, with the credit first in the other file",
+    "open": {
+      "lines": [
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 1/12"],
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 2/12"],
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 3/12"],
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 4/12"],
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 5/12"],
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 6/12"],
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 7/12"],
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 8/12"],
+        ["X1", "2026-03-05", "80.00", "Crédito de CURSO MODELO"]
+      ],
+      "ids": ["X1", "X1#2", "X1#3", "X1#4", "X1#5", "X1#6", "X1#7", "X1#8", "X1#9"]
+    },
+    "closed": {
+      "lines": [
+        ["X1", "2026-03-05", "80.00", "Crédito de CURSO MODELO"],
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 1/12"],
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 2/12"],
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 3/12"],
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 4/12"],
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 5/12"],
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 6/12"],
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 7/12"],
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 8/12"]
+      ],
+      "ids": ["X1", "X1#2", "X1#3", "X1#4", "X1#5", "X1#6", "X1#7", "X1#8", "X1#9"]
+    },
+    "closedAfterOpen": {"duplicates": [0, 1, 2, 3, 4, 5, 6, 7, 8], "probable": []},
+    "openAfterClosed": {"duplicates": [0, 1, 2, 3, 4, 5, 6, 7, 8], "probable": []}
+  },
+  {
+    "name": "a ninth equal instalment, after a credit that was not there",
+    "open": {
+      "lines": [
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 1/12"],
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 2/12"],
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 3/12"],
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 4/12"],
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 5/12"],
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 6/12"],
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 7/12"],
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 8/12"]
+      ],
+      "ids": ["X1", "X1#2", "X1#3", "X1#4", "X1#5", "X1#6", "X1#7", "X1#8"]
+    },
+    "closed": {
+      "lines": [
+        ["X1", "2026-03-05", "80.00", "Crédito de CURSO MODELO"],
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 1/12"],
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 2/12"],
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 3/12"],
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 4/12"],
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 5/12"],
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 6/12"],
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 7/12"],
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 8/12"],
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 9/12"]
+      ],
+      "ids": ["X1", "X1#2", "X1#3", "X1#4", "X1#5", "X1#6", "X1#7", "X1#8", "X1#9", "X1#10"]
+    },
+    "closedAfterOpen": {"duplicates": [1, 2, 3, 4, 5, 6, 7, 8], "probable": []},
+    "openAfterClosed": {"duplicates": [0, 1, 2, 3, 4, 5, 6, 7], "probable": []}
+  },
+  {
+    "name": "instalments on different days, one more in the longer file",
+    "open": {
+      "lines": [
+        ["X1", "2026-03-05", "-50.00", "LOJA MODELO"]
+      ],
+      "ids": ["X1"]
+    },
+    "closed": {
+      "lines": [
+        ["X1", "2026-03-05", "-50.00", "LOJA MODELO"],
+        ["X1", "2026-03-08", "-50.00", "LOJA MODELO"]
+      ],
+      "ids": ["X1#2026-03-05", "X1#2026-03-08"]
+    },
+    "closedAfterOpen": {"duplicates": [0], "probable": []},
+    "openAfterClosed": {"duplicates": [0], "probable": []}
+  },
+  {
+    "name": "instalments a month apart, one on each bill",
+    "open": {
+      "lines": [
+        ["X1", "2026-02-05", "-50.00", "LOJA MODELO - Parcela 1/2"]
+      ],
+      "ids": ["X1"]
+    },
+    "closed": {
+      "lines": [
+        ["X1", "2026-03-05", "-50.00", "LOJA MODELO - Parcela 2/2"]
+      ],
+      "ids": ["X1"]
+    },
+    "closedAfterOpen": {"duplicates": [], "probable": []},
+    "openAfterClosed": {"duplicates": [], "probable": []}
+  },
+  {
+    "name": "equal purchases under different ids",
+    "open": {
+      "lines": [
+        ["X1", "2026-03-05", "-50.00", "LOJA MODELO"]
+      ],
+      "ids": ["X1"]
+    },
+    "closed": {
+      "lines": [
+        ["X2", "2026-03-05", "-50.00", "LOJA MODELO"],
+        ["X3", "2026-03-06", "-50.00", "LOJA MODELO"]
+      ],
+      "ids": ["X2", "X3"]
+    },
+    "closedAfterOpen": {"duplicates": [], "probable": []},
+    "openAfterClosed": {"duplicates": [], "probable": []}
+  },
+  {
+    "name": "a ninth equal instalment, listed before the others",
+    "open": {
+      "lines": [
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 1/12"],
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 2/12"],
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 3/12"],
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 4/12"],
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 5/12"],
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 6/12"],
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 7/12"],
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 8/12"]
+      ],
+      "ids": ["X1", "X1#2", "X1#3", "X1#4", "X1#5", "X1#6", "X1#7", "X1#8"]
+    },
+    "closed": {
+      "lines": [
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 9/12"],
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 1/12"],
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 2/12"],
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 3/12"],
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 4/12"],
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 5/12"],
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 6/12"],
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 7/12"],
+        ["X1", "2026-03-05", "-10.00", "CURSO MODELO - Parcela 8/12"]
+      ],
+      "ids": ["X1", "X1#2", "X1#3", "X1#4", "X1#5", "X1#6", "X1#7", "X1#8", "X1#9"]
+    },
+    "closedAfterOpen": {"duplicates": [1, 2, 3, 4, 5, 6, 7, 8], "probable": []},
+    "openAfterClosed": {"duplicates": [0, 1, 2, 3, 4, 5, 6, 7], "probable": []}
+  },
+  {
+    "name": "another merchant with the same id, day and amount, listed first",
+    "open": {
+      "lines": [
+        ["X1", "2026-03-05", "-10.00", "PADARIA MODELO"],
+        ["X1", "2026-03-05", "-80.00", "MERCADO MODELO"]
+      ],
+      "ids": ["X1", "X1#2"]
+    },
+    "closed": {
+      "lines": [
+        ["X1", "2026-03-05", "-80.00", "MERCADO MODELO"],
+        ["X1", "2026-03-05", "-10.00", "CAFE MODELO"],
+        ["X1", "2026-03-05", "-10.00", "PADARIA MODELO"]
+      ],
+      "ids": ["X1", "X1#2", "X1#3"]
+    },
+    "closedAfterOpen": {"duplicates": [0, 2], "probable": []},
+    "openAfterClosed": {"duplicates": [0, 1], "probable": []}
+  },
+  {
+    "name": "another merchant only, in another position",
+    "open": {
+      "lines": [
+        ["X1", "2026-03-05", "-10.00", "PADARIA MODELO"],
+        ["X1", "2026-03-05", "-80.00", "MERCADO MODELO"]
+      ],
+      "ids": ["X1", "X1#2"]
+    },
+    "closed": {
+      "lines": [
+        ["X1", "2026-03-05", "-80.00", "MERCADO MODELO"],
+        ["X1", "2026-03-05", "-10.00", "CAFE MODELO"]
+      ],
+      "ids": ["X1", "X1#2"]
+    },
+    "closedAfterOpen": {"duplicates": [0], "probable": [1]},
+    "openAfterClosed": {"duplicates": [1], "probable": [0]}
+  },
+  {
+    "name": "instalments a few days apart, one on each bill",
+    "open": {
+      "lines": [
+        ["X1", "2026-03-05", "-50.00", "LOJA MODELO - Parcela 1/2"]
+      ],
+      "ids": ["X1"]
+    },
+    "closed": {
+      "lines": [
+        ["X1", "2026-03-08", "-50.00", "LOJA MODELO - Parcela 2/2"]
+      ],
+      "ids": ["X1"]
+    },
+    "closedAfterOpen": {"duplicates": [], "probable": []},
+    "openAfterClosed": {"duplicates": [], "probable": []}
+  },
+  {
+    "name": "instalments that move onto each other's day",
+    "open": {
+      "lines": [
+        ["X1", "2026-03-05", "-50.00", "LOJA MODELO - Parcela 1/2"],
+        ["X1", "2026-03-08", "-50.00", "LOJA MODELO - Parcela 2/2"]
+      ],
+      "ids": ["X1#2026-03-05", "X1#2026-03-08"]
+    },
+    "closed": {
+      "lines": [
+        ["X1", "2026-03-08", "-50.00", "LOJA MODELO - Parcela 1/2"],
+        ["X1", "2026-03-11", "-50.00", "LOJA MODELO - Parcela 2/2"]
+      ],
+      "ids": ["X1#2026-03-08", "X1#2026-03-11"]
+    },
+    "closedAfterOpen": {"duplicates": [], "probable": [0, 1]},
+    "openAfterClosed": {"duplicates": [], "probable": [0, 1]}
+  }
+]

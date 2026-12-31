@@ -5,7 +5,7 @@ import { detectReversalPairs, type ReversalInfo, type ReversalPhase } from "./re
 
 /** What Import pre-selects: everything except rows already in the database,
  *  reversal pairs that cancel out inside this statement and rows that probably
- *  repeat one stored under another id (`probable`). Probable rows stay visible
+ *  repeat one stored under another id or on a close day (`probable`). Probable rows stay visible
  *  and can be re-selected. Every set and map is keyed by `rowKey`. */
 export function planImport(
   txs: ParsedTransaction[],
@@ -27,6 +27,12 @@ export function planImport(
     selected: rowKeys(fresh.filter((t) => !isProbable(t) && !reversals.has(rowKey(t) ?? ""))),
     probable: rowKeys(fresh.filter(isProbable)),
   };
+}
+
+/** What the user may select: everything not certainly stored already. The database
+ *  would take such a row again when its id has another position (`X`, `X#2`). */
+export function selectableRows(txs: ParsedTransaction[], duplicateKeys: Set<string>): Set<string> {
+  return rowKeys(txs.filter((t) => !duplicateKeys.has(rowKey(t) ?? "")));
 }
 
 /** The rows to store for a selection of `rowKey`s. Of rows with the same key

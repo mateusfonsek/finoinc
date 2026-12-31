@@ -50,8 +50,8 @@ Open an issue first, so we can agree on how the app will offer it.
      (`reversal`/`reversed`, `refund`/`refunded`). Phases run in order, and an earlier one
      wins a contested transaction. An empty list disables detection.
 5. **Try it.** To run the app with your country, point the paths in
-   `Country::brazil` (`src-tauri/src/locale/mod.rs`) and the two imports in
-   `src/lib/country.ts` at your folder.
+   `Country::brazil` (`src-tauri/src/locale/mod.rs`), the two imports in
+   `src/lib/country.ts` and the path of the bank files in `src/lib/banks.ts` at your folder.
    Leave that out of the pull request.
 6. **Samples.** Add each bank to `banks/`, as [Brazil does](BR/banks/README.md), with
    made-up statements in the exact structure it exports. Never commit a real statement.

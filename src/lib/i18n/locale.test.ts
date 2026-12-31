@@ -33,12 +33,13 @@ describe("locale.init", () => {
     expect(commands.setActiveLocale).not.toHaveBeenCalled();
   });
 
-  it("pre-selects the OS language on a genuine first run", async () => {
+  it("starts in Portuguese on a first run, whatever the computer's language", async () => {
     commands.getActiveLocale.mockResolvedValue("pt-BR");
     commands.getAppSetting.mockResolvedValue({ status: "ok", data: null });
 
     await locale.init();
 
-    expect(locale.code).toBe("en-US");
+    expect(locale.code).toBe("pt-BR");
+    expect(commands.setActiveLocale).not.toHaveBeenCalled();
   });
 });

@@ -17,6 +17,8 @@ export interface OfxStatement {
   bankid: string | null;
   branchid: string | null;
   acctid: string | null;
+  /** The file describes the account, even if it gives no number. */
+  described: boolean;
   transactions: OfxTransaction[];
 }
 
@@ -69,7 +71,7 @@ export function readOfx(content: string): OfxFile {
   let block: string | null = null;
 
   const openStatement = (type: OfxStatement["type"]): OfxStatement => {
-    const opened: OfxStatement = { type, bankid: null, branchid: null, acctid: null, transactions: [] };
+    const opened: OfxStatement = { type, bankid: null, branchid: null, acctid: null, described: false, transactions: [] };
     file.statements.push(opened);
     wrappers = new Set();
     return opened;
@@ -103,6 +105,7 @@ export function readOfx(content: string): OfxFile {
     } else if (name === "BANKACCTFROM" || name === "CCACCTFROM") {
       statement ??= openStatement("checking");
       if (name === "CCACCTFROM") statement.type = "credit_card";
+      statement.described = true;
       block = name;
     } else if (name === "FI" || (transaction && ASIDES.has(name) && opensBlock(text, start))) {
       block = name;
@@ -121,7 +124,7 @@ export function readOfx(content: string): OfxFile {
     }
   }
 
-  file.statements = file.statements.filter((s) => s.acctid !== null || s.transactions.length > 0);
+  file.statements = file.statements.filter((s) => s.described || s.transactions.length > 0);
   return file;
 }
 

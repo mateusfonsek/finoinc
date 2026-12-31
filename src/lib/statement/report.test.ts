@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { check, renderTotals } from "./check";
+import { loadForCheck, renderTotals } from "./check";
 import { renderReport, statementFacts } from "./report";
 import { loadStatement } from "./load";
 
@@ -16,7 +16,7 @@ const samples = readdirSync(BANKS, { withFileTypes: true })
 const sample = (name: string) => readFileSync(join(BANKS, name.replace("/", "/samples/")));
 const file = (name: string, content: string | Uint8Array) => new File([content as BlobPart], name);
 const report = async (name: string, content: string | Uint8Array) =>
-  renderReport(await statementFacts(await check(file(name, content))), "1.2.3");
+  renderReport(await statementFacts(await loadForCheck(file(name, content))), "1.2.3");
 const lines = (...rows: string[]) => rows.join("\n") + "\n";
 
 describe("what the report says", () => {
@@ -26,7 +26,7 @@ describe("what the report says", () => {
         "Finoinc 1.2.3, CSV statement",
         "Result: matches the known layout itau-checking",
         "Encoding: windows-1252",
-        "Columns: data | lançamento | ag./origem | valor (R$) | saldos (R$)",
+        "Columns, as the layout names them: data | lançamento | ag./origem | valor (R$) | saldos (R$)",
         "Bank: Itaú",
         "Account: checking",
         "Layout: itau-checking, from public examples",
@@ -75,9 +75,21 @@ describe("what the report says", () => {
     expect(said).toContain("Closest layout: santander-checking\nThe columns are the same, but the lines above them are not");
   });
 
+  it("a column that repeats, which the layout does not say how to tell apart", async () => {
+    const said = await report("a.csv", lines("Data,Valor,Valor,Identificador,Descrição", "01/03/2026,1.00,2.00,a,LOJA"));
+    expect(said).toContain("Closest layout: nubank-checking\nThe columns have the same names, but some repeat");
+    expect(said).not.toContain("lines above");
+  });
+
+  it("an OFX with no transactions", async () => {
+    const said = await report("a.ofx", "<OFX><STMTTRNRS><STMTRS><BANKACCTFROM><BANKID>0341<ACCTID>1</BANKACCTFROM></STMTRS></STMTTRNRS></OFX>");
+    expect(said).toContain("Result: read, from a bank Finoinc knows, but it has no transactions");
+  });
+
   it("a known layout whose values changed", async () => {
     const said = await report("a.csv", lines("date,title,amount", "01/03/2026,LOJA,1.00", "02/03/2026,LOJA,1.00"));
-    expect(said).toContain("Result: has the columns of nubank-card, but no row has a date written as yyyy-mm-dd");
+    expect(said).toContain("Result: has the columns of nubank-card, but no transaction has a date written as yyyy-mm-dd");
+    expect(said).toContain("Bank: Nubank\nAccount: card\nLayout: nubank-card, from public examples\nRead: 0 of 2 rows\n");
   });
 
   it.each([
@@ -113,6 +125,7 @@ describe("columns", () => {
     ["no header", lines(row, row, row)],
     ["no header, and a row with no digits", lines("Zulmira;Pagamento;Saldo", row, row)],
     ["a header with an account number", lines("Data;Conta 12345-6;Valor", row, row)],
+    ["a row of known words that is not above its values", lines("Total;Débito;Data", "01/03/2026;LOJA;1,00", "02/03/2026;LOJA;1,00")],
     ["a title block instead", lines("Nome;Zulmira;Valor", row, row)],
   ])("says there is none for %s", async (_, content) => {
     expect(await columns(content)).toBe("no header recognized, so nothing of it is shown");
@@ -131,6 +144,12 @@ describe("columns", () => {
 
   it("finds the header below lines of the same width", async () => {
     expect(await columns(lines("Cliente;Zulmira;Souza", "Data;Histórico;Valor", row, row))).toBe("Data | Histórico | Valor");
+  });
+
+  it("passes over a row of known words above the header, and counts the rows below it", async () => {
+    const said = await report("a.csv", lines("Total;Débito;Data;Tipo", "Data;Histórico;Valor;Moeda", "01/03/2026;LOJA;1,00;BRL", "02/03/2026;LOJA;1,00;BRL"));
+    expect(said).toContain("Columns: Data | Histórico | Valor | Moeda\n");
+    expect(said).toContain("Rows: 2\n");
   });
 
   it("does not repeat what a known layout ignores in parentheses", async () => {
@@ -224,7 +243,7 @@ describe("what the report never says", () => {
   it("what an unexpected error says", async () => {
     const broken = file("a.csv", "x");
     broken.arrayBuffer = () => Promise.reject(new Error("bad row: PADARIA ZULMIRA"));
-    const said = renderReport(await statementFacts(await check(broken)), "1.2.3");
+    const said = renderReport(await statementFacts(await loadForCheck(broken)), "1.2.3");
     expect(said).toContain("Result: Finoinc failed on this file");
     expect(said).not.toContain("ZULMIRA");
   });
@@ -232,7 +251,7 @@ describe("what the report never says", () => {
 
 describe("totals", () => {
   it("are what the bank's app would show, and say they are not to be shared", async () => {
-    const said = renderTotals(await check(file("a.csv", lines("date,title,amount", "2026-03-01,LOJA,1234.50", "2026-03-09,Pagamento recebido,-20.00"))));
+    const said = renderTotals(await loadForCheck(file("a.csv", lines("date,title,amount", "2026-03-01,LOJA,1234.50", "2026-03-09,Pagamento recebido,-20.00"))));
     expect(said).toContain("Do not paste this");
     expect(said.replace(/\u00a0/g, " ")).toContain("Money out: R$ 1.234,50");
     expect(said.replace(/\u00a0/g, " ")).toContain("Money in: R$ 20,00");
@@ -240,6 +259,6 @@ describe("totals", () => {
   });
 
   it("has none for a file that was not read", async () => {
-    expect(renderTotals(await check(file("a.csv", "x")))).toContain("No transactions were read");
+    expect(renderTotals(await loadForCheck(file("a.csv", "x")))).toContain("No transactions were read");
   });
 });

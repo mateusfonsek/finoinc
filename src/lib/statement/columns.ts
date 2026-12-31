@@ -1,8 +1,5 @@
 import { LAYOUTS } from "$lib/csv/layouts";
-import type { CsvTable } from "$lib/csv/read";
-
-/** Rows searched for the header; no bank writes more above it. */
-const HEADER_WITHIN = 50;
+import { type CsvTable, HEADER_WITHIN } from "$lib/csv/read";
 
 /** Words a column's name says when, or how much, with. A header has both. */
 const DATE_WORDS = ["data", "date", "dt"];
@@ -12,7 +9,7 @@ const AMOUNT_WORDS = [
 ];
 
 /** Words that only name a column, so they are safe to publish. Never add one
- *  that is also a person's or a company's name. */
+ *  that is also a person's name. */
 const WORDS = new Set([
   ...DATE_WORDS,
   ...AMOUNT_WORDS,
@@ -25,9 +22,9 @@ const WORDS = new Set([
   "destino", "detalhe", "detalhes", "documento", "dolar", "efetivacao", "estabelecimento", "estado", "estorno", "fatura",
   "favorecido", "final", "forma", "hora", "historico", "identificacao", "identificador", "iof", "lancamento", "lancamentos",
   "liquido", "bruto", "local", "meio", "moeda", "movimentacao", "movimento", "natureza", "nome", "numero", "observacao",
-  "observacoes", "operacao", "origem", "original", "pagador", "pagamento", "parcela", "parcelas", "processamento",
-  "razao", "reais", "recebedor", "referencia", "remetente", "saldo", "saldos", "sequencia", "sinal", "situacao",
-  "social", "status", "subcategoria", "tarifa", "taxa", "tipo", "titular", "titulo", "total", "transacao", "transacoes",
+  "observacoes", "operacao", "origem", "pagador", "pagamento", "parcela", "parcelas", "processamento",
+  "reais", "recebedor", "referencia", "remetente", "saldo", "saldos", "sequencia", "sinal", "situacao",
+  "status", "subcategoria", "tarifa", "taxa", "tipo", "titular", "titulo", "total", "transacao", "transacoes",
   "vencimento",
   // English.
   "account", "balance", "card", "category", "code", "currency", "description", "details", "fee", "installment", "memo",
@@ -37,19 +34,31 @@ const WORDS = new Set([
   ...LAYOUTS.flatMap((l) => l.header).flatMap(wordsOf),
 ]);
 
-/** The row with the column names of a CSV whose layout is unknown, or `null`
- *  when there is none Finoinc is sure of. A row with a digit holds data (a
- *  date, an amount, an account), and so may one that doesn't name both a date
- *  and an amount. */
-export function headerOf({ above = [], header, rows }: CsvTable): string[] | null {
-  const names = (row: string[], words: string[]) =>
-    row.some((cell) => safeName(cell) !== null && wordsOf(cell).some((w) => words.includes(w)));
-  return (
-    [...above, header, ...rows]
-      .slice(0, HEADER_WITHIN)
-      .map((row) => row.filter((cell) => cell.trim() !== ""))
-      .find((row) => !row.some((cell) => /\p{N}/u.test(cell)) && names(row, DATE_WORDS) && names(row, AMOUNT_WORDS)) ?? null
-  );
+/**
+ * The column names of a CSV whose layout is unknown, and how many rows are
+ * below them. `null` when there are none Finoinc is sure of: a row is the header
+ * only if it has no digit, names a date and an amount, and has one of each
+ * under those names.
+ */
+export function headerOf({ above = [], header, rows }: CsvTable): { header: string[]; rows: number } | null {
+  const all = [...above, header, ...rows];
+  const at = all.slice(0, HEADER_WITHIN).findIndex((row, i) => {
+    if (row.some((cell) => /\p{N}/u.test(cell))) return false;
+    const dates = columnsNamed(row, DATE_WORDS);
+    const amounts = columnsNamed(row, AMOUNT_WORDS);
+    return all
+      .slice(i + 1)
+      .some((r) => dates.some((c) => DATE.test(r[c] ?? "")) && amounts.some((c) => AMOUNT.test(r[c] ?? "")));
+  });
+  return at < 0 ? null : { header: all[at].filter((cell) => cell.trim() !== ""), rows: all.length - at - 1 };
+}
+
+/** `01/03/2026`, `2026-03-01`, `01.03`, `20260301`, `1 mar`. */
+const DATE = /^\s*(\d{1,4}[/.-]\d{1,2}([/.-]\d{1,4})?(?!\d|[.,])|\d{8}(?!\d)|\d{1,2}[ /-]\p{L}{3})/u;
+const AMOUNT = /^\s*[-+(]?\s*(R\$|US\$|BRL)?\s*[-+]?\s*\d[\d.,]*\s*[-+)]?\s*[CD]?\s*$/i;
+
+function columnsNamed(row: string[], words: string[]): number[] {
+  return row.flatMap((cell, i) => (safeName(cell) !== null && wordsOf(cell).some((w) => words.includes(w)) ? [i] : []));
 }
 
 /**

@@ -76,7 +76,7 @@ cargo test --manifest-path src-tauri/Cargo.toml contract::   # validates every c
 
 ## Checking your bank
 
-Most banks are known only from public examples. A check against a statement you downloaded is
+Most layouts are known only from public examples. A check against a statement you downloaded is
 what makes one **confirmed**. The file stays on your computer: it is read there, with no network
 request, and nothing is written to disk.
 
@@ -105,13 +105,15 @@ not even with the names changed.
 
 A layout becomes `confirmed` when a report from a file downloaded from the bank shows that:
 
-- the result is a known layout, or an OFX from a known bank;
+- the result is a known layout;
 - no line has an unreadable date or amount;
 - the totals and the number of transactions are the ones in the bank's app.
 
 Whoever handles the issue then sets, in that layout in the bank's `bank.json`, `status` to
 `confirmed` and `confirmedOn` to the day of the report, and adds the issue's link to `sources`. One
-report confirms one layout: the account says nothing about the card, nor the CSV about the OFX.
+report confirms one layout: the account says nothing about the card, nor the CSV about the OFX. `bank.json` has
+no place for an OFX yet, so an issue with one stays open until
+[#54](https://github.com/MateusFonseK/finoinc/issues/54) adds it.
 
 A report that does not match is as useful: it says which columns changed. The fix is a new layout and
 a made-up sample, as the [banks guide](countries/BR/banks/README.md) explains, and it is confirmed
@@ -127,6 +129,7 @@ The diagram and the main design decisions are in the
 | Change how a statement is read | `src/lib/ofx/` — parsing, encoding, normalization, reversal pairing. OFX is parsed in the frontend; only rows reach Rust |
 | Add or fix a bank | its `bank.json`, a sample and its expected result in [`countries/BR/banks/`](countries/BR/banks/README.md), then `pnpm banks:table` to update [the published table](docs/banks.md) |
 | Change what a bank check says | `src/lib/statement/report.ts` — built only from what is safe to publish, never by taking things out of the file |
+| Change what a bank check says | `src/lib/statement/report.ts`, and `columns.ts` for the column names — built only from what is safe to publish, never by taking things out of the file |
 | Add a backend feature | a module in `src-tauri/src/commands/`, registered in `collect_commands!` in `src-tauri/src/lib.rs` |
 | Call it from the UI | a typed wrapper in `src/lib/api/` over `src/lib/bindings.ts` |
 | Add a screen | `src/routes/` and `src/routes/routes.ts`; components live in `src/lib/components/<feature>/` |

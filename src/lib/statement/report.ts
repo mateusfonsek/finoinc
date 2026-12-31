@@ -1,11 +1,11 @@
 import { bankName } from "$lib/banks";
-import { type Layout, LAYOUTS, normalizeName } from "$lib/csv/layouts";
+import { type Layout, LAYOUTS, normalizeName, signatureOf } from "$lib/csv/layouts";
 import { CsvEmptyError, csvEncoding } from "$lib/csv/read";
 import { ofxEncoding } from "$lib/ofx/normalize";
 import { headerOf, safeName } from "./columns";
 import { NoReadableTransactionsError } from "./errors";
 import { type LoadResult, UnsupportedFileError } from "./load";
-import type { ParsedStatement, SkippedRow } from "./types";
+import type { ParsedAccount, ParsedStatement, SkippedRow } from "./types";
 
 /** A file `loadStatement` refused, and what it threw. */
 export type LoadFailure = { kind: "failed"; file: File; error: unknown };
@@ -40,15 +40,19 @@ export type StatementFacts = {
   /** How many rows a CSV that was not read has. */
   rows: number | null;
   /** The known layout most like a CSV of an unknown one. */
-  closest: { layout: string; missing: string[]; extra: (string | null)[] } | null;
+  closest: { layout: string; missing: string[]; extra: (string | null)[]; sameNames: SameNames } | null;
 };
+
+/** Why a CSV with every column name of a layout, and no other, is not of it:
+ *  the lines above them are not that bank's, or a name repeats. */
+type SameNames = "lines above" | "repeated" | null;
 
 export type AccountFacts = {
   /** The bank's name in `bank.json`. */
   bank: string | null;
   /** What the file has for a bank code when the bank is not recognized. */
   bankCode: "unknown" | "missing" | null;
-  kind: "checking" | "credit_card";
+  kind: ParsedAccount["type"];
   read: number;
   incoming: number;
   outgoing: number;
@@ -86,17 +90,23 @@ export async function statementFacts(loaded: LoadResult | LoadFailure): Promise<
   // The layout's own names: the file's may say more in parentheses.
   facts.columns = facts.layout?.header ?? null;
   if (loaded.kind === "parsed") {
-    return { ...facts, result: "read", accounts: [loaded.parsed, ...(loaded.more ?? [])].map(accountFacts) };
+    return { ...facts, result: "read", accounts: statementsOf(loaded).map(accountFacts) };
   }
   facts.rows = loaded.table.rows.length;
   if (facts.layout) return { ...facts, result: "unreadable layout", unreadable: loaded.failed ?? null };
-  const header = headerOf(loaded.table);
+  const found = headerOf(loaded.table);
   return {
     ...facts,
+    rows: found?.rows ?? facts.rows,
     result: "unknown layout",
-    columns: header && header.map(safeName),
-    closest: header && closestLayout(header),
+    columns: found && found.header.map(safeName),
+    closest: found && closestLayout(found.header),
   };
+}
+
+/** Every account a file was read into; none when it was not read. */
+export function statementsOf(loaded: LoadResult | LoadFailure): ParsedStatement[] {
+  return loaded.kind === "parsed" ? [loaded.parsed, ...(loaded.more ?? [])] : [];
 }
 
 function accountFacts({ account, transactions, skipped }: ParsedStatement): AccountFacts {
@@ -126,7 +136,11 @@ function closestLayout(header: string[]): StatementFacts["closest"] {
     const shared = layout.header.length - missing.length;
     return { layout, missing, extra, likeness: shared / (shared + missing.length + extra.length) };
   }).sort((a, b) => b.likeness - a.likeness);
-  return best.likeness >= 0.5 ? { layout: best.layout.id, missing: best.missing, extra: best.extra } : null;
+  if (best.likeness < 0.5) return null;
+  const { layout, missing, extra } = best;
+  const same = missing.length + extra.length === 0;
+  const sameNames = !same ? null : signatureOf(header) === signatureOf(layout.header) ? "lines above" : "repeated";
+  return { layout: layout.id, missing, extra, sameNames };
 }
 
 /** The facts as the text to paste into an issue. */
@@ -136,17 +150,21 @@ export function renderReport(facts: StatementFacts, version: string): string {
   out.push(`Result: ${resultText(facts)}`);
   if (facts.encoding) out.push(`Encoding: ${facts.encoding}`);
   if (facts.file === "csv" && facts.encoding) {
-    out.push(`Columns: ${columns ? names(columns) : "no header recognized, so nothing of it is shown"}`);
+    out.push(`Columns${layout ? ", as the layout names them" : ""}: ${columns ? joinNames(columns) : "no header recognized, so nothing of it is shown"}`);
   }
   if (closest) {
     out.push(`Closest layout: ${closest.layout}`);
     if (closest.missing.length > 0) out.push(`Missing from this file: ${closest.missing.join(" | ")}`);
-    if (closest.extra.length > 0) out.push(`Only in this file: ${names(closest.extra)}`);
-    if (closest.missing.length + closest.extra.length === 0) {
+    if (closest.extra.length > 0) out.push(`Only in this file: ${joinNames(closest.extra)}`);
+    if (closest.sameNames === "lines above") {
       out.push("The columns are the same, but the lines above them are not the ones that bank writes");
     }
+    if (closest.sameNames === "repeated") out.push("The columns have the same names, but some repeat");
   }
-  if (facts.rows !== null) out.push(`Rows: ${facts.rows}`);
+  if (facts.rows !== null && layout) {
+    out.push(`Bank: ${bankName(layout.bank)}`, `Account: ${kindText(layout.kind)}`, `Layout: ${layoutText(layout)}`);
+    out.push(`Read: 0 of ${facts.rows} rows`);
+  } else if (facts.rows !== null) out.push(`Rows: ${facts.rows}`);
   accounts.forEach((a, i) => {
     const code = a.bankCode === "missing" ? "the file has no bank code" : "the file has a bank code, and no known bank uses it";
     out.push(`Bank: ${a.bank ?? `not recognized (${code})`}`);
@@ -162,7 +180,7 @@ export function kindText(kind: AccountFacts["kind"]): string {
   return kind === "credit_card" ? "card" : "checking";
 }
 
-function names(columns: (string | null)[]): string {
+function joinNames(columns: (string | null)[]): string {
   return columns.map((c) => c ?? "(not shown)").join(" | ");
 }
 
@@ -187,17 +205,18 @@ function resultText(facts: StatementFacts): string {
   switch (facts.result) {
     case "read": {
       const unread = facts.accounts.reduce((sum, a) => sum + a.ignored.date + a.ignored.amount, 0);
-      const but = unread > 0 ? `, but ${unread} line${unread > 1 ? "s" : ""} could not be read` : "";
+      const empty = facts.accounts.every((a) => a.read === 0);
+      const but = empty ? ", but it has no transactions" : unread > 0 ? `, but ${unread} line${unread > 1 ? "s" : ""} could not be read` : "";
       if (facts.layout) return `matches the known layout ${facts.layout.id}${but}`;
       return facts.accounts.every((a) => a.bank)
         ? `read, from a bank Finoinc knows${but}`
         : `read, but Finoinc does not know the bank${but}`;
     }
     case "unknown layout":
-      return "not a known layout, so Finoinc does not import it";
+      return "not a known layout";
     case "unreadable layout":
-      return `has the columns of ${facts.layout!.id}, but no row has ${
-        facts.unreadable === "date" ? `a date written as ${facts.layout!.dateFormat}` : "an amount written as expected"
+      return `has the columns of ${facts.layout!.id}, but no transaction has ${
+        facts.unreadable === "date" ? `a date written as ${facts.layout!.dateFormat}` : "an amount in the place and the form it expects"
       }`;
     case "unreadable transactions":
       return "none of its transactions could be read";

@@ -21,7 +21,7 @@ export class CsvEmptyError extends Error {
 const DELIMITERS = [",", ";", "\t"] as const;
 
 /** Lines checked for a known header; no bank writes more above it. */
-const HEADER_WITHIN = 50;
+export const HEADER_WITHIN = 50;
 
 type Record_ = { fields: string[]; line: number };
 

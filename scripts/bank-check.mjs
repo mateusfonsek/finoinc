@@ -6,7 +6,7 @@
 //
 // Every message here is fixed text: a path or an error may name a person.
 import { readFile } from "node:fs/promises";
-import { extname, resolve } from "node:path";
+import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { runnerImport } from "vite";
@@ -44,7 +44,7 @@ async function main(args) {
   });
 
   // Only the extension matters to the app, and the name may be someone's.
-  const loaded = await app.check(new File([bytes], `statement${extname(path)}`));
+  const loaded = await app.loadForCheck(new File([bytes], `statement${path.match(/\.[^./\\]*$/)?.[0] ?? ""}`));
   if (options.length > 0) return console.log(app.renderTotals(loaded));
 
   const { version } = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf-8"));

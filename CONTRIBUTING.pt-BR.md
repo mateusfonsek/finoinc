@@ -76,8 +76,8 @@ cargo test --manifest-path src-tauri/Cargo.toml contract::   # valida todos os p
 
 ## Conferindo o seu banco
 
-A maioria dos bancos só é conhecida por exemplos públicos. Conferir com um extrato que você baixou
-é o que torna um banco **confirmado**. O arquivo não sai do seu computador: ele é lido ali mesmo,
+A maioria dos layouts só é conhecida por exemplos públicos. Conferir com um extrato que você baixou
+é o que torna um layout **confirmado**. O arquivo não sai do seu computador: ele é lido ali mesmo,
 sem nenhuma requisição de rede, e nada é gravado em disco.
 
 1. Baixe o extrato do seu banco, em OFX ou CSV.
@@ -105,13 +105,15 @@ anexe o extrato**, nem com os nomes trocados.
 
 Um layout passa a `confirmed` quando o relatório de um arquivo baixado do banco mostra que:
 
-- o resultado é um layout conhecido, ou um OFX de um banco conhecido;
+- o resultado é um layout conhecido;
 - nenhuma linha tem data ou valor ilegível;
 - os totais e o número de transações são os do app do banco.
 
 Quem cuida da issue então muda, naquele layout do `bank.json` do banco, `status` para `confirmed` e
 `confirmedOn` para o dia do relatório, e acrescenta o link da issue em `sources`. Um relatório
-confirma um layout: a conta não diz nada sobre o cartão, nem o CSV sobre o OFX.
+confirma um layout: a conta não diz nada sobre o cartão, nem o CSV sobre o OFX. O `bank.json` ainda não tem
+lugar para um OFX, então uma issue com um deles fica aberta até a
+[#54](https://github.com/MateusFonseK/finoinc/issues/54) criar esse lugar.
 
 Um relatório que não bate é igualmente útil: ele diz quais colunas mudaram. A correção é um layout
 novo e uma amostra inventada, como explica o [guia dos bancos](countries/BR/banks/README.md), e a
@@ -127,6 +129,7 @@ O diagrama e as principais decisões de design estão no
 | Mudar como um extrato é lido | `src/lib/ofx/` — parsing, encoding, normalização, pareamento de estornos. O OFX é parseado no frontend; só as linhas chegam ao Rust |
 | Adicionar ou corrigir um banco | seu `bank.json`, uma amostra e o resultado esperado em [`countries/BR/banks/`](countries/BR/banks/README.md), depois `pnpm banks:table` para atualizar [a tabela publicada](docs/banks.pt-BR.md) |
 | Mudar o que a conferência de um banco diz | `src/lib/statement/report.ts` — montado só com o que é seguro publicar, nunca tirando coisas do arquivo |
+| Mudar o que a conferência de um banco diz | `src/lib/statement/report.ts`, e `columns.ts` para os nomes das colunas — montado só com o que é seguro publicar, nunca tirando coisas do arquivo |
 | Adicionar uma funcionalidade no backend | um módulo em `src-tauri/src/commands/`, registrado no `collect_commands!` de `src-tauri/src/lib.rs` |
 | Chamar isso da interface | um wrapper tipado em `src/lib/api/` sobre `src/lib/bindings.ts` |
 | Adicionar uma tela | `src/routes/` e `src/routes/routes.ts`; os componentes ficam em `src/lib/components/<feature>/` |

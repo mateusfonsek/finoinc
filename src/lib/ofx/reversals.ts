@@ -1,3 +1,4 @@
+import { rowKey } from "$lib/statement/key";
 import type { ParsedTransaction } from "$lib/statement/types";
 
 /**
@@ -9,8 +10,8 @@ export type ReversalRole = "reversal" | "reversed" | "refund" | "refunded";
 
 export interface ReversalInfo {
   role: ReversalRole;
-  /** fitid of the other end of the pair. */
-  pairFitid: string;
+  /** `rowKey` of the other end of the pair. */
+  pairKey: string;
 }
 
 /**
@@ -100,13 +101,14 @@ function pair(
   result: Map<string, ReversalInfo>,
   matches: (candidate: ParsedTransaction) => boolean,
 ): void {
-  const triggerFitid = trigger.fitid;
-  if (!triggerFitid) return;
+  const triggerKey = rowKey(trigger);
+  if (!triggerKey) return;
   const amount = Number(trigger.amount);
   if (!Number.isFinite(amount)) return;
 
   const candidate = txs.find((t) => {
-    if (!t.fitid || used.has(t.fitid) || t.fitid === triggerFitid) return false;
+    const key = rowKey(t);
+    if (!key || used.has(key) || key === triggerKey) return false;
     if (!matches(t)) return false;
     const other = Number(t.amount);
     if (!Number.isFinite(other)) return false;
@@ -114,11 +116,12 @@ function pair(
     return daysBetween(t.date, trigger.date) <= phase.window_days;
   });
 
-  if (!candidate?.fitid) return;
-  result.set(triggerFitid, { role: phase.role, pairFitid: candidate.fitid });
-  result.set(candidate.fitid, { role: phase.counterpart_role, pairFitid: triggerFitid });
-  used.add(triggerFitid);
-  used.add(candidate.fitid);
+  const candidateKey = candidate && rowKey(candidate);
+  if (!candidateKey) return;
+  result.set(triggerKey, { role: phase.role, pairKey: candidateKey });
+  result.set(candidateKey, { role: phase.counterpart_role, pairKey: triggerKey });
+  used.add(triggerKey);
+  used.add(candidateKey);
 }
 
 /** Checking-account chargeback: the original's description is what is left of
@@ -126,7 +129,7 @@ function pair(
 const exactRemainder: PhaseRun = (txs, phase, used, result) => {
   const re = prefixRe(phase.prefix);
   for (const trigger of txs) {
-    if (!trigger.fitid || used.has(trigger.fitid)) continue;
+    if (used.has(rowKey(trigger) ?? "")) continue;
     const m = trigger.description.match(re);
     if (!m) continue;
     const core = trigger.description.slice(m[0].length).trim();
@@ -140,7 +143,7 @@ const counterpartySignature: PhaseRun = (txs, phase, used, result) => {
   const counterRe = prefixRe(phase.counterpart_prefix ?? "");
   const both = [re, counterRe];
   for (const trigger of txs) {
-    if (!trigger.fitid || used.has(trigger.fitid)) continue;
+    if (used.has(rowKey(trigger) ?? "")) continue;
     if (!re.test(trigger.description)) continue;
     const sig = counterpartySig(trigger.description, both);
     if (!sig) continue;
@@ -156,7 +159,7 @@ const counterpartySignature: PhaseRun = (txs, phase, used, result) => {
 const quotedMerchant: PhaseRun = (txs, phase, used, result) => {
   const re = quotedMerchantRe(phase.prefix);
   for (const trigger of txs) {
-    if (!trigger.fitid || used.has(trigger.fitid)) continue;
+    if (used.has(rowKey(trigger) ?? "")) continue;
     const m = trigger.description.match(re);
     if (!m) continue;
     const merchant = m[1].trim().toLowerCase();
@@ -173,9 +176,9 @@ const STRATEGIES: Record<ReversalPhase["strategy"], PhaseRun> = {
 };
 
 /**
- * Finds reversal pairs, running each phase the locale pack declares in order.
+ * Finds reversal pairs, keyed by `rowKey`, running each phase the locale pack declares in order.
  * Phases share the set of already-paired transactions, so an earlier phase wins
- * a contested fitid — which is why the pack's array order is meaningful.
+ * a contested row — which is why the pack's array order is meaningful.
  */
 export function detectReversalPairs(
   txs: ParsedTransaction[],

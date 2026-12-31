@@ -1,0 +1,14 @@
+ Extrato Conta Corrente 
+Conta ;444444444
+Período ;01/03/2026 a 31/03/2026
+Saldo ;2.386,81
+
+Data Lançamento;Histórico;Descrição;Valor;Saldo
+20/03/2026;Estorno;Farmácia Modelo;37,45;2.386,81
+16/03/2026;Pagamento efetuado;Fatura cartão Inter;-1.234,00;2.349,36
+12/03/2026;Aplicação;Cdb Exemplo Banco Inter Sa;-500,00;3.583,36
+10/03/2026;Pix enviado ;"Cp :00000000-Padaria; Modelo";-18,75;4.083,36
+06/03/2026;Pix recebido;Maria Modelo Da Conceição;4.200,00;4.102,11
+03/03/2026;Compra no débito;Café Modelo            Cidade        Bra;-8,00;-97,89
+03/03/2026;Compra no débito;Café Modelo            Cidade        Bra;-8,00;-89,89
+02/03/2026;Compra no débito;Farmácia Modelo;-37,45;-81,89

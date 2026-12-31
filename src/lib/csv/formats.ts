@@ -1,3 +1,6 @@
+import { type Layout, layoutReading, locate, normalizeName, signatureOf } from "./layouts";
+import type { CsvReading } from "./parse";
+
 export type ColumnRole = "date" | "description" | "amount" | "inflow" | "outflow" | "bankId";
 
 /**
@@ -13,92 +16,43 @@ export type CsvFormat = {
   signature: string;
   columns: { date: number; description: number; amount?: number; inflow?: number; outflow?: number; bankId?: number };
   columnNames: Partial<Record<ColumnRole, string>>;
-  dateFormat: "dd/mm/yyyy" | "yyyy-mm-dd" | "mm/dd/yyyy";
+  dateFormat: CsvReading["dateFormat"];
   /** Card bills list purchases as positive; flip them to spending. */
   invertSign: boolean;
   builtin: boolean;
 };
 
-/** A header name reduced to what identifies it: no BOM, accents, case,
- *  units in parentheses or punctuation. */
-export function normalizeName(name: string): string {
-  return name
-    .replace(/^﻿/, "")
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/\(.*?\)/g, "")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
-}
-
-/** Identifies a CSV layout by its column names, in any order. Empty names
- *  (a trailing delimiter Excel adds) are left out. */
-export function signatureOf(header: string[]): string {
-  return header
-    .map(normalizeName)
-    .filter((n) => n !== "")
-    .sort()
-    .join("|");
-}
-
-function builtin(
-  id: string,
-  name: string,
-  kind: CsvFormat["kind"],
-  columnNames: CsvFormat["columnNames"],
-  dateFormat: CsvFormat["dateFormat"],
-  invertSign: boolean,
-): CsvFormat {
-  const names = Object.values(columnNames) as string[];
-  const columns = Object.fromEntries(
-    Object.entries(columnNames).map(([role, n]) => [role, names.indexOf(n as string)]),
-  ) as CsvFormat["columns"];
-  return { id, name, bank: "nubank", kind, signature: signatureOf(names), columns, columnNames, dateFormat, invertSign, builtin: true };
-}
-
-/** Formats that ship with the app. Each one is tested against a real export
- *  in `__fixtures__`; a bank joins this list only with a sample. */
-export const BUILTIN_FORMATS: CsvFormat[] = [
-  builtin(
-    "nubank-checking",
-    "Nubank — conta",
-    "checking",
-    { date: "Data", amount: "Valor", bankId: "Identificador", description: "Descrição" },
-    "dd/mm/yyyy",
-    false,
-  ),
-  builtin(
-    "nubank-card",
-    "Nubank — cartão",
-    "credit_card",
-    { date: "date", description: "title", amount: "amount" },
-    "yyyy-mm-dd",
-    true,
-  ),
-];
-
-/** The format this header belongs to — saved ones first, so the user's own
- *  mapping beats a built-in — with its column indexes pointed at this file's
- *  order. `null` when no format matches. */
+/** The user's own format this header belongs to, with its column indexes
+ *  pointed at this file's order. `null` when none matches. */
 export function matchFormat(header: string[], saved: CsvFormat[]): CsvFormat | null {
   const sig = signatureOf(header);
-  const found = [...saved, ...BUILTIN_FORMATS].find((f) => f.signature === sig);
+  const found = saved.find((f) => f.signature === sig);
   if (!found) return null;
-  const at = header.map(normalizeName);
-  const raw = header.map((h) => h.replace(/^\uFEFF/, "").trim());
   const columns = { ...found.columns };
-  for (const [role, name] of Object.entries(found.columnNames)) {
-    // The exact name first; then the normalized one, but only when it is
-    // unambiguous ("Valor (R$)" and "Valor (US$)" both normalize to
-    // "valor") — otherwise the stored index stands.
-    const exact = raw.indexOf((name as string).trim());
-    const norm = normalizeName(name as string);
-    const loose = at.filter((n) => n === norm).length === 1 ? at.indexOf(norm) : -1;
-    const i = exact >= 0 ? exact : loose;
-    if (i >= 0) (columns as Record<string, number>)[role] = i;
+  for (const [role, name] of Object.entries(found.columnNames) as [ColumnRole, string][]) {
+    // An ambiguous name keeps the stored index.
+    const i = locate(header, name);
+    if (i !== null) columns[role] = i;
   }
   return { ...found, columns };
+}
+
+/** A bank's layout as the mapping screen's starting point, for when the bank
+ *  changed what is under a header it kept. */
+export function layoutSeed(layout: Layout, header: string[]): CsvFormat {
+  const { description, date, amount, inflow, outflow, bankId } = layoutReading(layout, header).columns;
+  return {
+    id: layout.id,
+    name: layout.name,
+    bank: layout.bank,
+    kind: layout.kind,
+    signature: signatureOf(header),
+    columns: { date, description: [description].flat().at(-1)!, amount, inflow, outflow, bankId },
+    columnNames: {},
+    dateFormat: layout.dateFormat,
+    invertSign: layout.spending === "positive",
+    builtin: true,
+  };
 }
 
 const GUESSES: Record<ColumnRole, string[]> = {

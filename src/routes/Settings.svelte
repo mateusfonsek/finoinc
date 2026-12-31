@@ -39,7 +39,7 @@
   import type { EnrichmentStatus, WatchedFolder } from "$lib/bindings";
   import { deleteCsvFormat, getFormatAccount, listCsvFormats } from "$lib/api/csvFormats";
   import { listAccounts } from "$lib/api/accounts";
-  import { BUILTIN_FORMATS } from "$lib/csv/formats";
+  import { LAYOUTS } from "$lib/csv/layouts";
   import { formatListItems, type FormatListItem } from "$lib/csv/formatList";
 
   const t = locale.t;
@@ -295,7 +295,7 @@
 
   async function loadCsvFormats() {
     const [saved, accounts] = await Promise.all([listCsvFormats(), listAccounts()]);
-    const ids = [...BUILTIN_FORMATS, ...saved].map((f) => f.id);
+    const ids = [...LAYOUTS, ...saved].map((f) => f.id);
     const remembered = Object.fromEntries(
       await Promise.all(ids.map(async (id) => [id, await getFormatAccount(id)] as const)),
     );

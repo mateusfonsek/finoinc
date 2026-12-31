@@ -12,6 +12,9 @@ export class CsvEmptyError extends Error {
 
 const DELIMITERS = [",", ";", "\t"] as const;
 
+/** Lines checked for a known header; no bank writes more above it. */
+const HEADER_WITHIN = 50;
+
 type Record_ = { fields: string[]; line: number };
 
 /**
@@ -19,12 +22,17 @@ type Record_ = { fields: string[]; line: number };
  * BOM or windows-1252, `,` or `;` or tab, and some put a title block above
  * the header. The delimiter is the one that splits the most lines into the
  * same number of columns; the header is the first line with that many.
+ *
+ * `isKnownHeader` recognizes a header by its names instead, which also finds
+ * it in a file with fewer transactions than lines above them.
  */
-export function readCsv(bytes: Uint8Array): CsvTable {
+export function readCsv(bytes: Uint8Array, isKnownHeader: (header: string[]) => boolean = () => false): CsvTable {
   const text = decode(bytes);
   let best: { records: Record_[]; width: number; count: number } | null = null;
   for (const d of DELIMITERS) {
     const records = split(text, d).filter((r) => !isBlank(r.fields));
+    const known = records.slice(0, HEADER_WITHIN).findIndex((r) => isKnownHeader(r.fields));
+    if (known >= 0) return tableAt(records, known);
     const { width, count } = modalWidth(records);
     if (width < 2) continue;
     if (!best || count > best.count || (count === best.count && width > best.width)) {
@@ -41,8 +49,12 @@ export function readCsv(bytes: Uint8Array): CsvTable {
   const headerAt = best.records.findIndex(
     (r) => r.fields.length <= width && r.fields.length >= Math.max(2, width - trailing),
   );
-  const header = best.records[headerAt];
-  const rows = best.records.slice(headerAt + 1).map((r) => r.fields);
+  return tableAt(best.records, headerAt);
+}
+
+function tableAt(records: Record_[], headerAt: number): CsvTable {
+  const header = records[headerAt];
+  const rows = records.slice(headerAt + 1).map((r) => r.fields);
   if (rows.length === 0) throw new CsvEmptyError();
   return { header: header.fields.map((h) => h.trim()), rows, preamble: header.line };
 }

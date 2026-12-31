@@ -1,0 +1,16 @@
+{
+  "accounts": [
+    {
+      "bank": "inter",
+      "id": null,
+      "type": "credit_card",
+      "transactions": [
+        { "id": "csv:5a38b63c3931d5de#1", "date": "2026-03-20", "amount": "-15.00", "description": "CAFE MODELO CIDADE BRA" },
+        { "id": "csv:af28445f8fd8c9ac#1", "date": "2026-03-16", "amount": "1234.00", "description": "PAGAMENTO ON LINE" },
+        { "id": "csv:a0021326a5356c3c#1", "date": "2026-03-12", "amount": "89.90", "description": "LOJA MODELO CIDADE BRA" },
+        { "id": "csv:ea820b1a2152010f#1", "date": "2026-03-12", "amount": "-89.90", "description": "LOJA MODELO CIDADE BRA" },
+        { "id": "csv:16358797d6653a7a#1", "date": "2026-01-05", "amount": "-1074.58", "description": "ESCOLA MODELO CIDADE BRA - Parcela 3/12" }
+      ]
+    }
+  ]
+}

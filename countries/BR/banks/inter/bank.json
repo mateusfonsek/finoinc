@@ -1,5 +1,69 @@
 {
   "name": "Inter",
   "code": "077",
-  "namesInStatements": ["Inter"]
+  "namesInStatements": ["Inter"],
+  "layouts": [
+    {
+      "id": "inter-checking",
+      "file": "csv",
+      "kind": "checking",
+      "header": ["Data Lançamento", "Histórico", "Descrição", "Valor", "Saldo"],
+      "columns": {
+        "date": "Data Lançamento",
+        "description": ["Histórico", "Descrição"],
+        "amount": "Valor"
+      },
+      "dateFormat": "dd/mm/yyyy",
+      "decimal": ",",
+      "spending": "negative",
+      "status": "from public examples",
+      "sources": [
+        "https://github.com/BrunoBlanck/HomeFinance/blob/HEAD/backend/internal/importer/inter/testdata/inter_checking_v1.csv",
+        "https://github.com/knuppe/treasury/blob/HEAD/crates/treasury-core/src/import/fixtures/inter.csv",
+        "https://github.com/lucasherrerods/hds-finance/blob/HEAD/api/tests/samples/inter-extrato.csv"
+      ]
+    },
+    {
+      "id": "inter-checking-without-type",
+      "file": "csv",
+      "kind": "checking",
+      "header": ["Data Lançamento", "Descrição", "Valor", "Saldo"],
+      "columns": {
+        "date": "Data Lançamento",
+        "description": ["Descrição"],
+        "amount": "Valor"
+      },
+      "dateFormat": "dd/mm/yyyy",
+      "decimal": ",",
+      "spending": "negative",
+      "status": "from public examples",
+      "sources": [
+        "https://github.com/davilucas156/app-financeiro-2.0/blob/HEAD/references/formatos-de-extrato.md",
+        "https://github.com/lenilsonjr/means/blob/HEAD/crates/means-core/tests/fixtures/inter_extrato.csv"
+      ]
+    },
+    {
+      "id": "inter-card",
+      "file": "csv",
+      "kind": "credit_card",
+      "header": ["Data", "Lançamento", "Categoria", "Tipo", "Valor"],
+      "columns": {
+        "date": "Data",
+        "description": ["Lançamento"],
+        "installment": "Tipo",
+        "amount": "Valor"
+      },
+      "dateFormat": "dd/mm/yyyy",
+      "decimal": ",",
+      "spending": "positive",
+      "payments": ["Pagamento On Line", "Pagamento de Fatura", "Pagto Debito Automatico"],
+      "status": "from public examples",
+      "sources": [
+        "https://github.com/davilucas156/app-financeiro-2.0/blob/HEAD/references/formatos-de-extrato.md",
+        "https://github.com/FilipeTerra/MyFinance/blob/HEAD/MyFinance.Application.Tests/Fixtures/fatura-inter.csv",
+        "https://github.com/gustavocomin/ConversorFaturas/tree/HEAD/Financeiro/Faturas",
+        "https://github.com/jailsonnt-scripts/import-expenses/blob/HEAD/tests/fixtures/inter_credit_card_invoice.csv"
+      ]
+    }
+  ]
 }

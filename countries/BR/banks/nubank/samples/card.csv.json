@@ -1,0 +1,17 @@
+{
+  "accounts": [
+    {
+      "bank": "nubank",
+      "id": null,
+      "type": "credit_card",
+      "transactions": [
+        { "id": "csv:05ec63a6b7ff740e#1", "date": "2026-10-01", "amount": "-23.45", "description": "Uber *Trip" },
+        { "id": "csv:30254b7c5588df3d#1", "date": "2026-10-02", "amount": "-312.80", "description": "Mercado Exemplo" },
+        { "id": "csv:dc67a7406f46d7ae#1", "date": "2026-10-03", "amount": "-55.90", "description": "Netflix.Com" },
+        { "id": "csv:dca4abba9037272d#1", "date": "2026-10-05", "amount": "1500.00", "description": "Pagamento recebido" },
+        { "id": "csv:e06f8ae46b9042d4#1", "date": "2026-10-06", "amount": "-89.99", "description": "Farmacia Exemplo - Parcela 1/3" },
+        { "id": "csv:2d6e39eec78160b1#1", "date": "2026-10-08", "amount": "-140.00", "description": "Restaurante Exemplo" }
+      ]
+    }
+  ]
+}

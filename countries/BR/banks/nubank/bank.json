@@ -1,5 +1,46 @@
 {
   "name": "Nubank",
   "code": "260",
-  "namesInStatements": ["Nubank", "Nu Pagamentos"]
+  "namesInStatements": ["Nubank", "Nu Pagamentos"],
+  "layouts": [
+    {
+      "id": "nubank-checking",
+      "file": "csv",
+      "kind": "checking",
+      "header": ["Data", "Valor", "Identificador", "Descrição"],
+      "columns": {
+        "date": "Data",
+        "amount": "Valor",
+        "bankId": "Identificador",
+        "description": ["Descrição"]
+      },
+      "dateFormat": "dd/mm/yyyy",
+      "spending": "negative",
+      "status": "from public examples",
+      "sources": [
+        "https://github.com/B0RGESdaniel/dnheiro/blob/HEAD/src/features/import/parsers/__fixtures__/nubank-statement.csv",
+        "https://github.com/BrunoBlanck/HomeFinance/blob/HEAD/backend/internal/importer/nubank/testdata/nubank_checking_v1.csv",
+        "https://github.com/lucasherrerods/hds-finance/blob/HEAD/api/tests/samples/nubank-conta.csv"
+      ]
+    },
+    {
+      "id": "nubank-card",
+      "file": "csv",
+      "kind": "credit_card",
+      "header": ["date", "title", "amount"],
+      "columns": {
+        "date": "date",
+        "amount": "amount",
+        "description": ["title"]
+      },
+      "dateFormat": "yyyy-mm-dd",
+      "spending": "positive",
+      "status": "from public examples",
+      "sources": [
+        "https://github.com/B0RGESdaniel/dnheiro/blob/HEAD/src/features/import/parsers/__fixtures__/nubank-bill.csv",
+        "https://github.com/BrunoBlanck/HomeFinance/blob/HEAD/backend/internal/importer/nubank/testdata/nubank_card_statement_v1.csv",
+        "https://github.com/knuppe/treasury/blob/HEAD/crates/treasury-core/src/import/fixtures/nubank_cartao.csv"
+      ]
+    }
+  ]
 }

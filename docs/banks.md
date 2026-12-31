@@ -14,7 +14,7 @@ O que o Finoinc lê de cada banco, e como sabemos. Prefira o OFX quando o banco 
 | **Inter** | 📄 Por exemplos públicos | 📄 Por exemplos públicos | ❔ Sem amostra ainda | 📄 Por exemplos públicos |
 | **Itaú** | 📄 Por exemplos públicos | 📄 Por exemplos públicos | ❔ Sem amostra ainda | ❔ Sem amostra ainda |
 | **Mercado Pago** | ➖ Não disponível | 📄 Por exemplos públicos | ❔ Sem amostra ainda | ❔ Sem amostra ainda |
-| **Nubank** | ✅ Confirmado em 31/12/2026 | 📄 Por exemplos públicos | 📄 Por exemplos públicos | 📄 Por exemplos públicos |
+| **Nubank** | ✅ Confirmado em 31/12/2026 | 📄 Por exemplos públicos | ✅ Confirmado em 31/12/2026 | 📄 Por exemplos públicos |
 | **Santander** | 📄 Por exemplos públicos | 📄 Por exemplos públicos | ❔ Sem amostra ainda | ❔ Sem amostra ainda |
 | **Sicoob** | 📄 Por exemplos públicos | ❔ Sem amostra ainda | ❔ Sem amostra ainda | ❔ Sem amostra ainda |
 | **Sicredi** | 📄 Por exemplos públicos | ❔ Sem amostra ainda | ❔ Sem amostra ainda | ❔ Sem amostra ainda |
@@ -70,7 +70,7 @@ O que o Finoinc lê de cada banco, e como sabemos. Prefira o OFX quando o banco 
 ### Nubank
 
 - Conta, OFX (`nubank-ofx-checking`): ✅ Confirmado em 31/12/2026; conferir de novo depois de 30/06/2027; fontes: [MateusFonseK/finoinc](https://github.com/MateusFonseK/finoinc/issues/57#issuecomment-8264692881), [americofreitasjr/statement-parser](https://github.com/americofreitasjr/statement-parser/blob/HEAD/fixtures/ofx/nubank-conta-corrente.ofx), [hadagalberto/ofx-br](https://github.com/hadagalberto/ofx-br/blob/HEAD/test/fixtures/real/nubank-checking.ofx)
-- Cartão, OFX (`nubank-ofx-card`): 📄 Por exemplos públicos; fontes: [americofreitasjr/statement-parser](https://github.com/americofreitasjr/statement-parser/blob/HEAD/fixtures/ofx/nubank-cartao-credito.ofx), [hadagalberto/ofx-br](https://github.com/hadagalberto/ofx-br/blob/HEAD/test/fixtures/real/nubank-card.ofx), [leogregianin/ofx-reader](https://github.com/leogregianin/ofx-reader/blob/HEAD/tests/fixtures/ofx/nubank.ofx)
+- Cartão, OFX (`nubank-ofx-card`): ✅ Confirmado em 31/12/2026; conferir de novo depois de 30/06/2027; fontes: [MateusFonseK/finoinc](https://github.com/MateusFonseK/finoinc/issues/57#issuecomment-8268198536), [americofreitasjr/statement-parser](https://github.com/americofreitasjr/statement-parser/blob/HEAD/fixtures/ofx/nubank-cartao-credito.ofx), [hadagalberto/ofx-br](https://github.com/hadagalberto/ofx-br/blob/HEAD/test/fixtures/real/nubank-card.ofx), [leogregianin/ofx-reader](https://github.com/leogregianin/ofx-reader/blob/HEAD/tests/fixtures/ofx/nubank.ofx)
 - Conta, CSV (`nubank-checking`): 📄 Por exemplos públicos; fontes: [B0RGESdaniel/dnheiro](https://github.com/B0RGESdaniel/dnheiro/blob/HEAD/src/features/import/parsers/__fixtures__/nubank-statement.csv), [BrunoBlanck/HomeFinance](https://github.com/BrunoBlanck/HomeFinance/blob/HEAD/backend/internal/importer/nubank/testdata/nubank_checking_v1.csv), [lucasherrerods/hds-finance](https://github.com/lucasherrerods/hds-finance/blob/HEAD/api/tests/samples/nubank-conta.csv)
 - Cartão, CSV (`nubank-card`): 📄 Por exemplos públicos; fontes: [B0RGESdaniel/dnheiro](https://github.com/B0RGESdaniel/dnheiro/blob/HEAD/src/features/import/parsers/__fixtures__/nubank-bill.csv), [BrunoBlanck/HomeFinance](https://github.com/BrunoBlanck/HomeFinance/blob/HEAD/backend/internal/importer/nubank/testdata/nubank_card_statement_v1.csv), [knuppe/treasury](https://github.com/knuppe/treasury/blob/HEAD/crates/treasury-core/src/import/fixtures/nubank_cartao.csv)
 

@@ -84,7 +84,7 @@
     "kicker": "Banks",
     "title": "Which banks work.",
     "body": "Banco do Brasil, Bradesco, C6 Bank, Caixa, Inter, Itaú, Mercado Pago, Nubank, Santander, Sicoob and Sicredi. Not all with both OFX and CSV; card bills only from Nubank, Inter and C6 Bank.",
-    "evidence": "Only the Nubank account in OFX has been checked against statements downloaded from the bank. We know the other files from public examples. The table shows where each one stands. PDF, Excel and Open Finance are not read.",
+    "evidence": "Only Nubank in OFX, account and card, has been checked against statements downloaded from the bank. We know the other files from public examples. The table shows where each one stands. PDF, Excel and Open Finance are not read.",
     "table": "See the bank table",
     "check": "Check your bank, without sending the statement"
   },

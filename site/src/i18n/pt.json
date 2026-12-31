@@ -84,7 +84,7 @@
     "kicker": "Bancos",
     "title": "Quais bancos funcionam.",
     "body": "Banco do Brasil, Bradesco, C6 Bank, Caixa, Inter, Itaú, Mercado Pago, Nubank, Santander, Sicoob e Sicredi. Nem todos têm OFX e CSV; fatura de cartão, só de Nubank, Inter e C6 Bank.",
-    "evidence": "Só a conta do Nubank em OFX já foi conferida com extratos baixados do banco. Os outros arquivos conhecemos por exemplos públicos. A tabela mostra a situação de cada um. PDF, Excel e Open Finance não são lidos.",
+    "evidence": "Só o Nubank em OFX, conta e cartão, já foi conferido com extratos baixados do banco. Os outros arquivos conhecemos por exemplos públicos. A tabela mostra a situação de cada um. PDF, Excel e Open Finance não são lidos.",
     "table": "Ver a tabela dos bancos",
     "check": "Confira o seu banco, sem enviar o extrato"
   },

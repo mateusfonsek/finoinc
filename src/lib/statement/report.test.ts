@@ -37,8 +37,8 @@ describe("what the report says", () => {
 
   it("an OFX of a known bank, with its ignored lines by reason", async () => {
     const said = await report("extrato.ofx", sample("banco-do-brasil/account.ofx"));
-    expect(said).toMatch(/^Finoinc 1.2.3, OFX statement\nResult: (matches|read, from a bank Finoinc knows).*\nEncoding: utf-8\n/);
-    expect(said).toContain("Bank: Banco do Brasil\nAccount: checking\n");
+    expect(said).toContain("Finoinc 1.2.3, OFX statement\nResult: matches the known layout banco-do-brasil-ofx-checking\nEncoding: utf-8\n");
+    expect(said).toContain("Bank: Banco do Brasil\nAccount: checking\nLayout: banco-do-brasil-ofx-checking, from public examples\n");
     expect(said).toMatch(/^Ignored: \d+ \(.*balance \d+.*\)$/m);
   });
 
@@ -51,7 +51,7 @@ describe("what the report says", () => {
     const said = await report("a.ofx", `<OFX>${account(1, ["-1.00", "-2.00", "3.00"])}${account(2, ["4.00", "x"])}</OFX>`);
     expect(said).toContain("Account 1 of 2: card\nRead: 3 (incoming 1, outgoing 2)\nIgnored: 0\n");
     expect(said).toContain("Account 2 of 2: card\nRead: 1 (incoming 1, outgoing 0)\nIgnored: 1 (unreadable amount 1)\n");
-    expect(said).toContain("Result: read, from a bank Finoinc knows, but 1 line could not be read");
+    expect(said).toContain("Result: read, but Finoinc has no known OFX layout of that bank for this kind of account. 1 line could not be read");
   });
 
   it("an OFX of an unknown bank, without the code it gives", async () => {
@@ -84,7 +84,7 @@ describe("what the report says", () => {
 
   it("an OFX with no transactions", async () => {
     const said = await report("a.ofx", "<OFX><CCSTMTTRNRS><CCSTMTRS><CCACCTFROM><BANKID>336<ACCTID>1</CCACCTFROM></CCSTMTRS></CCSTMTTRNRS></OFX>");
-    expect(said).toContain("Result: read, from a bank Finoinc knows, but it has no transactions");
+    expect(said).toContain("for this kind of account. It has no transactions");
   });
 
   it("a known layout whose values changed", async () => {

@@ -41,7 +41,7 @@ function run(...args: string[]) {
 describe("pnpm bank:check", () => {
   it.each([
     ["itau/samples/account.csv", "Result: matches the known layout itau-checking"],
-    ["inter/samples/account.ofx", "Bank: Inter"],
+    ["inter/samples/account.ofx", "Result: matches the known layout inter-ofx-checking"],
   ])("reports on %s with no network and no writes", (sample, expected) => {
     const { status, stdout, said } = run(join(SAMPLES, sample));
     expect(said).not.toMatch(/NETWORK|ERR_ACCESS_DENIED/);

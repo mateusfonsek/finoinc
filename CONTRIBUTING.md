@@ -110,8 +110,9 @@ A layout becomes `confirmed` when a report from a file downloaded from the bank 
 - the totals and the number of transactions are the ones in the bank's app.
 
 Whoever handles the issue then sets, in that layout in the bank's `bank.json`, `status` to
-`confirmed` and `confirmedOn` to the day of the report, and adds the issue's link to `sources`. One
-report confirms one layout: the account says nothing about the card, nor the CSV about the OFX.
+`confirmed` and `confirmedOn` to the day of the report, adds the issue's link to `sources`, and runs
+`pnpm banks:table` to update [the published table](docs/banks.md). One report confirms one layout:
+the account says nothing about the card, nor the CSV about the OFX.
 
 A report that does not match is as useful: it says which columns changed. The fix is a new layout and
 a made-up sample, as the [banks guide](countries/BR/banks/README.md) explains, and it is confirmed
@@ -126,7 +127,6 @@ The diagram and the main design decisions are in the
 |---|---|
 | Change how a statement is read | `src/lib/ofx/` — parsing, encoding, normalization, reversal pairing. OFX is parsed in the frontend; only rows reach Rust |
 | Add or fix a bank | its `bank.json`, a sample and its expected result in [`countries/BR/banks/`](countries/BR/banks/README.md), then `pnpm banks:table` to update [the published table](docs/banks.md) |
-| Change what a bank check says | `src/lib/statement/report.ts` — built only from what is safe to publish, never by taking things out of the file |
 | Change what a bank check says | `src/lib/statement/report.ts`, and `columns.ts` for the column names — built only from what is safe to publish, never by taking things out of the file |
 | Add a backend feature | a module in `src-tauri/src/commands/`, registered in `collect_commands!` in `src-tauri/src/lib.rs` |
 | Call it from the UI | a typed wrapper in `src/lib/api/` over `src/lib/bindings.ts` |

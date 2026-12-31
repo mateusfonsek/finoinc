@@ -110,7 +110,8 @@ Um layout passa a `confirmed` quando o relatório de um arquivo baixado do banco
 - os totais e o número de transações são os do app do banco.
 
 Quem cuida da issue então muda, naquele layout do `bank.json` do banco, `status` para `confirmed` e
-`confirmedOn` para o dia do relatório, e acrescenta o link da issue em `sources`. Um relatório
+`confirmedOn` para o dia do relatório, acrescenta o link da issue em `sources` e
+roda `pnpm banks:table` para atualizar [a tabela publicada](docs/banks.pt-BR.md). Um relatório
 confirma um layout: a conta não diz nada sobre o cartão, nem o CSV sobre o OFX.
 
 Um relatório que não bate é igualmente útil: ele diz quais colunas mudaram. A correção é um layout
@@ -126,7 +127,6 @@ O diagrama e as principais decisões de design estão no
 |---|---|
 | Mudar como um extrato é lido | `src/lib/ofx/` — parsing, encoding, normalização, pareamento de estornos. O OFX é parseado no frontend; só as linhas chegam ao Rust |
 | Adicionar ou corrigir um banco | seu `bank.json`, uma amostra e o resultado esperado em [`countries/BR/banks/`](countries/BR/banks/README.md), depois `pnpm banks:table` para atualizar [a tabela publicada](docs/banks.pt-BR.md) |
-| Mudar o que a conferência de um banco diz | `src/lib/statement/report.ts` — montado só com o que é seguro publicar, nunca tirando coisas do arquivo |
 | Mudar o que a conferência de um banco diz | `src/lib/statement/report.ts`, e `columns.ts` para os nomes das colunas — montado só com o que é seguro publicar, nunca tirando coisas do arquivo |
 | Adicionar uma funcionalidade no backend | um módulo em `src-tauri/src/commands/`, registrado no `collect_commands!` de `src-tauri/src/lib.rs` |
 | Chamar isso da interface | um wrapper tipado em `src/lib/api/` sobre `src/lib/bindings.ts` |

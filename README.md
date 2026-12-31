@@ -122,7 +122,8 @@ let it find new statements on its own. Nothing is written until you say so.
 A CSV from Nubank (account or card) is recognized as is. For any other bank, Finoinc shows
 the file's columns once and asks which is the date, the description and the amount; the
 mapping is saved and the next CSV in that layout goes straight to the review. A CSV doesn't
-say which account it belongs to, so the first import asks, and Finoinc remembers.
+say which account it belongs to: Finoinc uses your only account of that bank and kind, or creates
+one when you import, and asks when it can't be sure. You can change the account before importing.
 
 Re-importing an overlapping statement is safe and expected: every row you already have is
 flagged **duplicate** and left unchecked, so only genuinely new transactions are selected.

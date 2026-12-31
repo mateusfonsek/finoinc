@@ -35,11 +35,13 @@
     type AccountChoice,
     type AccountTarget,
     chosenTarget,
+    ensureAccount,
+    knownBank,
     NEW_ACCOUNT,
-    openAccount,
     rememberAccount,
     resolveAccount,
     suggestedName,
+    targetName,
   } from "$lib/import/account";
   import AccountPicker from "$lib/components/import/AccountPicker.svelte";
   import type { SkippedRow } from "$lib/csv/parse";
@@ -205,13 +207,16 @@
   }
 
   async function changeAccount() {
-    if (!pending || !target) return;
+    if (!pending || !target || busy) return;
     const initial = "account" in target ? target.account.id : NEW_ACCOUNT;
+    busy = true;
     try {
       accounts = await listAccounts();
       askAccount = { initial };
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
+    } finally {
+      busy = false;
     }
   }
 
@@ -311,14 +316,19 @@
           ofx_fitid: t.fitid,
         }));
       busyMsg = t("import.importing");
-      account = await openAccount(target, parsed, { createOrGetAccount });
+      account = await ensureAccount(target, parsed, { createOrGetAccount });
       // It exists from here on: if the insert fails, trying again reuses it.
       target = { account };
       importResult = await insertTransactions(account.id, toInsert);
       fileImported = true;
+      if (formatId) {
+        // The rows are in: failing to remember only means asking again.
+        await rememberAccount(account, parsed, formatId, { fillAccountBank, setFormatAccount }).catch((e) => {
+          console.error("could not remember the account", e);
+        });
+      }
       // The file leaves the queue only with its last account.
       if (watchHash && moreAccounts.length === 0) await watch.resolve(watchHash, "imported");
-      if (formatId) await rememberAccount(account, parsed, formatId, { fillAccountBank, setFormatAccount });
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
     } finally {
@@ -735,9 +745,9 @@
           <AccountPicker
             {accounts}
             kind={p.account.type}
-            bank={p.account.bank === "unknown" ? null : p.account.bank}
+            bank={knownBank(p)}
             initial={askAccount.initial}
-            suggestedName={target && "create" in target ? target.create.name : suggestedName(p, accounts)}
+            suggestedName={target && "create" in target ? targetName(target) : suggestedName(p, accounts)}
             {busy}
             onconfirm={chooseAccount}
             oncancel={target ? () => (askAccount = null) : undefined}
@@ -751,9 +761,7 @@
           </span>
           <div class="flex flex-col min-w-0">
             <span class="text-callout font-medium text-fg truncate">
-              {pending.formatId && target
-                ? "account" in target ? target.account.name : target.create.name
-                : p.account.displayName}
+              {pending.formatId && target ? targetName(target) : p.account.displayName}
             </span>
             <span class="text-cap text-fg-subtle truncate">
               {bankName(p.account.bank) ?? t("import.bank_unknown")}
@@ -773,7 +781,7 @@
                 {t("import.account_new_tag")}
               </span>
             {/if}
-            <Button variant="ghost" size="sm" onclick={changeAccount}>{t("import.account_change")}</Button>
+            <Button variant="ghost" size="sm" onclick={changeAccount} disabled={busy}>{t("import.account_change")}</Button>
           {/if}
           <div class="ml-auto text-sub text-fg-subtle tabular text-right">
             {t("import.tx_count", { n: p.transactions.length })}

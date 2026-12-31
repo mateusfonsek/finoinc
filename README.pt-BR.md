@@ -121,7 +121,8 @@ os extratos novos sozinho. Nada é gravado até você mandar.
 O CSV do Nubank (conta ou cartão) é reconhecido direto. Para qualquer outro banco, o Finoinc
 mostra as colunas do arquivo uma vez e pergunta qual é a data, a descrição e o valor; o
 mapeamento fica salvo e o próximo CSV com esse layout vai direto para a revisão. Como o CSV
-não diz de qual conta ele é, a primeira importação pergunta, e o Finoinc lembra.
+não diz de qual conta ele é, o Finoinc usa a sua única conta daquele banco e tipo, ou cria uma
+quando você importa, e pergunta se houver dúvida. Dá para trocar a conta antes de importar.
 
 Reimportar um extrato que se sobrepõe é seguro e esperado: toda linha que você já tem é
 marcada como **duplicada** e fica desmarcada, então só o que é realmente novo vem

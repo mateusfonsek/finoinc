@@ -6,9 +6,9 @@ import {
   type AccountTarget,
   chosenTarget,
   defaultPick,
+  ensureAccount,
   isTaken,
   NEW_ACCOUNT,
-  openAccount,
   rememberAccount,
   resolveAccount,
 } from "./account";
@@ -174,13 +174,13 @@ describe("importing into the account", () => {
   it("creates_the_proposed_account", async () => {
     const d = writes();
     const create = { name: "Inter · cartão", bank: "inter", ofx_acctid: null, kind: "credit_card" };
-    expect(await openAccount({ create }, stmt(), d)).toMatchObject({ id: 9, name: "Inter · cartão" });
+    expect(await ensureAccount({ create }, stmt(), d)).toMatchObject({ id: 9, name: "Inter · cartão" });
     expect(d.createOrGetAccount).toHaveBeenCalledWith(create);
   });
 
   it("creates_nothing_when_the_account_exists", async () => {
     const d = writes();
-    expect(await openAccount({ account: interCard }, stmt(), d)).toBe(interCard);
+    expect(await ensureAccount({ account: interCard }, stmt(), d)).toBe(interCard);
     expect(d.createOrGetAccount).not.toHaveBeenCalled();
   });
 
@@ -188,7 +188,7 @@ describe("importing into the account", () => {
   it("an_ofx_account_goes_through_the_backend_as_always", async () => {
     const d = writes();
     const parsed = stmt({ ofxAcctid: "123", displayName: "Inter · conta 123", type: "checking" });
-    await openAccount({ account: acc(3, { ofx_acctid: "123" }) }, parsed, d);
+    await ensureAccount({ account: acc(3, { ofx_acctid: "123" }) }, parsed, d);
     expect(d.createOrGetAccount).toHaveBeenCalledWith({
       name: "Inter · conta 123", bank: "inter", ofx_acctid: "123", kind: "checking",
     });
@@ -221,7 +221,7 @@ describe("importing into the account", () => {
     };
     expect(await resolveAccount(stmt(), "inter-card", store)).toHaveProperty("ask");
     const target = chosenTarget({ accountId: 7 }, accounts, stmt()) as AccountTarget;
-    await rememberAccount(await openAccount(target, stmt(), store), stmt(), "inter-card", store);
+    await rememberAccount(await ensureAccount(target, stmt(), store), stmt(), "inter-card", store);
     expect(await resolveAccount(stmt(), "inter-card", store)).toHaveProperty("account.id", 7);
   });
 });

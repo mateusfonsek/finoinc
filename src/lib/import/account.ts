@@ -30,7 +30,7 @@ type Writes = {
  * and kind, or to a new one when there is none. Transactions in the wrong
  * account are worse than a question, so the user is asked when there are
  * several, when an account of that kind has no known bank (it may be this very
- * one), and when the last choice for this format was some other account.
+ * one), and when the last CSV in this layout went into some other account.
  *
  * A CSV read through a layout the user mapped has no known bank: it goes to
  * the account that layout imported into last time.
@@ -60,7 +60,8 @@ export async function resolveAccount(
   return only ? { account: only } : { create: newAccount(proposedName(bank, type, accounts), parsed) };
 }
 
-function knownBank(parsed: ParsedStatement): string | null {
+/** The bank's key, or `null` when the statement doesn't tell. */
+export function knownBank(parsed: ParsedStatement): string | null {
   return parsed.account.bank === "unknown" ? null : parsed.account.bank;
 }
 
@@ -104,8 +105,12 @@ export function chosenTarget(choice: AccountChoice, accounts: Account[], parsed:
   return account ? { account } : null;
 }
 
+export function targetName(target: AccountTarget): string {
+  return "account" in target ? target.account.name : target.create.name;
+}
+
 /** The account to import into, created now if it does not exist yet. */
-export async function openAccount(
+export async function ensureAccount(
   target: AccountTarget,
   parsed: ParsedStatement,
   deps: Pick<Writes, "createOrGetAccount">,

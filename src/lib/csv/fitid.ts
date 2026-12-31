@@ -3,10 +3,18 @@ import type { ParsedTransaction } from "$lib/statement/types";
 /**
  * Gives every row the bank left without an id one derived from what it says,
  * so the database's `UNIQUE(account_id, ofx_fitid, date, amount)` skips it
- * when the same CSV, or an overlapping period, comes in again.
+ * when the same statement, or an overlapping period, comes in again. Rows that
+ * have an id are returned as they are.
  *
- * `#n` counts identical rows within the file: two equal Uber rides on the same
- * day stay two, and re-importing the file produces the same `#1`, `#2`.
+ * `#n` counts identical rows within the statement: two equal Uber rides on the
+ * same day stay two, and re-importing the file produces the same `#1`, `#2`.
+ * It can't tell apart identical rows that never share a statement, such as two
+ * equal purchases on a card's closing day, one on each bill: both are `#1`, and
+ * the second reads as already imported.
+ *
+ * These ids are stored, so their form can never change. OFX rows get `csv:`
+ * too: a transaction written the same way in both files is then the same one,
+ * whichever comes in first.
  */
 export async function withSyntheticFitids(txs: ParsedTransaction[]): Promise<ParsedTransaction[]> {
   const seen = new Map<string, number>();

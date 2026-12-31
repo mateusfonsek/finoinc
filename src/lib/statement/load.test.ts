@@ -390,9 +390,58 @@ CHARSET:1252
     expect((await rowsIn(f))[0][3]).toBe("A & <B>");
   });
 
-  it("ofx_transactions_without_an_id_have_none", async () => {
-    const f = OPEN_TAGS.replace("<FITID>a", "<FITID>").replace("<FITID>b", "<FITID></FITID>");
-    expect((await rowsIn(f)).map((r) => r[0])).toEqual([null, null]);
+  // Stored forever. The hashes come from `printf '<date>|<amount>|<DESCRIPTION>' | shasum -a 256`.
+  it.each([
+    ["empty", "<FITID>\n"],
+    ["empty_and_closed", "<FITID></FITID>\n"],
+    ["missing", ""],
+  ])("ofx_transaction_with_its_id_%s_gets_one_from_its_content", async (_, tag) => {
+    const f = OPEN_TAGS.replace("<FITID>a\n", tag).replace("<FITID>b\n", tag);
+    expect((await rowsIn(f)).map((r) => r[0])).toEqual(["csv:d7ea76811707dda0#1", "csv:11d52d11c8b1dc6b#1"]);
+  });
+
+  it("ofx_ids_from_the_bank_stay_the_same_beside_transactions_without_one", async () => {
+    const withIds =
+      row("a", "20260105", "-1.00") + row("a", "20260105", "-1.00") + row(" -2", "20260105", "-1.00") +
+      row("0", "20260105", "-1.00") + row("0", "20260106", "-1.00") + row("  </FITID>", "20260105", "-1.00");
+    const ids = ["a", "a#2", " -2", "0#2026-01-05", "0#2026-01-06", "  "];
+    expect((await rowsIn(withRows(withIds))).map((r) => r[0])).toEqual(ids);
+    const mixed = withRows(row("", "20260105", "-1.00") + withIds + row("", "20260105", "-1.00"));
+    expect((await rowsIn(mixed)).map((r) => r[0]).slice(1, -1)).toEqual(ids);
+  });
+
+  it("ofx_every_account_in_the_file_gets_its_missing_ids", async () => {
+    const f = OPEN_TAGS.replace("<FITID>a\n", "");
+    expect((await rowsIn(f + f.replace("<ACCTID>111", "<ACCTID>222"))).map((r) => r[0])).toEqual([
+      "csv:d7ea76811707dda0#1", "b", "csv:d7ea76811707dda0#1", "b",
+    ]);
+  });
+
+  it("ofx_without_ids_overlapping_an_imported_one_selects_only_what_is_new", async () => {
+    const first = row("", "20260105", "-5.00", "CAFE") + row("", "20260106", "-7.00", "UBER");
+    const again = row("", "20260106", "-7.00", "UBER");
+    const selectedIn = async (rows: string, stored: string[]) => {
+      const r = await loadStatement(file("extrato.ofx", withRows(rows)), []);
+      if (r.kind !== "parsed") throw new Error("expected a parsed statement");
+      const { transactions } = r.parsed;
+      const { selected } = planImport(transactions, new Set(stored), []);
+      return transactions
+        .filter((t) => selected.has(t.fitid!))
+        .map((t) => txKeyString({ ofx_fitid: t.fitid!, date: t.date, amount: t.amount }));
+    };
+    const stored = await selectedIn(first + again, []);
+    expect(stored).toHaveLength(3);
+    expect(await selectedIn(first + again, stored)).toEqual([]);
+    // The next statement starts on the 6th and brings one ride more.
+    const next = await selectedIn(again + again + again + row("", "20260107", "-7.00", "UBER"), stored);
+    expect(next.map((k) => k.split("|").slice(1))).toEqual([["2026-01-06", "-7.00"], ["2026-01-07", "-7.00"]]);
+  });
+
+  it("ofx_and_csv_give_the_same_transaction_the_same_id", async () => {
+    const csv = await loadStatement(file("Nubank.csv", "date,title,amount\n2026-01-05,Padaria Modelo,50.00\n"), []);
+    if (csv.kind !== "parsed") throw new Error("expected a parsed statement");
+    const [ofxRow] = await rowsIn(withRows(row("", "20260105", "-50,00", "PADARIA MODELO")));
+    expect(ofxRow[0]).toBe(csv.parsed.transactions[0].fitid);
   });
 
   it("ofx_files_joined_together_are_all_read", async () => {

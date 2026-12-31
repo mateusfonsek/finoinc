@@ -15,6 +15,13 @@ describe("withSyntheticFitids", () => {
     expect(t.fitid).toMatch(/^csv:[0-9a-f]{16}#1$/);
   });
 
+  // Stored with every row that has no id: any other value here would import
+  // those rows again. From `printf '2026-10-01|-10.00|UBER' | shasum -a 256`.
+  it("id_never_changes", async () => {
+    const [t] = await withSyntheticFitids([tx("Uber")]);
+    expect(t.fitid).toBe("csv:f2455ee33d58131c#1");
+  });
+
   it("identical_rows_get_distinct_ids", async () => {
     const [a, b] = await withSyntheticFitids([tx("UBER"), tx("UBER")]);
     expect(a.fitid).not.toBe(b.fitid);

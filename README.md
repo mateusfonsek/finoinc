@@ -136,7 +136,7 @@ A rule is *"if the description contains X — or Y, or Z — file it under this 
 Rules run on every import, and manual categorization always wins over them. Give a rule a
 due day and it also becomes a bill on the calendar.
 
-The app ships with a full set of rules for your locale, so the very first import already
+The app ships with a full set of Brazilian rules, so the very first import already
 lands mostly categorized.
 
 ![Rules](docs/screenshots/en/rules.png)
@@ -190,7 +190,7 @@ Marked as a transfer, the payment drops out of the totals and only the purchases
 **Investments** is a transfer with its own treatment: it gets a dedicated dashboard panel
 with contributed, redeemed and invested balance for the month — because moving money to a
 brokerage is not spending, but it is not something you want out of sight either. That
-treatment is marked in the locale pack; every other transfer simply stays out of the way.
+treatment is part of the starting categories; every other transfer simply stays out of the way.
 
 Rename them, recolor them, change their type, delete the ones you don't want, add your own.
 Deleting a category leaves its transactions intact and uncategorized, and removes the rules that filed into it.
@@ -217,9 +217,8 @@ Specific about the network, because "local-first" is a word people abuse:
 | | Network request? |
 |---|---|
 | Launching, importing, categorizing, browsing, backing up | **Never** |
-| **en-US** pack active | **Never — the pack declares no lookup provider at all** |
-| **pt-BR** pack, tax-id lookup **off** (the default) | **Never** |
-| **pt-BR** pack, tax-id lookup **on** (you turn it on) | Sends only the **CNPJ digits** — public registry data — to [BrasilAPI](https://brasilapi.com.br), to resolve a company name and suggest a category. Never amounts, never descriptions, never anything personal. |
+| Tax-id lookup **off** (the default) | **Never** |
+| Tax-id lookup **on** (you turn it on) | Sends only the **CNPJ digits** — public registry data — to [BrasilAPI](https://brasilapi.com.br), to resolve a company name and suggest a category. Never amounts, never descriptions, never anything personal. |
 | MCP server **on** | The server itself still dials out **never**. It listens. See below. |
 | Checking for updates | **Never**, unless you click **Check now** or turn on automatic checks. Then it reads one file from GitHub and sends only what any download sends (IP, user agent). |
 
@@ -257,14 +256,13 @@ why you pick the tools one by one.
 
 ## 🌍 Speak your language
 
-The interface, the starting categories and the auto-classification rules all live in
-[locale packs](locales/README.md) — plain JSON folders, no code. Ships with **Português
+The interface and the names of the starting categories live in
+[languages](locales/README.md) — plain JSON folders, no code. Ships with **Português
 (Brasil)** and **English (US)**.
 
-A pack is not a translation file. It carries the currency, the date format, the first day of
-the week, the categories, the classification rules, and — where a country has one — the
-tax-id format and the registry to resolve it against. Adding a country means copying a
-folder and translating JSON. Pull requests welcome.
+A language changes only the text. The currency, the first day of the week, the tax id and
+the classification rules belong to the [country](countries/README.md), and that is always
+Brazil. Pull requests welcome.
 
 <br>
 
@@ -281,7 +279,7 @@ the web view your system already ships, and everything underneath is Rust.
 | Linux `.AppImage` | 84 MB | WebKitGTK, carried inside so it runs anywhere |
 
 The macOS binary is universal, so that single file carries both Apple Silicon and Intel. The
-interface code, both locale packs and every icon come to about 120 KB compressed — only the
+interface code, both languages and every icon come to about 120 KB compressed — only the
 logo image weighs more: 55 hand-picked icons embedded as data rather than a library of
 ~1,500.
 
@@ -310,7 +308,7 @@ logo image weighs more: 55 hand-picked icons embedded as data rather than a libr
 │  commands/  — one module per feature    │
 │  domain/    — Account, Rule, Summary…   │
 │  db/        — forward-only migrations   │
-│  locale/    — packs + a contract test   │
+│  locale/    — country + language data   │
 │  enrich/    — tax-id lookup (opt-in)    │
 │  mcp/       — server, tools, audit log  │
 └───────────────┬─────────────────────────┘
@@ -329,10 +327,10 @@ A few decisions worth knowing about:
 - **Rules reference a category `key`, never its name.** That is what lets you rename
   "Groceries" without breaking classification, and what lets one rule set work in any
   language.
-- **A contract test asserts no dead UI strings exist.** Every key in a locale pack must be
+- **A contract test asserts no dead UI strings exist.** Every key in a language must be
   reachable from code, or `cargo test` fails.
 - **Migrations are forward-only and never seed rows.** A fresh database is seeded from the
-  active locale pack instead, which is why the language you pick decides your categories.
+  country's data instead, with the category names in the language you pick.
 
 </details>
 
@@ -371,8 +369,7 @@ cargo test       # backend, from src-tauri/
 Commit format, how versions are computed and how releases ship: **[CONTRIBUTING.md](CONTRIBUTING.md)**.
 
 Every contribution is welcome: a fix, an idea, an issue, documentation, code. If you want to
-bring your country to the app, [locale packs](locales/README.md) are plain JSON and need no
-code at all.
+translate the app, a [language](locales/README.md) is plain JSON and needs no code at all.
 
 <br>
 

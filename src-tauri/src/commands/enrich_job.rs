@@ -87,7 +87,7 @@ pub fn start_tax_id_enrichment(
         (pack, active)
     };
 
-    // Off, or a locale with no provider: empty report, no thread, no network.
+    // Off, or a country with no provider: empty report, no thread, no network.
     // Emitting anyway is what lets the screen handle a single path instead of
     // asking beforehand whether the call is worth making.
     if !active {
@@ -107,9 +107,9 @@ pub fn start_tax_id_enrichment(
         return Err(AppError::Invalid("enrichment already running".into()));
     }
 
-    let Some(provider) = enrich::provider::for_name(&pack.manifest.tax_id.provider) else {
+    let Some(provider) = enrich::provider::for_name(&pack.country.manifest.tax_id.provider) else {
         job.release();
-        return Err(AppError::Invalid("locale has no provider".into()));
+        return Err(AppError::Invalid("country has no provider".into()));
     };
 
     let handle = app.clone();

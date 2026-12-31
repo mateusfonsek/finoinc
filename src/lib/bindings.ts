@@ -713,10 +713,8 @@ async getActiveLocale() : Promise<string> {
     return await TAURI_INVOKE("get_active_locale");
 },
 /**
- * Swaps the active pack and, when the database is still pristine (nothing
- * imported yet), reseeds it from the new pack — otherwise a language switch
- * after `pt-BR` seeded the DB would leave the old categories and rules in
- * place forever. Locks are taken `db` then `locale`, same order as every
+ * Swaps the active language and, while the database is still untouched, renames
+ * the starting categories to match. Locks are taken `db` then `locale`, same order as every
  * other command that holds both (see `commands::enrichment::enrichment_status`),
  * to avoid a deadlock.
  */
@@ -830,7 +828,7 @@ export type DiscoveredFile = { id: number; content_hash: string; path: string; f
 export type EnrichEvent = { kind: "Started"; total: number } | { kind: "Resolved"; done: number; label: string; rule: Rule } | { kind: "Unresolved"; done: number; resolution: TaxIdResolution } | { kind: "Failed"; done: number; tax_id: string } | { kind: "Finished"; report: AutoClassifyReport } | { kind: "Cancelled"; report: AutoClassifyReport } | { kind: "Aborted"; message: string }
 export type EnrichmentStatus = { 
 /**
- * Active locale has a tax-id format and a known provider. When `false`
+ * The country has a tax-id format and a known provider. When `false`
  * the UI hides the setting instead of showing an inert switch.
  */
 available: boolean; enabled: boolean; 

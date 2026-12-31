@@ -6,8 +6,8 @@ use crate::error::AppResult;
 pub struct Company {
     pub legal_name: Option<String>,
     pub trade_name: Option<String>,
-    /// Economic activity code (CNAE in Brazil). Matched against the locale
-    /// pack's `rules.cnae_map` prefixes.
+    /// Economic activity code (CNAE in Brazil). Matched against the
+    /// country's `rules.cnae_map` prefixes.
     pub activity_code: Option<String>,
     pub activity_label: Option<String>,
 }
@@ -24,7 +24,7 @@ pub trait TaxIdProvider: Send + Sync {
 }
 
 /// Resolves `manifest.taxId.provider` to an implementation. `None` for an
-/// unknown or absent provider — that's what makes a locale without lookup a
+/// unknown or absent provider — that's what makes a country without lookup a
 /// no-op, with no country check anywhere else.
 pub fn for_name(name: &str) -> Option<Box<dyn TaxIdProvider>> {
     match name {

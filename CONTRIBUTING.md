@@ -4,8 +4,10 @@
 
 ## Where to start
 
-- **Bring your country.** A [locale pack](locales/README.md) is plain JSON — currency,
-  categories, classification rules, UI strings — and needs no Rust or Svelte.
+- **Add your language.** A [language](locales/README.md) is plain JSON — UI strings and
+  category names — and needs no Rust or Svelte.
+- **Bring your country.** A [country](countries/README.md) is also JSON — currency, tax id,
+  categories, classification rules. Brazil is the only one so far.
 - **Pick a small task.** Issues labelled
   [`good first issue`](https://github.com/MateusFonseK/finoinc/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
   are scoped to be done without knowing the whole codebase.
@@ -60,7 +62,7 @@ pnpm tauri dev          # development
 pnpm check              # types
 pnpm test               # frontend tests
 cargo test --manifest-path src-tauri/Cargo.toml
-cargo test --manifest-path src-tauri/Cargo.toml contract::   # validates every locale pack
+cargo test --manifest-path src-tauri/Cargo.toml contract::   # validates every country and language
 .github/scripts/next-version.test.sh          # CI script tests
 .github/scripts/check-commit-format.test.sh
 .github/scripts/release-notes.test.sh
@@ -83,6 +85,7 @@ The diagram and the main design decisions are in the
 | Add a screen | `src/routes/` and `src/routes/routes.ts`; components live in `src/lib/components/<feature>/` |
 | Change the schema | a new numbered file in `src-tauri/migrations/`, listed in `src-tauri/src/db/migrations.rs` |
 | Add UI text | a key in **every** `locales/*/strings.json` |
+| Change a default rule or category | `countries/BR/` — a category's name is in `locales/*/categories.json` |
 | Touch the MCP server | `src-tauri/src/mcp/` — `protocol.rs` (HTTP + JSON-RPC), `tools/read.rs`, `tools/write.rs` |
 
 Rules that keep the codebase coherent:
@@ -91,8 +94,8 @@ Rules that keep the codebase coherent:
   (`pnpm tauri dev`) rewrites it from the Rust command signatures; commit the
   regenerated file with your change.
 - **Migrations are forward-only and never seed rows.** Never edit a migration that
-  already shipped; write a new one. Default categories and rules come from the
-  locale pack.
+  already shipped; write a new one. Default categories and rules come from
+  `countries/BR/`.
 - **Money is never a float.** Amounts travel as strings and are parsed into `Decimal`.
 - **Rules point at a category `key`, never at its name.**
 - **No new network request unless it is opt-in** and listed in the README privacy table.

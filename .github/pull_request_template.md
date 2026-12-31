@@ -10,6 +10,6 @@
 
 - [ ] PR title follows `type(scope): description` — it decides the next version ([CONTRIBUTING](../CONTRIBUTING.md#commit-format))
 - [ ] `pnpm check`, `pnpm test` and `cargo test` pass
-- [ ] New UI text is in **every** locale pack under `locales/`
+- [ ] New UI text is in **every** language under `locales/`
 - [ ] No real statement data in code, fixtures or screenshots
 - [ ] Any new network request is opt-in and listed in the README privacy table

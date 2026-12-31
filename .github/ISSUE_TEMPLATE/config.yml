@@ -3,6 +3,9 @@ contact_links:
   - name: Report a security vulnerability
     url: https://github.com/MateusFonseK/finoinc/security/advisories/new
     about: Private report. Never open a public issue for a security problem.
-  - name: Add your country (locale pack)
+  - name: Add your language
     url: https://github.com/MateusFonseK/finoinc/blob/main/locales/README.md
     about: Plain JSON, no code. Open a pull request directly.
+  - name: Add your country
+    url: https://github.com/MateusFonseK/finoinc/blob/main/countries/README.md
+    about: Currency, tax id, categories and rules. Read the guide, then open an issue.

@@ -135,7 +135,7 @@ Uma regra é *"se a descrição contém X — ou Y, ou Z — joga nessa categori
 em todo import, e categorização manual sempre ganha delas. Dê um dia de vencimento pra uma
 regra e ela também vira uma conta no calendário.
 
-O app já vem com um conjunto completo de regras do seu país, então o primeiro import já cai
+O app já vem com um conjunto completo de regras brasileiras, então o primeiro import já cai
 quase todo categorizado.
 
 ![Regras](docs/screenshots/pt/rules.png)
@@ -189,7 +189,7 @@ como transferência, o pagamento some dos totais e só as compras contam.
 **Investimentos** é uma transferência com tratamento próprio: ganha painel separado no
 dashboard, com aplicado no mês, resgatado e saldo — porque mandar dinheiro pra corretora não
 é despesa, mas também não é algo que você queira perder de vista. Esse tratamento vem
-marcado no pacote de idioma; as demais transferências apenas ficam de fora.
+marcado nas categorias iniciais; as demais transferências apenas ficam de fora.
 
 Renomeie, troque a cor, mude o tipo, apague as que não quer, crie as suas. Apagar uma
 categoria deixa as transações dela intactas e sem categoria, e remove as regras que
@@ -217,9 +217,8 @@ Sendo específico sobre rede, porque "local-first" é palavra que muita gente us
 | | Faz requisição de rede? |
 |---|---|
 | Abrir, importar, categorizar, navegar, fazer backup | **Nunca** |
-| Pacote **en-US** ativo | **Nunca — o pacote não declara nenhum provedor de consulta** |
-| Pacote **pt-BR**, consulta de CNPJ **desligada** (o padrão) | **Nunca** |
-| Pacote **pt-BR**, consulta de CNPJ **ligada** (você que liga) | Manda só os **dígitos do CNPJ** — dado público de registro — pra [BrasilAPI](https://brasilapi.com.br), pra descobrir o nome da empresa e sugerir categoria. Nunca valores, nunca descrições, nunca nada pessoal. |
+| Consulta de CNPJ **desligada** (o padrão) | **Nunca** |
+| Consulta de CNPJ **ligada** (você que liga) | Manda só os **dígitos do CNPJ** — dado público de registro — pra [BrasilAPI](https://brasilapi.com.br), pra descobrir o nome da empresa e sugerir categoria. Nunca valores, nunca descrições, nunca nada pessoal. |
 | Servidor MCP **ligado** | O servidor em si continua **nunca** discando pra fora. Ele escuta. Veja abaixo. |
 | Verificar atualizações | **Nunca**, a não ser que você clique em **Verificar agora** ou ligue a verificação automática. Aí ele lê um arquivo do GitHub e envia só o que qualquer download envia (IP, user agent). |
 
@@ -257,14 +256,12 @@ que você liga tool por tool.
 
 ## 🌍 Fala a sua língua
 
-A interface, as categorias iniciais e as regras de classificação automática moram todas em
-[pacotes de idioma](locales/README.md) — pastas de JSON puro, sem código. Já vem com
-**Português (Brasil)** e **English (US)**.
+A interface e os nomes das categorias iniciais moram nos [idiomas](locales/README.md) —
+pastas de JSON puro, sem código. Já vem com **Português (Brasil)** e **English (US)**.
 
-Um pacote não é um arquivo de tradução. Ele carrega a moeda, o formato de data, o primeiro
-dia da semana, as categorias, as regras de classificação e — onde o país tem um — o formato
-do documento fiscal e o registro onde consultar. Adicionar um país é copiar uma pasta e
-traduzir JSON. Pull requests são bem-vindos.
+O idioma só muda o texto. A moeda, o primeiro dia da semana, o CNPJ e as regras de
+classificação são do [país](countries/README.md), que é sempre o Brasil. Pull requests são
+bem-vindos.
 
 <br>
 
@@ -281,7 +278,7 @@ web view que o seu sistema já tem, e tudo por baixo é Rust.
 | Linux `.AppImage` | 84 MB | WebKitGTK, levada dentro pra rodar em qualquer lugar |
 
 O binário do macOS é universal, ou seja, carrega Apple Silicon e Intel no mesmo arquivo. O
-código da interface, os dois pacotes de idioma e todos os ícones somam cerca de 120 KB
+código da interface, os dois idiomas e todos os ícones somam cerca de 120 KB
 comprimidos — só a imagem do logo pesa mais: são 55 ícones escolhidos a dedo e embutidos como
 dado, em vez de uma biblioteca de ~1.500.
 
@@ -310,7 +307,7 @@ dado, em vez de uma biblioteca de ~1.500.
 │  commands/  — um módulo por feature     │
 │  domain/    — Account, Rule, Summary…   │
 │  db/        — migrations só pra frente  │
-│  locale/    — pacotes + teste de contrato│
+│  locale/    — dados de país e idioma    │
 │  enrich/    — consulta de CNPJ (opt-in) │
 │  mcp/       — servidor, tools, log      │
 └───────────────┬─────────────────────────┘
@@ -330,10 +327,9 @@ Algumas decisões que valem conhecer:
   renomear "Mercado" sem quebrar a classificação, e que faz um conjunto de regras funcionar
   em qualquer idioma.
 - **Um teste de contrato garante que não existe string de UI morta.** Toda chave de um
-  pacote de idioma precisa ser alcançável pelo código, ou o `cargo test` falha.
+  idioma precisa ser alcançável pelo código, ou o `cargo test` falha.
 - **As migrations são só pra frente e nunca semeiam linhas.** Um banco novo é semeado a
-  partir do pacote de idioma ativo — é por isso que o idioma que você escolhe decide as
-  suas categorias.
+  partir dos dados do país, com os nomes das categorias no idioma que você escolher.
 
 </details>
 
@@ -373,8 +369,7 @@ Formato de commit, como a versão é calculada e como o release sai:
 **[CONTRIBUTING.pt-BR.md](CONTRIBUTING.pt-BR.md)**.
 
 Toda contribuição é bem-vinda: correção, ideia, issue, documentação, código. Se quiser
-trazer o seu país pro app, os [pacotes de idioma](locales/README.md) são JSON puro e não
-exigem tocar em código.
+traduzir o app, um [idioma](locales/README.md) é JSON puro e não exige tocar em código.
 
 <br>
 

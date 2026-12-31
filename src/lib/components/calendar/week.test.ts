@@ -35,7 +35,7 @@ describe("weekdayOrder", () => {
     expect(weekdayOrder(0)).toEqual([0, 1, 2, 3, 4, 5, 6]);
   });
 
-  it("rotates so the locale's first day leads and Sunday closes the week", () => {
+  it("rotates so the country's first day leads and Sunday closes the week", () => {
     expect(weekdayOrder(1)).toEqual([1, 2, 3, 4, 5, 6, 0]);
   });
 

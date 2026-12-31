@@ -217,12 +217,18 @@ pub fn run() {
 
             let database = db::init(app.handle()).expect("failed to initialize database");
             eprintln!("[finoinc] db at {}", database.path.display());
-            // Only a brand-new DB is seeded from the active locale pack — never
-            // an existing user's DB (would clobber their renamed categories).
-            if database.fresh {
-                let conn = database.conn.lock().expect("db mutex poisoned");
+            // Only a brand-new DB is seeded — never an existing user's DB (would
+            // clobber their renamed categories). The one exception is a DB the
+            // old English pack seeded with US rules and nobody touched since.
+            {
+                let mut conn = database.conn.lock().expect("db mutex poisoned");
                 let pack = locale_state.pack.lock().expect("locale mutex poisoned");
-                db::seed_from_pack(&conn, &pack).expect("failed to seed from locale pack");
+                if database.fresh {
+                    db::seed_from_pack(&conn, &pack).expect("failed to seed the database");
+                } else if let Err(e) = db::replace_retired_us_seed(&mut conn, &pack) {
+                    // The old rules still work; not a reason to refuse to open.
+                    eprintln!("[finoinc] failed to replace the old US rules: {e}");
+                }
             }
             {
                 let conn = database.conn.lock().expect("db mutex poisoned");

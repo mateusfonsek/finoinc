@@ -2,15 +2,5 @@
   "code": "pt-BR",
   "name": "Português (Brasil)",
   "flag": "🇧🇷",
-  "currency": {
-    "code": "BRL",
-    "locale": "pt-BR"
-  },
-  "dateLocale": "pt-BR",
-  "firstDayOfWeek": 0,
-  "taxId": {
-    "name": "CNPJ",
-    "regex": "\\b\\d{2}\\.\\d{3}\\.\\d{3}/\\d{4}-\\d{2}\\b",
-    "provider": "brasilapi"
-  }
+  "dateLocale": "pt-BR"
 }

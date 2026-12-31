@@ -21,7 +21,7 @@ pub struct TaxIdResolution {
 }
 
 impl TaxIdResolution {
-    /// Tax id seen, nothing found — what a locale without a provider returns.
+    /// Tax id seen, nothing found — what a country without a provider returns.
     fn bare(tax_id: &str) -> Self {
         Self {
             tax_id: tax_id.to_string(),
@@ -139,7 +139,7 @@ mod tests {
     fn no_provider_yields_bare_resolution() {
         let conn = fresh_conn();
         let mut p = pack();
-        p.manifest.tax_id.provider = String::new();
+        p.country.manifest.tax_id.provider = String::new();
         let r = resolve_tax_id_with_conn(&std::sync::Mutex::new(conn), "33.967.103/0001-84", &p).unwrap();
         assert_eq!(r.tax_id, "33.967.103/0001-84");
         assert!(r.legal_name.is_none());

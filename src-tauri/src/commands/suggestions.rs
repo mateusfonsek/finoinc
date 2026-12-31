@@ -11,7 +11,7 @@ use crate::error::AppResult;
 use crate::locale::{LocalePack, LocaleState};
 
 /// Reduces a free-form description to (grouping key, readable label, suggested
-/// pattern) using the active locale's `rules.normalization`.
+/// pattern) using the country's `rules.normalization`.
 ///
 /// The key must be stable across repeats of the same counterparty. The pattern
 /// becomes a rule snippet (LIKE substring).
@@ -19,7 +19,7 @@ use crate::locale::{LocalePack, LocaleState};
 /// Public so `income_sources` can reuse it — same counterparty grouping, but
 /// for inflows instead of rules.
 pub fn normalize(description: &str, pack: &LocalePack) -> (String, String, String) {
-    let norm = &pack.rules.normalization;
+    let norm = &pack.country.rules.normalization;
     let sep = if norm.field_separator.is_empty() {
         " - "
     } else {
@@ -56,7 +56,7 @@ pub fn normalize(description: &str, pack: &LocalePack) -> (String, String, Strin
                 }
             }
             "masked" if description.starts_with(&rule.prefix) => {
-                if let Some(re) = pack.cpf_mask_re.as_ref() {
+                if let Some(re) = pack.country.cpf_mask_re.as_ref() {
                     if let Some(mask) = re.find(description) {
                         let mask_s = mask.as_str();
                         let name =

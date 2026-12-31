@@ -84,7 +84,7 @@ const MIGRATIONS: &[(&str, &str)] = &[
 
 /// Applies pending migrations. Returns `true` when this call created a **brand
 /// new** database (i.e. `0001_init` had not run before), so the caller can seed
-/// it from the active locale pack without clobbering an existing user's data.
+/// it from the active pack without clobbering an existing user's data.
 pub fn apply(conn: &Connection) -> AppResult<bool> {
     // On a brand-new file `_migrations` does not exist yet, so this query
     // errors and reads as "not initialized" — which is exactly right.
@@ -234,8 +234,8 @@ mod tests {
             .is_err());
     }
 
-    /// Migrations create schema; the active locale pack creates data. Without this
-    /// separation a fresh database in any language is born with Brazilian rows,
+    /// Migrations create schema; the active pack creates data. Without this
+    /// separation a fresh database in any language is born with Portuguese names,
     /// because migrations run before the pack is even read.
     #[test]
     fn fresh_db_has_no_seed_data() {

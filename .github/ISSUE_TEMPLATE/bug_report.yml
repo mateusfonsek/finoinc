@@ -47,7 +47,7 @@ body:
   - type: dropdown
     id: locale
     attributes:
-      label: Language pack
+      label: Language
       options:
         - pt-BR
         - en-US

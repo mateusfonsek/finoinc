@@ -4,6 +4,7 @@ use std::sync::Mutex;
 use rusqlite::functions::FunctionFlags;
 use rusqlite::types::Value;
 use rusqlite::{params, Connection};
+use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Manager};
 
 use crate::error::{AppError, AppResult};
@@ -15,7 +16,7 @@ pub struct Db {
     pub conn: Mutex<Connection>,
     pub path: PathBuf,
     /// `true` when this process created a brand-new database. The caller seeds
-    /// a fresh DB from the active locale pack; existing DBs are left untouched.
+    /// a fresh DB from the active pack; existing DBs are left untouched.
     pub fresh: bool,
 }
 
@@ -102,7 +103,8 @@ pub fn init(app: &AppHandle) -> AppResult<Db> {
     })
 }
 
-/// Seed a **fresh** database from the active locale pack. Categories are matched
+/// Seed a **fresh** database with the country's categories and rules, naming the
+/// categories in the active language. Categories are matched
 /// by their stable `key`: a row with a matching key is updated in place, and a
 /// key with no matching row is inserted. Migrations seed no rows of their own
 /// (a fresh DB's `categories` table starts empty), so every call currently
@@ -112,23 +114,24 @@ pub fn init(app: &AppHandle) -> AppResult<Db> {
 /// skipping patterns already present. Safe to call only on a fresh DB (never
 /// overwrites user edits).
 pub fn seed_from_pack(conn: &Connection, pack: &LocalePack) -> AppResult<()> {
-    for c in &pack.categories {
+    for c in &pack.country.categories {
+        let name = pack.category_name(&c.key);
         let updated = conn.execute(
             "UPDATE categories
                 SET name = ?2, color_token = ?3, kind = ?4, is_investment = ?5
               WHERE key = ?1",
-            params![c.key, c.name, c.color_token, c.kind, c.is_investment],
+            params![c.key, name, c.color_token, c.kind, c.is_investment],
         )?;
         if updated == 0 {
             conn.execute(
                 "INSERT INTO categories (key, name, color_token, kind, is_investment)
                  VALUES (?1, ?2, ?3, ?4, ?5)",
-                params![c.key, c.name, c.color_token, c.kind, c.is_investment],
+                params![c.key, name, c.color_token, c.kind, c.is_investment],
             )?;
         }
     }
 
-    for r in &pack.rules.seed_rules {
+    for r in &pack.country.rules.seed_rules {
         // A seeded rule starts with a single snippet; more are added from the
         // Rules screen.
         let inserted = conn.execute(
@@ -156,17 +159,78 @@ pub fn seed_from_pack(conn: &Connection, pack: &LocalePack) -> AppResult<()> {
 /// pack seeded it. Anything the user set up before their first import — a
 /// renamed category, a rule with a due day — makes it not pristine, so a
 /// language switch never reseeds over it.
-pub fn is_pristine(conn: &Connection, seeded_from: &LocalePack) -> AppResult<bool> {
-    for table in ["accounts", "transactions", "bill_settlements"] {
-        let rows: i64 = conn.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |r| r.get(0))?;
-        if rows > 0 {
-            return Ok(false);
-        }
+fn is_pristine(conn: &Connection, seeded_from: &LocalePack) -> AppResult<bool> {
+    if holds_user_data(conn)? {
+        return Ok(false);
     }
     let expected = Connection::open_in_memory()?;
     migrations::apply(&expected)?;
     seed_from_pack(&expected, seeded_from)?;
     Ok(seed_snapshot(conn)? == seed_snapshot(&expected)?)
+}
+
+fn holds_user_data(conn: &Connection) -> AppResult<bool> {
+    for table in ["accounts", "transactions", "bill_settlements"] {
+        let rows: i64 = conn.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |r| r.get(0))?;
+        if rows > 0 {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// Renames the starting categories to the language of `next`, while the
+/// database is still exactly what `current` seeded. Once the user imported or
+/// edited anything, their data stays as it is.
+pub fn switch_language(
+    conn: &mut Connection,
+    current: &LocalePack,
+    next: &LocalePack,
+) -> AppResult<()> {
+    if is_pristine(conn, current)? {
+        reseed_from_pack(conn, next)?;
+    }
+    Ok(())
+}
+
+/// [`seed_fingerprint`] of a database seeded by the English packs that carried
+/// US rules, in v0.6.0 and in v0.11.1 to v0.16.3. The rules
+/// are gone from the app (docs/adr/0001); tests check these against a frozen
+/// copy in `testdata/`.
+const RETIRED_US_SEEDS: [&str; 2] = [
+    "1d9efa7907be6ba5cfd84ad73b85be542306c9bf028a142ce1b551e2806a2706",
+    "7c088dff303b95f2d921fc61fc571aaeb05e16a80272a57f6a325208fd90202f",
+];
+
+/// Gives the country's rules to a database that an old English pack filled with
+/// US ones, if nobody touched it since. Returns whether it did.
+pub fn replace_retired_us_seed(conn: &mut Connection, pack: &LocalePack) -> AppResult<bool> {
+    if holds_user_data(conn)?
+        || !RETIRED_US_SEEDS.contains(&seed_fingerprint(conn)?.as_str())
+    {
+        return Ok(false);
+    }
+    reseed_from_pack(conn, pack)?;
+    Ok(true)
+}
+
+/// A digest of the categories and rules, to recognize a seed without keeping it.
+fn seed_fingerprint(conn: &Connection) -> AppResult<String> {
+    let mut hash = Sha256::new();
+    for row in seed_snapshot(conn)? {
+        for value in row {
+            match value {
+                Value::Null => hash.update("null"),
+                Value::Integer(n) => hash.update(n.to_string()),
+                Value::Real(n) => hash.update(n.to_string()),
+                Value::Text(s) => hash.update(s),
+                Value::Blob(b) => hash.update(b),
+            }
+            hash.update([0]);
+        }
+        hash.update([1]);
+    }
+    Ok(format!("{:x}", hash.finalize()))
 }
 
 /// Categories and rules without their row ids, which differ between two
@@ -191,16 +255,16 @@ fn seed_snapshot(conn: &Connection) -> AppResult<Vec<Vec<Value>>> {
     Ok(rows)
 }
 
-/// Replace pack-seeded data wholesale. Safe ONLY on a pristine DB — the caller
-/// checks. Renaming categories by key is not enough on its own: the previous
-/// pack's seed rules would survive and the new pack's would never be inserted.
+/// Replace seeded data wholesale. Safe ONLY on an untouched DB — the caller
+/// checks. Renaming categories by key is not enough on its own: seed rules from
+/// a retired pack would survive.
 ///
 /// Runs as one transaction: the three deletes and `seed_from_pack`'s inserts
 /// either all land or none do. Without this, a failure partway (a malformed
 /// pack, a full disk) could leave the database with zero categories and zero
 /// rules — worse than either the old or the new pack — with no way back
 /// except another successful reseed.
-pub fn reseed_from_pack(conn: &mut Connection, pack: &LocalePack) -> AppResult<()> {
+fn reseed_from_pack(conn: &mut Connection, pack: &LocalePack) -> AppResult<()> {
     let tx = conn.transaction()?;
     tx.execute("DELETE FROM rule_patterns", [])?;
     tx.execute("DELETE FROM rules", [])?;
@@ -214,6 +278,7 @@ pub fn reseed_from_pack(conn: &mut Connection, pack: &LocalePack) -> AppResult<(
 mod tests {
     use super::*;
     use crate::db::migrations;
+    use std::collections::BTreeSet;
 
     fn fresh_conn() -> Connection {
         let conn = Connection::open_in_memory().unwrap();
@@ -294,146 +359,175 @@ mod tests {
     }
 
     fn en_us_pack() -> LocalePack {
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../locales/en-US");
-        LocalePack::load_from_dir(&dir).expect("en-US pack must load")
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        crate::locale::load_pack(Some(&root), "en-US")
     }
 
-    #[test]
-    fn is_pristine_true_on_fresh_seeded_db() {
-        let conn = fresh_conn();
-        seed_from_pack(&conn, &LocalePack::embedded_pt_br()).unwrap();
-        assert!(is_pristine(&conn, &LocalePack::embedded_pt_br()).unwrap());
-    }
-
-    #[test]
-    fn is_pristine_false_after_inserting_an_account() {
-        let conn = fresh_conn();
-        conn.execute("INSERT INTO accounts (name) VALUES ('Checking')", [])
-            .unwrap();
-        assert!(!is_pristine(&conn, &LocalePack::embedded_pt_br()).unwrap());
-    }
-
-    #[test]
-    fn is_pristine_false_after_inserting_a_transaction() {
-        let conn = fresh_conn();
-        conn.execute("INSERT INTO accounts (name) VALUES ('Checking')", [])
-            .unwrap();
-        let account_id = conn.last_insert_rowid();
-        conn.execute(
-            "INSERT INTO transactions (account_id, date, amount, description)
-             VALUES (?1, '2026-01-01', '10.00', 'x')",
-            params![account_id],
-        )
-        .unwrap();
-        assert!(!is_pristine(&conn, &LocalePack::embedded_pt_br()).unwrap());
-    }
-
-    #[test]
-    fn is_pristine_false_when_a_user_created_category_exists() {
-        let conn = fresh_conn();
-        seed_from_pack(&conn, &LocalePack::embedded_pt_br()).unwrap();
-
-        conn.execute(
-            "INSERT INTO categories (name, color_token, kind) VALUES ('Viagem', NULL, 'expense')",
-            [],
-        )
-        .unwrap();
-
-        assert!(!is_pristine(&conn, &LocalePack::embedded_pt_br()).unwrap());
-    }
-
-    /// Before any import a user can already have set things up; a language
-    /// switch reseeding over that would silently wipe it.
-    #[test]
-    fn is_pristine_false_once_a_seeded_category_is_renamed() {
-        let conn = fresh_conn();
-        seed_from_pack(&conn, &LocalePack::embedded_pt_br()).unwrap();
-        conn.execute("UPDATE categories SET name = 'Feira' WHERE key = 'market'", [])
-            .unwrap();
-        assert!(!is_pristine(&conn, &LocalePack::embedded_pt_br()).unwrap());
-    }
-
-    #[test]
-    fn is_pristine_false_once_a_seeded_rule_gets_a_due_day() {
-        let conn = fresh_conn();
-        seed_from_pack(&conn, &LocalePack::embedded_pt_br()).unwrap();
-        conn.execute("UPDATE rules SET due_day = 10 WHERE id = (SELECT MIN(id) FROM rules)", [])
-            .unwrap();
-        assert!(!is_pristine(&conn, &LocalePack::embedded_pt_br()).unwrap());
-    }
-
-    #[test]
-    fn is_pristine_false_once_a_bill_is_marked_paid() {
-        let conn = fresh_conn();
-        seed_from_pack(&conn, &LocalePack::embedded_pt_br()).unwrap();
-        conn.execute(
-            "INSERT INTO bill_settlements (rule_id, due_month, transaction_id)
-             VALUES ((SELECT MIN(id) FROM rules), '2026-10', NULL)",
-            [],
-        )
-        .unwrap();
-        assert!(!is_pristine(&conn, &LocalePack::embedded_pt_br()).unwrap());
-    }
-
-    #[test]
-    fn reseed_from_pack_replaces_pt_br_with_en_us() {
-        let mut conn = fresh_conn();
-        seed_from_pack(&conn, &LocalePack::embedded_pt_br()).unwrap();
-
-        reseed_from_pack(&mut conn, &en_us_pack()).unwrap();
-
-        let names: Vec<String> = conn
-            .prepare("SELECT name FROM categories ORDER BY name")
+    fn texts(conn: &Connection, sql: &str) -> BTreeSet<String> {
+        conn.prepare(sql)
             .unwrap()
             .query_map([], |r| r.get(0))
             .unwrap()
             .collect::<rusqlite::Result<_>>()
-            .unwrap();
-        let en_names: Vec<String> = en_us_pack().categories.iter().map(|c| c.name.clone()).collect();
-        assert_eq!(names.len(), en_names.len());
-        for name in &en_names {
-            assert!(names.contains(name), "missing en-US category name {name:?}");
-        }
-        for name in &names {
-            assert!(!name.contains("Mercado"), "a pt-BR category name survived: {name:?}");
-        }
+            .unwrap()
+    }
 
-        let patterns: std::collections::BTreeSet<String> = conn
-            .prepare("SELECT pattern FROM rule_patterns")
-            .unwrap()
-            .query_map([], |r| r.get(0))
-            .unwrap()
-            .collect::<rusqlite::Result<_>>()
-            .unwrap();
-        // Only the en-US seed patterns should be present: a pt-BR-only pattern
-        // (unique to the old pack) surviving would mean the delete step failed,
-        // and a missing en-US pattern would mean the reseed step failed.
-        let en_patterns: std::collections::BTreeSet<String> = en_us_pack()
-            .rules
-            .seed_rules
-            .iter()
-            .map(|r| r.pattern.clone())
-            .collect();
-        assert_eq!(patterns, en_patterns);
+    fn category_names(conn: &Connection) -> BTreeSet<String> {
+        texts(conn, "SELECT name FROM categories")
+    }
+
+    fn rule_patterns(conn: &Connection) -> BTreeSet<String> {
+        texts(conn, "SELECT pattern FROM rule_patterns")
+    }
+
+    fn has(set: &BTreeSet<String>, value: &str) -> bool {
+        set.contains(value)
     }
 
     #[test]
-    fn reseed_from_pack_twice_is_stable() {
+    fn a_new_database_in_english_gets_english_categories_and_brazilian_rules() {
+        let conn = fresh_conn();
+        seed_from_pack(&conn, &en_us_pack()).unwrap();
+
+        let names = category_names(&conn);
+        assert_eq!(names.len(), 13);
+        assert!(has(&names, "Groceries") && has(&names, "Dining"), "{names:?}");
+        assert!(!has(&names, "Mercado"));
+
+        let patterns = rule_patterns(&conn);
+        assert!(has(&patterns, "IFOOD") && has(&patterns, "Pagamento de fatura"));
+        assert!(!has(&patterns, "WALMART"));
+        let ifood: String = conn
+            .query_row(
+                "SELECT c.name FROM rule_patterns p JOIN rules r ON r.id = p.rule_id
+                 JOIN categories c ON c.id = r.category_id WHERE p.pattern = 'IFOOD'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(ifood, "Dining");
+    }
+
+    #[test]
+    fn switching_language_on_an_untouched_database_renames_the_categories() {
         let mut conn = fresh_conn();
         seed_from_pack(&conn, &LocalePack::embedded_pt_br()).unwrap();
+        let rules = rule_patterns(&conn);
 
-        reseed_from_pack(&mut conn, &en_us_pack()).unwrap();
-        reseed_from_pack(&mut conn, &en_us_pack()).unwrap();
+        switch_language(&mut conn, &LocalePack::embedded_pt_br(), &en_us_pack()).unwrap();
+        assert!(has(&category_names(&conn), "Groceries"));
+        assert!(!has(&category_names(&conn), "Mercado"));
+        assert_eq!(rule_patterns(&conn), rules);
 
-        let category_count: i64 = conn
-            .query_row("SELECT COUNT(*) FROM categories", [], |r| r.get(0))
+        switch_language(&mut conn, &en_us_pack(), &LocalePack::embedded_pt_br()).unwrap();
+        assert!(has(&category_names(&conn), "Mercado"));
+        assert!(!has(&category_names(&conn), "Groceries"));
+        assert_eq!(rule_patterns(&conn), rules);
+    }
+
+    /// What a user can do before switching language: import, or edit.
+    const USER_CHANGES: [&str; 8] = [
+        "INSERT INTO accounts (name) VALUES ('Checking')",
+        "INSERT INTO accounts (id, name) VALUES (1, 'Checking');
+         INSERT INTO transactions (account_id, date, amount, description)
+         VALUES (1, '2026-01-01', '10.00', 'x')",
+        "INSERT INTO bill_settlements (rule_id, due_month) VALUES ((SELECT MIN(id) FROM rules), '2026-10')",
+        "INSERT INTO categories (name, kind) VALUES ('Viagem', 'expense')",
+        "UPDATE categories SET name = 'Feira' WHERE key = 'market'",
+        "DELETE FROM categories WHERE key = 'other'",
+        "UPDATE rules SET due_day = 10 WHERE id = (SELECT MIN(id) FROM rules)",
+        "DELETE FROM rules WHERE id = (SELECT MIN(id) FROM rules)",
+    ];
+
+    #[test]
+    fn switching_language_changes_nothing_once_the_user_imported_or_edited() {
+        for change in USER_CHANGES {
+            let mut conn = fresh_conn();
+            seed_from_pack(&conn, &LocalePack::embedded_pt_br()).unwrap();
+            conn.execute_batch(change).unwrap();
+            let before = seed_snapshot(&conn).unwrap();
+
+            switch_language(&mut conn, &LocalePack::embedded_pt_br(), &en_us_pack()).unwrap();
+
+            assert_eq!(seed_snapshot(&conn).unwrap(), before, "after {change}");
+        }
+    }
+
+    /// A database as the English pack of `version` left it. The pack is gone, so
+    /// its seed is frozen in `testdata/`.
+    fn retired_us_conn(version: &str) -> Connection {
+        let seed: serde_json::Value =
+            serde_json::from_str(include_str!("testdata/retired_us_seed.json")).unwrap();
+        let conn = fresh_conn();
+        for c in seed["categories"].as_array().unwrap() {
+            conn.execute(
+                "INSERT INTO categories (key, name, color_token, kind, is_investment)
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![
+                    c["key"].as_str(),
+                    c["name"].as_str(),
+                    c["color_token"].as_str(),
+                    c["kind"].as_str(),
+                    c["is_investment"].as_bool()
+                ],
+            )
             .unwrap();
-        assert_eq!(category_count as usize, en_us_pack().categories.len());
-
-        let pattern_count: i64 = conn
-            .query_row("SELECT COUNT(*) FROM rule_patterns", [], |r| r.get(0))
+        }
+        for r in seed["rules"].as_array().unwrap() {
+            if version == "v0.6.0" && r["since"] != "v0.6.0" {
+                continue;
+            }
+            conn.execute(
+                "INSERT INTO rules (category_id, priority, display_name)
+                 SELECT id, ?1, ?2 FROM categories WHERE key = ?3",
+                params![r["priority"].as_i64(), r["display_name"].as_str(), r["category"].as_str()],
+            )
             .unwrap();
-        assert_eq!(pattern_count as usize, en_us_pack().rules.seed_rules.len());
+            conn.execute(
+                "INSERT INTO rule_patterns (rule_id, pattern) VALUES (?1, ?2)",
+                params![conn.last_insert_rowid(), r["pattern"].as_str()],
+            )
+            .unwrap();
+        }
+        conn
+    }
+
+    #[test]
+    fn an_untouched_database_from_the_old_english_pack_gets_the_brazilian_rules() {
+        for version in ["v0.6.0", "v0.11.1"] {
+            let mut conn = retired_us_conn(version);
+            assert!(has(&rule_patterns(&conn), "WALMART"));
+
+            let replaced = replace_retired_us_seed(&mut conn, &en_us_pack()).unwrap();
+
+            assert!(replaced, "{version}: fingerprint {}", seed_fingerprint(&conn).unwrap());
+            let expected = fresh_conn();
+            seed_from_pack(&expected, &en_us_pack()).unwrap();
+            assert_eq!(seed_snapshot(&conn).unwrap(), seed_snapshot(&expected).unwrap());
+            assert!(has(&rule_patterns(&conn), "IFOOD"));
+        }
+    }
+
+    #[test]
+    fn a_used_database_from_the_old_english_pack_is_left_alone() {
+        for change in USER_CHANGES {
+            let mut conn = retired_us_conn("v0.11.1");
+            conn.execute_batch(change).unwrap();
+            let before = seed_snapshot(&conn).unwrap();
+
+            assert!(!replace_retired_us_seed(&mut conn, &en_us_pack()).unwrap(), "after {change}");
+
+            assert_eq!(seed_snapshot(&conn).unwrap(), before, "after {change}");
+        }
+    }
+
+    #[test]
+    fn a_brazilian_database_is_never_taken_for_the_old_english_one() {
+        for pack in [LocalePack::embedded_pt_br(), en_us_pack()] {
+            let mut conn = fresh_conn();
+            seed_from_pack(&conn, &pack).unwrap();
+            assert!(!replace_retired_us_seed(&mut conn, &pack).unwrap());
+        }
     }
 
     /// Proves the rollback, not just that a transaction wrapper exists: a
@@ -447,13 +541,14 @@ mod tests {
         let mut conn = fresh_conn();
         let original = LocalePack::embedded_pt_br();
         seed_from_pack(&conn, &original).unwrap();
+        let before = seed_snapshot(&conn).unwrap();
 
         let mut broken = original.clone();
         assert!(
-            broken.categories.len() > 1,
+            broken.country.categories.len() > 1,
             "the pt-BR pack needs at least two categories for this test to be meaningful"
         );
-        broken.categories[1].kind = "bogus".to_string();
+        broken.country.categories[1].kind = "bogus".to_string();
 
         let result = reseed_from_pack(&mut conn, &broken);
         assert!(
@@ -461,27 +556,10 @@ mod tests {
             "a CHECK-constraint violation on `kind` must surface as an error"
         );
 
-        let names: std::collections::BTreeSet<String> = conn
-            .prepare("SELECT name FROM categories")
-            .unwrap()
-            .query_map([], |r| r.get(0))
-            .unwrap()
-            .collect::<rusqlite::Result<_>>()
-            .unwrap();
-        let original_names: std::collections::BTreeSet<String> =
-            original.categories.iter().map(|c| c.name.clone()).collect();
         assert_eq!(
-            names, original_names,
-            "a failed reseed must leave the pre-reseed categories intact, not an empty table"
-        );
-
-        let pattern_count: i64 = conn
-            .query_row("SELECT COUNT(*) FROM rule_patterns", [], |r| r.get(0))
-            .unwrap();
-        assert_eq!(
-            pattern_count as usize,
-            original.rules.seed_rules.len(),
-            "a failed reseed must leave the pre-reseed rules intact, not an empty table"
+            seed_snapshot(&conn).unwrap(),
+            before,
+            "a failed reseed must leave the previous categories and rules intact"
         );
     }
 }

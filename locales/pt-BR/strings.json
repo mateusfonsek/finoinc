@@ -570,7 +570,7 @@
     "read_error": "Erro ao ler o arquivo: {msg}",
     "data_location": "Seus dados ficam em",
     "language_title": "Escolha seu idioma",
-    "language_desc": "Isso decide as categorias e regras que o Finoinc já vai trazer prontas. Dá pra mudar depois em Configurações.",
+    "language_desc": "A interface e as categorias iniciais usam este idioma. Dá pra mudar depois em Configurações.",
     "language_continue": "Continuar"
   },
   "suggestions": {

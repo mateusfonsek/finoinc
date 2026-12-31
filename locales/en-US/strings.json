@@ -331,7 +331,7 @@
   "import": {
     "drop_ofx_error": "Drop an .ofx or .csv file.",
     "dropzone_title": "Drag your statement here (OFX or CSV)",
-    "dropzone_desc_1": "Export your bank's monthly statement (Chase, Bank of America, Wells Fargo, etc.) in the",
+    "dropzone_desc_1": "Export your bank's monthly statement (Itaú, Nubank, Bradesco, etc.) in the",
     "dropzone_desc_2": "format and drop it here — or click to choose a file.",
     "reading": "Reading file…",
     "duplicate": "duplicate",
@@ -570,7 +570,7 @@
     "read_error": "Error reading the file: {msg}",
     "data_location": "Your data lives at",
     "language_title": "Choose your language",
-    "language_desc": "This decides the categories and rules Finoinc starts you with. You can change it later in Settings.",
+    "language_desc": "The interface and the starting categories use this language. You can change it later in Settings.",
     "language_continue": "Continue"
   },
   "suggestions": {
@@ -582,7 +582,7 @@
     "empty": "Nothing here — every recurring counterparty already has a category, or raise the occurrence filter.",
     "pattern_label": "Snippet",
     "create": "Create",
-    "badge_tax_id": "EIN",
+    "badge_tax_id": "CNPJ",
     "badge_system": "SYSTEM",
     "badge_other": "OTHER",
     "subtitle": "Recurring expenses that don't have a category yet — card debit, person-to-person transfers, bills. Inflows live in the Dashboard, under Income Sources.",

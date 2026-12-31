@@ -235,7 +235,7 @@ mod tests {
     }
 
     /// Migrations create schema; the active pack creates data. Without this
-    /// separation a fresh database in any language is born with Brazilian rows,
+    /// separation a fresh database in any language is born with Portuguese names,
     /// because migrations run before the pack is even read.
     #[test]
     fn fresh_db_has_no_seed_data() {

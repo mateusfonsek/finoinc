@@ -194,8 +194,9 @@ pub fn switch_language(
 }
 
 /// [`seed_fingerprint`] of a database seeded by the English packs that carried
-/// US rules, in v0.6.0 and in v0.11.1 to v0.16.3. Only the fingerprints are
-/// kept: the rules themselves are gone (docs/adr/0001).
+/// US rules, in v0.6.0 and in v0.11.1 to v0.16.3. The rules
+/// are gone from the app (docs/adr/0001); tests check these against a frozen
+/// copy in `testdata/`.
 const RETIRED_US_SEEDS: [&str; 2] = [
     "1d9efa7907be6ba5cfd84ad73b85be542306c9bf028a142ce1b551e2806a2706",
     "7c088dff303b95f2d921fc61fc571aaeb05e16a80272a57f6a325208fd90202f",
@@ -362,8 +363,8 @@ mod tests {
         crate::locale::load_pack(Some(&root), "en-US")
     }
 
-    fn category_names(conn: &Connection) -> BTreeSet<String> {
-        conn.prepare("SELECT name FROM categories")
+    fn texts(conn: &Connection, sql: &str) -> BTreeSet<String> {
+        conn.prepare(sql)
             .unwrap()
             .query_map([], |r| r.get(0))
             .unwrap()
@@ -371,13 +372,12 @@ mod tests {
             .unwrap()
     }
 
+    fn category_names(conn: &Connection) -> BTreeSet<String> {
+        texts(conn, "SELECT name FROM categories")
+    }
+
     fn rule_patterns(conn: &Connection) -> BTreeSet<String> {
-        conn.prepare("SELECT pattern FROM rule_patterns")
-            .unwrap()
-            .query_map([], |r| r.get(0))
-            .unwrap()
-            .collect::<rusqlite::Result<_>>()
-            .unwrap()
+        texts(conn, "SELECT pattern FROM rule_patterns")
     }
 
     fn has(set: &BTreeSet<String>, value: &str) -> bool {

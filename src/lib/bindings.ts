@@ -828,7 +828,7 @@ export type DiscoveredFile = { id: number; content_hash: string; path: string; f
 export type EnrichEvent = { kind: "Started"; total: number } | { kind: "Resolved"; done: number; label: string; rule: Rule } | { kind: "Unresolved"; done: number; resolution: TaxIdResolution } | { kind: "Failed"; done: number; tax_id: string } | { kind: "Finished"; report: AutoClassifyReport } | { kind: "Cancelled"; report: AutoClassifyReport } | { kind: "Aborted"; message: string }
 export type EnrichmentStatus = { 
 /**
- * Active locale has a tax-id format and a known provider. When `false`
+ * The country has a tax-id format and a known provider. When `false`
  * the UI hides the setting instead of showing an inert switch.
  */
 available: boolean; enabled: boolean; 

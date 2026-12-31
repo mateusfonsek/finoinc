@@ -48,7 +48,10 @@ Open an issue first, so we can agree on how the app will offer it.
      `quoted_merchant` — and supplies the prefix, the window in days and the two roles
      (`reversal`/`reversed`, `refund`/`refunded`). Phases run in order, and an earlier one
      wins a contested transaction. An empty list disables detection.
-5. **Samples.** Add made-up statements with the exact structure your banks export. Never
+5. **Try it.** To run the app with your country, point `COUNTRY` in
+   `src-tauri/src/locale/mod.rs` and the two imports in `src/lib/country.ts` at your folder.
+   Leave that out of the pull request.
+6. **Samples.** Add made-up statements with the exact structure your banks export. Never
    commit a real statement.
 
 Ship what you can verify and leave the rest empty: each empty field turns off one feature

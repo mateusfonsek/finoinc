@@ -6,8 +6,8 @@ use crate::error::AppResult;
 pub struct Company {
     pub legal_name: Option<String>,
     pub trade_name: Option<String>,
-    /// Economic activity code (CNAE in Brazil). Matched against the locale
-    /// pack's `rules.cnae_map` prefixes.
+    /// Economic activity code (CNAE in Brazil). Matched against the
+    /// country's `rules.cnae_map` prefixes.
     pub activity_code: Option<String>,
     pub activity_label: Option<String>,
 }

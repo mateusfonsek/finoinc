@@ -11,7 +11,7 @@ use crate::locale::LocaleState;
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct EnrichmentStatus {
-    /// Active locale has a tax-id format and a known provider. When `false`
+    /// The country has a tax-id format and a known provider. When `false`
     /// the UI hides the setting instead of showing an inert switch.
     pub available: bool,
     pub enabled: bool,

@@ -10,7 +10,7 @@ function unwrap<T>(result: { status: "ok"; data: T } | { status: "error"; error:
  * Tax-id enrichment: during import the app can call an external service to
  * identify the company behind a tax id and suggest a category. Off by default.
  *
- * `available` answers "can the active locale do this?" — ask that, never a
+ * `available` answers "can the country do this?" — ask that, never a
  * language code.
  */
 export async function enrichmentStatus(): Promise<EnrichmentStatus> {

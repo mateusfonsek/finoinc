@@ -88,7 +88,7 @@ pub struct Enrichment {
     pub suggested_category_id: Option<i64>,
 }
 
-/// `Ok(None)` — not an error — when the active locale has no provider. That's
+/// `Ok(None)` — not an error — when the country has no provider. That's
 /// a normal condition, not a failure.
 pub fn lookup(
     conn: &std::sync::Mutex<rusqlite::Connection>,
@@ -188,7 +188,7 @@ mod tests {
     }
 
     #[test]
-    fn extracts_tax_id_by_locale_format() {
+    fn extracts_tax_id_by_country_format() {
         let desc = "Transferência enviada pelo Pix - DEMERGE - 33.967.103/0001-84 - banco";
         assert_eq!(
             extract_tax_id(&pack(), desc),

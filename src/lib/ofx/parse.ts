@@ -16,9 +16,19 @@ import { decodeEntities, type OfxFile, type OfxStatement, readOfx } from "./read
  *  holds no statement at all. */
 export function parseOfxAccounts(content: string): ParsedStatement[] {
   const file = readOfx(content);
-  const statements = file.statements.map((s) => toParsedStatement(file, s));
+  const described = file.statements.map((s) => toParsedStatement(file, s));
+  for (const { account } of described) {
+    account.hasTwin = described.some((other) => other.account !== account && maybeTwins(account, other.account));
+  }
+  // With neither a number nor a transaction there is nothing to show.
+  const statements = described.filter((_, i) => file.statements[i].acctid !== null || file.statements[i].transactions.length > 0);
   const withLines = statements.filter((s) => s.transactions.length > 0 || s.skipped.length > 0);
   return withLines.length > 0 ? withLines : statements.slice(0, 1);
+}
+
+/** Whether two accounts of a file may be of the same bank and kind. */
+function maybeTwins(a: ParsedAccount, b: ParsedAccount): boolean {
+  return a.type === b.type && (a.bank === b.bank || a.bank === "unknown" || b.bank === "unknown");
 }
 
 /** The first of [`parseOfxAccounts`], for a file known to hold one account. */
@@ -27,7 +37,9 @@ export function parseOfx(content: string): ParsedStatement {
 }
 
 function toParsedStatement({ org, fid }: OfxFile, statement: OfxStatement): ParsedStatement {
-  const { type, bankid, branchid, acctid } = statement;
+  const { type, bankid, branchid } = statement;
+  // Left blank, it would read as the same number in every file.
+  const acctid = statement.acctid?.trim() ? statement.acctid : null;
   const bank = recognizeBank({ bankid, org, fid });
   const account: ParsedAccount = {
     bank: bank?.key ?? "unknown",

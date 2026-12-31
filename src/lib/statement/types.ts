@@ -23,6 +23,9 @@ export interface ParsedAccount {
   displayName: string;
   /** `checking` = checking account (BANKMSGSRSV1) · `credit_card` = credit card statement (CREDITCARDMSGSRSV1) */
   type: "checking" | "credit_card";
+  /** The file has another account that may be of the same bank and kind, even
+   *  one with nothing to import. */
+  hasTwin?: boolean;
 }
 
 export interface ParsedTransaction {

@@ -97,7 +97,7 @@
    *  user was asked about it. */
   let canChangeAccount = $derived(!asking && (pending?.parsed.account.ofxAcctid === null || maybeSame.length > 0));
   /** What importing no row at all is still worth doing for: keeping the answer
-   *  about an OFX. Until it is saved, every file of that account asks again. */
+   *  about a numbered OFX. Until it is saved, every file of that account asks again. */
   let keepAnswer = $derived.by(() => {
     if (!pending || !target || maybeSame.length === 0) return null;
     return recordsNumber(target, pending.parsed) ? t("import.same_save_number") : t("import.same_create_only");
@@ -217,7 +217,7 @@
     if (chosen) await switchTo(chosen, pending.parsed);
   }
 
-  /** The user's answer about an OFX: one of `maybeSame`, or none of them. */
+  /** The user's answer about a numbered OFX: one of `maybeSame`, or none of them. */
   async function answerSame(account: Account | null) {
     if (!pending) return;
     await switchTo(account ? { account } : separateAccount(pending.parsed), pending.parsed);
@@ -329,7 +329,7 @@
       account = await ensureAccount(target, parsed, { createOrGetAccount, fillAccountNumber });
       // It exists from here on: if the insert fails, trying again reuses it.
       target = { account };
-      // And it is settled: the answer can't be changed after a failed insert.
+      // A numbered OFX is settled: its answer can't be changed after a failed insert.
       maybeSame = [];
       importResult = await insertTransactions(account.id, toInsert, !!layout);
       fileImported = true;

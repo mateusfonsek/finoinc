@@ -200,6 +200,18 @@ describe("an OFX that doesn't say its account number", () => {
     expect(db.asked).toEqual([["Mixed"]]);
   });
 
+  // The file's rows may be in the mixed one, even with an account of its bank.
+  it("asks_when_one_was_stored_with_a_blank_number_and_another_fits", async () => {
+    const db = app([existing(1, { name: "Mixed", ofx_acctid: "" }), existing(2, { name: "Mine", bank: "nubank" })]);
+    await db.drop(checking(NUBANK, COFFEE, "<ACCTID></ACCTID>"), named("Mixed"));
+    expect(db.asked).toEqual([["Mixed", "Mine"]]);
+  });
+
+  it("uses_the_one_stored_with_a_blank_number_when_it_is_the_only_one_that_fits", async () => {
+    const db = app([existing(1, { name: "Mine", ofx_acctid: "" })]);
+    expect(await db.drop(checking(INTER, COFFEE, "<ACCTID></ACCTID>"))).toEqual([{ account: "Mine", added: 1 }]);
+  });
+
   it.each(["<ACCTID></ACCTID>", "<ACCTID> </ACCTID>", "<ACCTID>"])("a_blank_number_is_none (%s)", async (blank) => {
     const db = app();
     await db.drop(checking(INTER, COFFEE, blank));

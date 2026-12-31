@@ -502,7 +502,7 @@
   </Card>
 
   <!-- ── Tax-id company lookup ──────────────────────────────────────────── -->
-  <!-- Only exists when the locale pack declares both a format and a provider. -->
+  <!-- Only exists when the country declares both a format and a provider. -->
   {#if enrich?.available}
     <Card title={t("settings.enrich_title", { taxId: enrich.tax_id_name })}>
       <div class="flex items-start justify-between gap-4">

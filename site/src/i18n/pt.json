@@ -46,7 +46,7 @@
       },
       "rules": {
         "title": "Regras que categorizam por você",
-        "body": "Se a descrição contém isso, vai pra aquela categoria. As regras rodam em toda importação, já vêm prontas pro seu idioma, e a categoria que você escolhe na mão sempre vence.",
+        "body": "Se a descrição contém isso, vai pra aquela categoria. As regras rodam em toda importação, já vêm prontas pra extratos brasileiros, e a categoria que você escolhe na mão sempre vence.",
         "alt": "A lista de regras, cada uma ligando trechos da descrição a uma categoria"
       },
       "suggestions": {

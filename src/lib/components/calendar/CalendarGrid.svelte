@@ -1,6 +1,7 @@
 <script lang="ts">
   import { formatMoney } from "$lib/format/money";
   import { locale } from "$lib/i18n/locale.svelte";
+  import { country } from "$lib/country";
   import { leadingBlanks, weekdayOrder } from "./week";
   import Icon from "$lib/components/ui/Icon.svelte";
   import { BILL_ICON, billState, daysOverdue, dueDateOf, type BillState } from "./bill";
@@ -48,7 +49,7 @@
     due: CalendarEvent[];
   };
 
-  let cells = $derived(buildGrid(month, today, events, locale.firstDayOfWeek));
+  let cells = $derived(buildGrid(month, today, events, country.firstDayOfWeek));
 
   function buildGrid(
     monthStr: string,
@@ -120,7 +121,7 @@
 
 <div class="card overflow-hidden">
   <div class="grid grid-cols-7 border-b border-border-subtle">
-    {#each weekdayOrder(locale.firstDayOfWeek) as wd}
+    {#each weekdayOrder(country.firstDayOfWeek) as wd}
       <div class="px-2 py-2 text-cap font-medium text-fg-subtle text-center">
         {locale.weekdaysShort[wd]}
       </div>

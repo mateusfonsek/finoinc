@@ -46,7 +46,7 @@
       },
       "rules": {
         "title": "Rules that categorize for you",
-        "body": "If the description contains this, file it under that. Rules run on every import, ship ready for your language, and a category you pick by hand always wins.",
+        "body": "If the description contains this, file it under that. Rules run on every import, ship ready for Brazilian statements, and a category you pick by hand always wins.",
         "alt": "The rules list, each rule matching description snippets to a category"
       },
       "suggestions": {

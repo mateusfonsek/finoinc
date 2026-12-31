@@ -713,10 +713,8 @@ async getActiveLocale() : Promise<string> {
     return await TAURI_INVOKE("get_active_locale");
 },
 /**
- * Swaps the active pack and, when the database is still pristine (nothing
- * imported yet), reseeds it from the new pack — otherwise a language switch
- * after `pt-BR` seeded the DB would leave the old categories and rules in
- * place forever. Locks are taken `db` then `locale`, same order as every
+ * Swaps the active language and, while the database is still untouched, renames
+ * the starting categories to match. Locks are taken `db` then `locale`, same order as every
  * other command that holds both (see `commands::enrichment::enrichment_status`),
  * to avoid a deadlock.
  */

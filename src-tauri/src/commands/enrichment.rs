@@ -33,8 +33,8 @@ pub fn enrichment_status(
     Ok(EnrichmentStatus {
         available: enrich::is_available(&pack),
         enabled: enrich::is_enabled(&conn),
-        tax_id_name: pack.manifest.tax_id.name.clone(),
-        provider: pack.manifest.tax_id.provider.clone(),
+        tax_id_name: pack.country.manifest.tax_id.name.clone(),
+        provider: pack.country.manifest.tax_id.provider.clone(),
     })
 }
 

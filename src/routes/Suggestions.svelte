@@ -1,5 +1,6 @@
 <script lang="ts">
   import { locale } from "$lib/i18n/locale.svelte";
+  import { country } from "$lib/country";
 
   const t = locale.t;
   import { onMount } from "svelte";
@@ -84,15 +85,15 @@
 
   /** Grouping type, derived from the stable key the backend returns.
    *  The tax-id prefix and `system:` are structural (checked in code); every
-   *  other prefix comes from the active pack's `normalization.rules`. */
+   *  other prefix comes from the country's `normalization.rules`. */
   function badgeFor(key: string): { text: string; tone: string } {
-    const cnpjPrefix = locale.cnpjKeyPrefix;
+    const cnpjPrefix = country.cnpjKeyPrefix;
     if (cnpjPrefix && key.startsWith(`${cnpjPrefix}:`)) {
       return { text: t("suggestions.badge_tax_id"), tone: "indigo" };
     }
     if (key.startsWith("system:")) return { text: t("suggestions.badge_system"), tone: "neutral" };
 
-    const rule = locale.normRules.find((r) => r.key_prefix && key.startsWith(`${r.key_prefix}:`));
+    const rule = country.normRules.find((r) => r.key_prefix && key.startsWith(`${r.key_prefix}:`));
     if (rule) return { text: rule.badge, tone: rule.tone };
 
     return { text: t("suggestions.badge_other"), tone: "neutral" };

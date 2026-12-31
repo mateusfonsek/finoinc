@@ -1,0 +1,17 @@
+{
+  "categories": [
+    { "key": "market",       "color_token": "--color-cat-mercado",       "kind": "expense",  "is_investment": false },
+    { "key": "restaurant",   "color_token": "--color-cat-restaurante",   "kind": "expense",  "is_investment": false },
+    { "key": "transport",    "color_token": "--color-cat-transporte",    "kind": "expense",  "is_investment": false },
+    { "key": "home",         "color_token": "--color-cat-casa",          "kind": "expense",  "is_investment": false },
+    { "key": "health",       "color_token": "--color-cat-saude",         "kind": "expense",  "is_investment": false },
+    { "key": "leisure",      "color_token": "--color-cat-lazer",         "kind": "expense",  "is_investment": false },
+    { "key": "subscription", "color_token": "--color-cat-assinatura",    "kind": "expense",  "is_investment": false },
+    { "key": "shopping",     "color_token": "--color-cat-amarelo",       "kind": "expense",  "is_investment": false },
+    { "key": "education",    "color_token": "--color-cat-indigo",        "kind": "expense",  "is_investment": false },
+    { "key": "pets",         "color_token": "--color-cat-marrom",        "kind": "expense",  "is_investment": false },
+    { "key": "other",        "color_token": "--color-cat-outros",        "kind": "expense",  "is_investment": false },
+    { "key": "transfer",     "color_token": "--color-cat-outros",        "kind": "transfer", "is_investment": false },
+    { "key": "investment",   "color_token": "--color-cat-investimento",  "kind": "transfer", "is_investment": true }
+  ]
+}

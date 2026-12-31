@@ -1,9 +1,9 @@
 //! Enriching transactions from a tax id found in their description.
 //!
-//! Three things come from the locale pack, which is what keeps this generic:
+//! Three things come from the country, which is what keeps this generic:
 //! the id format (`manifest.taxId.regex`), the lookup service
 //! (`manifest.taxId.provider`) and the activity→category map
-//! (`rules.cnae_map`). A pack without a provider makes this whole module a
+//! (`rules.cnae_map`). A country without a provider makes this whole module a
 //! no-op, with no country check anywhere.
 
 pub mod job;
@@ -35,7 +35,7 @@ pub fn is_enabled(conn: &rusqlite::Connection) -> bool {
 /// Can the active pack enrich at all? This — not a language code — is what the
 /// UI should ask before offering the setting.
 pub fn is_available(pack: &LocalePack) -> bool {
-    pack.tax_id_re.is_some() && provider::for_name(&pack.manifest.tax_id.provider).is_some()
+    pack.country.tax_id_re.is_some() && provider::for_name(&pack.country.manifest.tax_id.provider).is_some()
 }
 
 /// Available *and* opted in.
@@ -43,9 +43,9 @@ pub fn is_active(conn: &rusqlite::Connection, pack: &LocalePack) -> bool {
     is_available(pack) && is_enabled(conn)
 }
 
-/// First tax id in the description, in the active locale's format.
+/// First tax id in the description, in the country's format.
 pub fn extract_tax_id(pack: &LocalePack, description: &str) -> Option<String> {
-    let re = pack.tax_id_re.as_ref()?;
+    let re = pack.country.tax_id_re.as_ref()?;
     re.find(description).map(|m| m.as_str().to_string())
 }
 
@@ -62,7 +62,7 @@ pub fn category_for_activity(
     pack: &LocalePack,
 ) -> AppResult<Option<i64>> {
     let mut best: Option<&crate::locale::CnaeEntry> = None;
-    for entry in &pack.rules.cnae_map {
+    for entry in &pack.country.rules.cnae_map {
         if activity_code.starts_with(&entry.prefix)
             && best.is_none_or(|b| entry.prefix.len() > b.prefix.len())
         {
@@ -95,7 +95,7 @@ pub fn lookup(
     tax_id: &str,
     pack: &LocalePack,
 ) -> AppResult<Option<Enrichment>> {
-    let Some(p) = provider::for_name(&pack.manifest.tax_id.provider) else {
+    let Some(p) = provider::for_name(&pack.country.manifest.tax_id.provider) else {
         return Ok(None);
     };
     Ok(Some(lookup_with(conn, tax_id, pack, p.as_ref())?))
@@ -152,7 +152,7 @@ mod tests {
     fn lookup_with_uses_the_injected_provider() {
         let conn = fresh_conn();
         let p = pack();
-        // 4711301 = grocery, mapped in the pt-BR pack.
+        // 4711301 = grocery, mapped in the Brazilian rules.
         let fake = FakeProvider::new(&[("33967103000184", "4711301")]);
 
         let e = lookup_with(&std::sync::Mutex::new(conn), "33.967.103/0001-84", &p, &fake).unwrap();
@@ -184,7 +184,7 @@ mod tests {
     fn locale_pack_is_clonable() {
         let p = pack();
         let c = p.clone();
-        assert_eq!(c.manifest.tax_id.provider, p.manifest.tax_id.provider);
+        assert_eq!(c.country.manifest.tax_id.provider, p.country.manifest.tax_id.provider);
     }
 
     #[test]
@@ -223,7 +223,7 @@ mod tests {
     fn disabled_by_default_even_when_available() {
         let conn = fresh_conn();
         let p = pack();
-        assert!(is_available(&p), "pt-BR declares regex + brasilapi");
+        assert!(is_available(&p), "Brazil declares regex + brasilapi");
         assert!(!is_enabled(&conn), "nobody opted in");
         assert!(!is_active(&conn, &p));
     }
@@ -243,7 +243,7 @@ mod tests {
     fn no_provider_means_unavailable_and_lookup_is_noop() {
         let conn = fresh_conn();
         let mut p = pack();
-        p.manifest.tax_id.provider = "none".into();
+        p.country.manifest.tax_id.provider = "none".into();
         assert!(!is_available(&p));
         assert!(lookup(&std::sync::Mutex::new(conn), "33.967.103/0001-84", &p).unwrap().is_none());
     }

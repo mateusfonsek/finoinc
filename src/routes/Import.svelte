@@ -1,5 +1,6 @@
 <script lang="ts">
   import { locale } from "$lib/i18n/locale.svelte";
+  import { country } from "$lib/country";
 
   const t = locale.t;
   import { onMount } from "svelte";
@@ -139,7 +140,7 @@
         askAccount = r.ask;
         // The rows show while the user picks; duplicates are only known once
         // there is an account to compare against.
-        const plan = planImport(parsed.transactions, new Set(), locale.reversals);
+        const plan = planImport(parsed.transactions, new Set(), country.reversals);
         reversalMap = plan.reversals;
         selected = plan.selected;
         return;
@@ -164,7 +165,7 @@
     const probableKeys = pending?.formatId
       ? await probableDuplicateKeys(chosen.id, candidates)
       : new Set<string>();
-    const plan = planImport(parsed.transactions, duplicateKeys, locale.reversals, probableKeys);
+    const plan = planImport(parsed.transactions, duplicateKeys, country.reversals, probableKeys);
     reversalMap = plan.reversals;
     selected = plan.selected;
     probable = plan.probable;

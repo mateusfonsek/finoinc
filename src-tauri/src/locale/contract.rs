@@ -1,11 +1,12 @@
-//! Contract test over every locale pack in `locales/`.
+//! Contract test over every country in `countries/` and every language in
+//! `locales/`, each checked on its own terms.
 //!
-//! A pack is data, so a mistake in one fails silently at runtime: a typo'd
+//! Both are data, so a mistake in one fails silently at runtime: a typo'd
 //! category key loses classification, a colour token that does not exist
 //! renders colourless, a missing string quietly falls back to Portuguese.
 //! Each of those becomes a test failure here.
 //!
-//! `pt-BR` is the reference pack: every other one must match its shape.
+//! `pt-BR` is the reference language: every other one must match its strings.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -24,18 +25,28 @@ fn app_css() -> String {
         .expect("src/app.css must be readable")
 }
 
-/// Every pack folder as (code, dir), sorted so a failure names packs in a
-/// stable order.
-fn packs() -> Vec<(String, PathBuf)> {
-    let mut out: Vec<(String, PathBuf)> = std::fs::read_dir(repo_root().join("locales"))
-        .expect("locales/ must exist")
+/// Every folder under `root` as (code, dir), sorted so a failure names them in
+/// a stable order. A folder without a manifest is not skipped: the check that
+/// reads it fails, naming the missing file.
+fn folders(root: &str) -> Vec<(String, PathBuf)> {
+    let mut out: Vec<(String, PathBuf)> = std::fs::read_dir(repo_root().join(root))
+        .unwrap_or_else(|e| panic!("{root}/ must exist: {e}"))
         .flatten()
-        .filter(|e| e.path().join("manifest.json").is_file())
+        .filter(|e| e.path().is_dir())
         .map(|e| (e.file_name().to_string_lossy().into_owned(), e.path()))
         .collect();
     out.sort();
-    assert!(!out.is_empty(), "no locale pack found under locales/");
+    assert!(!out.is_empty(), "nothing found under {root}/");
     out
+}
+
+/// A country folder may hold more than these tests read, such as its banks.
+fn countries() -> Vec<(String, PathBuf)> {
+    folders("countries")
+}
+
+fn languages() -> Vec<(String, PathBuf)> {
+    folders("locales")
 }
 
 fn json(dir: &Path, file: &str) -> Value {
@@ -54,8 +65,8 @@ fn category_keys(dir: &Path) -> BTreeSet<String> {
 }
 
 #[test]
-fn manifest_is_wellformed() {
-    for (code, dir) in packs() {
+fn country_manifest_is_wellformed() {
+    for (code, dir) in countries() {
         let m = json(&dir, "manifest.json");
 
         assert_eq!(
@@ -63,13 +74,6 @@ fn manifest_is_wellformed() {
             Some(code.as_str()),
             "{code}: manifest.code must equal the folder name"
         );
-        for field in ["name", "dateLocale"] {
-            assert!(
-                m[field].as_str().is_some_and(|s| !s.trim().is_empty()),
-                "{code}: manifest.{field} must be a non-empty string"
-            );
-        }
-
         let currency = m["currency"]["code"].as_str().unwrap_or_default();
         assert!(
             currency.len() == 3 && currency.chars().all(|c| c.is_ascii_uppercase()),
@@ -80,10 +84,10 @@ fn manifest_is_wellformed() {
             "{code}: currency.locale must be set — Intl needs it to format money"
         );
 
-        // Indexing `weekdays_short` stays Sunday-first in every pack; this
-        // field only rotates the calendar grid. A pack that omits it falls
-        // back to Sunday, so the failure it guards against is a typo'd or
-        // out-of-range value, which would silently shift the whole month.
+        // Indexing `weekdays_short` stays Sunday-first in every language; this
+        // field only rotates the calendar grid. The failure it guards against
+        // is a typo'd or out-of-range value, which would silently shift the
+        // whole month.
         let first_day = m["firstDayOfWeek"].as_i64();
         assert!(
             first_day.is_some_and(|d| (0..=6).contains(&d)),
@@ -98,7 +102,7 @@ fn manifest_is_wellformed() {
         }
 
         // An unknown provider name is not an error at runtime — `for_name`
-        // returns None and the locale simply has no lookup. That silence is
+        // returns None and the country simply has no lookup. That silence is
         // exactly what makes a typo here worth failing on.
         let provider = m["taxId"]["provider"].as_str().unwrap_or_default();
         if !provider.trim().is_empty() {
@@ -111,29 +115,84 @@ fn manifest_is_wellformed() {
 }
 
 #[test]
-fn category_keys_match_the_reference() {
-    let reference = category_keys(&repo_root().join("locales").join(REFERENCE));
-    assert!(!reference.is_empty(), "the reference pack declares no category");
-
-    for (code, dir) in packs() {
-        if code == REFERENCE {
-            continue;
+fn language_manifest_is_wellformed() {
+    for (code, dir) in languages() {
+        let m = json(&dir, "manifest.json");
+        assert_eq!(
+            m["code"].as_str(),
+            Some(code.as_str()),
+            "{code}: manifest.code must equal the folder name"
+        );
+        for field in ["name", "dateLocale"] {
+            assert!(
+                m[field].as_str().is_some_and(|s| !s.trim().is_empty()),
+                "{code}: manifest.{field} must be a non-empty string"
+            );
         }
-        let keys = category_keys(&dir);
-        let missing: Vec<&String> = reference.difference(&keys).collect();
-        let extra: Vec<&String> = keys.difference(&reference).collect();
+    }
+}
+
+/// Country data left in a language would be read by nothing, and look as if the
+/// language still decided it (docs/adr/0001).
+#[test]
+fn a_language_holds_only_text() {
+    const FILES: [&str; 3] = ["categories.json", "manifest.json", "strings.json"];
+    const MANIFEST: [&str; 4] = ["code", "dateLocale", "flag", "name"];
+
+    for (code, dir) in languages() {
+        for entry in std::fs::read_dir(&dir).expect("readable folder").flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            assert!(
+                name.starts_with('.') || FILES.contains(&name.as_str()),
+                "{code}: {name} is not language data — currency, tax id, rules \
+                 and category definitions belong in countries/"
+            );
+        }
+        for field in json(&dir, "manifest.json").as_object().expect("object").keys() {
+            assert!(
+                MANIFEST.contains(&field.as_str()),
+                "{code}: manifest.{field} is not language data"
+            );
+        }
+    }
+}
+
+/// A category without a name shows its raw key; a name for a key no country
+/// declares is read by nothing.
+#[test]
+fn every_language_names_every_category() {
+    let mut keys = BTreeSet::new();
+    for (_, dir) in countries() {
+        keys.extend(category_keys(&dir));
+    }
+
+    for (code, dir) in languages() {
+        let file = json(&dir, "categories.json");
+        let names = file.as_object().expect("categories.json must map key to name");
+        let named: BTreeSet<String> = names.keys().cloned().collect();
+        let missing: Vec<&String> = keys.difference(&named).collect();
+        let extra: Vec<&String> = named.difference(&keys).collect();
         assert!(
             missing.is_empty() && extra.is_empty(),
-            "{code}: category keys must match {REFERENCE} exactly \
-             (the keys are what rules reference, so a mismatch breaks \
-             classification). Missing: {missing:?}. Extra: {extra:?}"
+            "{code}: categories.json must name exactly the categories the \
+             countries declare. Missing: {missing:?}. Extra: {extra:?}"
         );
+
+        let mut seen = BTreeSet::new();
+        for (key, name) in names {
+            let name = name.as_str().unwrap_or_default().trim();
+            assert!(!name.is_empty(), "{code}/{key}: the name must be a non-empty string");
+            assert!(
+                seen.insert(name.to_string()),
+                "{code}/{key}: {name:?} is used twice — category names are unique in the database"
+            );
+        }
     }
 }
 
 #[test]
 fn categories_are_wellformed() {
-    for (code, dir) in packs() {
+    for (code, dir) in countries() {
         let cats = json(&dir, "categories.json");
         let list = cats["categories"].as_array().expect("categories array");
         let mut seen: BTreeSet<String> = BTreeSet::new();
@@ -144,8 +203,8 @@ fn categories_are_wellformed() {
             assert!(seen.insert(key.to_string()), "{code}: duplicate key {key:?}");
 
             assert!(
-                c["name"].as_str().is_some_and(|s| !s.trim().is_empty()),
-                "{code}/{key}: name must be a non-empty string"
+                c.get("name").is_none(),
+                "{code}/{key}: the name is text, it belongs in locales/*/categories.json"
             );
 
             let kind = c["kind"].as_str().unwrap_or_default();
@@ -163,7 +222,7 @@ fn categories_are_wellformed() {
 #[test]
 fn color_tokens_exist_in_app_css() {
     let css = app_css();
-    for (code, dir) in packs() {
+    for (code, dir) in countries() {
         for c in json(&dir, "categories.json")["categories"]
             .as_array()
             .expect("categories array")
@@ -181,7 +240,7 @@ fn color_tokens_exist_in_app_css() {
 
 #[test]
 fn rule_categories_resolve_to_declared_keys() {
-    for (code, dir) in packs() {
+    for (code, dir) in countries() {
         let keys = category_keys(&dir);
         let rules = json(&dir, "rules.json");
 
@@ -216,7 +275,7 @@ const BADGE_TONES: [&str; 5] = ["indigo", "amarelo", "mercado", "marrom", "neutr
 
 #[test]
 fn normalization_is_wellformed() {
-    for (code, dir) in packs() {
+    for (code, dir) in countries() {
         let norm = json(&dir, "rules.json")["normalization"].clone();
 
         let mask = norm["cpf_mask_regex"].as_str().unwrap_or_default();
@@ -284,7 +343,7 @@ fn normalization_is_wellformed() {
 fn reversal_phases_are_wellformed() {
     const ROLES: [&str; 4] = ["reversal", "reversed", "refund", "refunded"];
 
-    for (code, dir) in packs() {
+    for (code, dir) in countries() {
         let phases = json(&dir, "rules.json")["reversals"]["phases"].clone();
         for phase in phases.as_array().into_iter().flatten() {
             let strategy = phase["strategy"].as_str().unwrap_or_default();
@@ -325,7 +384,7 @@ fn reversal_phases_are_wellformed() {
 /// length is checked separately by `calendar_arrays_have_the_expected_lengths`.
 /// An array holding anything else (e.g. `about.specs`, an array of `{label,
 /// value}` objects) is indexed instead, because collapsing it would hide the
-/// individual leaf strings from parity — every pack would compare equal
+/// individual leaf strings from parity — every language would compare equal
 /// regardless of how many entries or fields it actually has.
 fn flatten_paths(value: &Value, prefix: &str, out: &mut BTreeMap<String, String>) {
     match value {
@@ -377,9 +436,9 @@ fn placeholders(text: &str) -> BTreeSet<String> {
 #[test]
 fn strings_keys_match_the_reference() {
     let reference = strings_of(REFERENCE);
-    assert!(!reference.is_empty(), "the reference pack has no strings");
+    assert!(!reference.is_empty(), "the reference language has no strings");
 
-    for (code, _) in packs() {
+    for (code, _) in languages() {
         if code == REFERENCE {
             continue;
         }
@@ -403,7 +462,7 @@ fn strings_keys_match_the_reference() {
 fn string_placeholders_match_the_reference() {
     let reference = strings_of(REFERENCE);
 
-    for (code, _) in packs() {
+    for (code, _) in languages() {
         if code == REFERENCE {
             continue;
         }
@@ -420,19 +479,27 @@ fn string_placeholders_match_the_reference() {
     }
 }
 
-/// The field-by-field checks below cannot see a type error or an absent
-/// required block: a pack that fails to deserialize falls back to embedded
-/// pt-BR at runtime with nothing but a stderr line.
+/// The field-by-field checks above cannot see a type error or an absent
+/// required block: data that fails to deserialize falls back to the embedded
+/// copy at runtime with nothing but a stderr line.
 #[test]
-fn every_pack_loads_into_a_localepack() {
-    for (code, dir) in packs() {
-        crate::locale::LocalePack::load_from_dir(&dir)
-            .unwrap_or_else(|e| panic!("{code}: pack does not load: {e}"));
+fn every_country_loads() {
+    for (code, dir) in countries() {
+        crate::locale::Country::load_from_dir(&dir)
+            .unwrap_or_else(|e| panic!("{code}: country does not load: {e}"));
+    }
+}
+
+#[test]
+fn every_language_loads() {
+    for (code, dir) in languages() {
+        crate::locale::Language::load_from_dir(&dir)
+            .unwrap_or_else(|e| panic!("{code}: language does not load: {e}"));
     }
 }
 
 /// A string key nothing reads is not inert: `strings_keys_match_the_reference`
-/// forces every future pack to translate it, so dead keys tax translators
+/// forces every future language to translate it, so dead keys tax translators
 /// forever. Nothing else notices, because an unused key never fails at runtime.
 ///
 /// A key counts as reached four ways, matching how the code actually asks for
@@ -505,7 +572,7 @@ fn every_string_key_is_reached_by_code() {
     assert!(
         dead.is_empty(),
         "these {REFERENCE} string keys are reached by no code: {dead:?}\n\
-         Delete them from every pack, or — if one IS used — make the use \
+         Delete them from every language, or — if one IS used — make the use \
          visible to this test: quote the full dot-path, use a literal prefix \
          the concatenation can be read from, read an ancestor with \
          `locale.raw`, or look it up by leaf through `menu_str`."
@@ -531,7 +598,7 @@ fn walk(dir: &Path) -> Vec<PathBuf> {
 
 #[test]
 fn calendar_arrays_have_the_expected_lengths() {
-    for (code, dir) in packs() {
+    for (code, dir) in languages() {
         let s = json(&dir, "strings.json");
         for (key, expected) in [("months", 12), ("months_short", 12), ("weekdays_short", 7)] {
             let len = s[key].as_array().map(Vec::len).unwrap_or(0);

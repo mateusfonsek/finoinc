@@ -2,15 +2,5 @@
   "code": "en-US",
   "name": "English (United States)",
   "flag": "🇺🇸",
-  "currency": {
-    "code": "USD",
-    "locale": "en-US"
-  },
-  "dateLocale": "en-US",
-  "firstDayOfWeek": 0,
-  "taxId": {
-    "name": "EIN",
-    "regex": "",
-    "provider": ""
-  }
+  "dateLocale": "en-GB"
 }

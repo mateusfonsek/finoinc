@@ -4,8 +4,10 @@
 
 ## Por onde começar
 
-- **Traga o seu país.** Um [locale pack](locales/README.md) é JSON puro — moeda,
-  categorias, regras de classificação, textos da interface — e não exige Rust nem Svelte.
+- **Traga o seu idioma.** Um [idioma](locales/README.md) é JSON puro — textos da interface
+  e nomes das categorias — e não exige Rust nem Svelte.
+- **Traga o seu país.** Um [país](countries/README.md) também é JSON — moeda, documento
+  fiscal, categorias, regras de classificação. Por enquanto só existe o Brasil.
 - **Pegue uma tarefa pequena.** Issues com a label
   [`good first issue`](https://github.com/MateusFonseK/finoinc/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
   foram recortadas para serem feitas sem conhecer o código inteiro.
@@ -60,7 +62,7 @@ pnpm tauri dev          # desenvolvimento
 pnpm check              # tipos
 pnpm test               # testes do frontend
 cargo test --manifest-path src-tauri/Cargo.toml
-cargo test --manifest-path src-tauri/Cargo.toml contract::   # valida todos os locale packs
+cargo test --manifest-path src-tauri/Cargo.toml contract::   # valida todos os países e idiomas
 .github/scripts/next-version.test.sh          # testes dos scripts de CI
 .github/scripts/check-commit-format.test.sh
 .github/scripts/release-notes.test.sh
@@ -82,6 +84,7 @@ O diagrama e as principais decisões de design estão no
 | Adicionar uma tela | `src/routes/` e `src/routes/routes.ts`; os componentes ficam em `src/lib/components/<feature>/` |
 | Mudar o schema | um novo arquivo numerado em `src-tauri/migrations/`, listado em `src-tauri/src/db/migrations.rs` |
 | Adicionar texto na interface | uma chave em **todos** os `locales/*/strings.json` |
+| Mudar uma regra ou categoria padrão | `countries/BR/` — o nome da categoria fica em `locales/*/categories.json` |
 | Mexer no servidor MCP | `src-tauri/src/mcp/` — `protocol.rs` (HTTP + JSON-RPC), `tools/read.rs`, `tools/write.rs` |
 
 Regras que mantêm o código coerente:
@@ -90,7 +93,7 @@ Regras que mantêm o código coerente:
   (`pnpm tauri dev`) o reescreve a partir das assinaturas dos comandos Rust; commite o
   arquivo regenerado junto com a sua mudança.
 - **Migrações só avançam e nunca inserem linhas.** Nunca edite uma migração que já foi
-  lançada; escreva uma nova. Categorias e regras padrão vêm do locale pack.
+  lançada; escreva uma nova. Categorias e regras padrão vêm de `countries/BR/`.
 - **Dinheiro nunca é float.** Valores trafegam como string e são lidos como `Decimal`.
 - **Regras apontam para a `key` da categoria, nunca para o nome.**
 - **Nenhuma requisição de rede nova, a não ser opcional** e listada na tabela de

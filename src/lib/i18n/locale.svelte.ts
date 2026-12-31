@@ -1,34 +1,26 @@
 import { commands } from "$lib/bindings";
-import type { ReversalPhase } from "$lib/ofx/reversals";
 
 // Every folder under /locales/<code>/ is picked up at build time via glob —
 // adding a new language is "drop a folder + translate JSON", no code changes.
+// Money, rules and the calendar belong to the country, not here: see
+// `$lib/country`.
 
 export type Manifest = {
   code: string;
   name: string;
   flag: string;
-  currency: { code: string; locale: string };
   dateLocale: string;
-  firstDayOfWeek: number;
-  taxId: { name: string; regex: string; provider: string };
 };
-
-export type NormRule = { key_prefix: string; badge: string; tone: string };
 
 type Strings = Record<string, unknown>;
 type Pack = {
   code: string;
   manifest: Manifest;
   strings: Strings;
-  reversals: ReversalPhase[];
-  normRules: NormRule[];
-  cnpjKeyPrefix: string;
 };
 
 const manifestMods = import.meta.glob("/locales/*/manifest.json", { eager: true });
 const stringsMods = import.meta.glob("/locales/*/strings.json", { eager: true });
-const rulesMods = import.meta.glob("/locales/*/rules.json", { eager: true });
 
 function codeFromPath(path: string): string {
   // "/locales/pt-BR/manifest.json" -> "pt-BR"
@@ -46,25 +38,11 @@ for (const [path, mod] of Object.entries(manifestMods)) {
     code,
     manifest: pick<Manifest>(mod),
     strings: packs[code]?.strings ?? {},
-    reversals: packs[code]?.reversals ?? [],
-    normRules: packs[code]?.normRules ?? [],
-    cnpjKeyPrefix: packs[code]?.cnpjKeyPrefix ?? "",
   };
 }
 for (const [path, mod] of Object.entries(stringsMods)) {
   const code = codeFromPath(path);
   if (packs[code]) packs[code].strings = pick<Strings>(mod);
-}
-for (const [path, mod] of Object.entries(rulesMods)) {
-  const code = codeFromPath(path);
-  if (!packs[code]) continue;
-  const rules = pick<{
-    reversals?: { phases?: ReversalPhase[] };
-    normalization?: { rules?: NormRule[]; cnpj_key_prefix?: string };
-  }>(mod);
-  packs[code].reversals = rules.reversals?.phases ?? [];
-  packs[code].normRules = rules.normalization?.rules ?? [];
-  packs[code].cnpjKeyPrefix = rules.normalization?.cnpj_key_prefix ?? "";
 }
 
 const DEFAULT_LOCALE = "pt-BR";
@@ -148,31 +126,8 @@ function createLocale() {
     get manifest(): Manifest | undefined {
       return packs[code]?.manifest;
     },
-    get currencyLocale(): string {
-      return packs[code]?.manifest.currency.locale ?? DEFAULT_LOCALE;
-    },
-    get currencyCode(): string {
-      return packs[code]?.manifest.currency.code ?? "BRL";
-    },
     get dateLocale(): string {
       return packs[code]?.manifest.dateLocale ?? DEFAULT_LOCALE;
-    },
-    /** Weekday the calendar grid starts on (`Date.getDay()` value). Sunday when
-     *  the pack does not say — `weekdays_short` is Sunday-indexed regardless. */
-    get firstDayOfWeek(): number {
-      return packs[code]?.manifest.firstDayOfWeek ?? 0;
-    },
-    /** Reversal-detection phases for the active locale; empty disables it. */
-    get reversals(): ReversalPhase[] {
-      return packs[code]?.reversals ?? [];
-    },
-    /** Normalization rules (badge/tone per key_prefix) for the active locale. */
-    get normRules(): NormRule[] {
-      return packs[code]?.normRules ?? [];
-    },
-    /** The pack's tax-id key prefix (e.g. `cnpj`, `taxid`) — structural, not a rule. */
-    get cnpjKeyPrefix(): string {
-      return packs[code]?.cnpjKeyPrefix ?? "";
     },
     get months(): string[] {
       return (lookup(stringsOf(code), "months") as string[]) ?? [];

@@ -1,14 +1,19 @@
-//! Locale packs — everything country/language-specific lives in `locales/<code>/`
-//! as JSON, so a new language is "copy a folder + translate JSON", no code edits.
+//! What the app knows about the place and the language, all of it JSON:
 //!
-//! The active pack is loaded at startup from the bundled resources dir
-//! (`resource_dir()/locales/<code>`) and kept in [`LocaleState`]. If resources
-//! can't be read (e.g. `cargo test`, or a broken bundle), we fall back to the
-//! `pt-BR` pack embedded at compile time so the app always has a valid locale.
+//! - `countries/<code>/` — currency, tax id, category definitions, rules. Brazil
+//!   is the only country and there is no selector (docs/adr/0001).
+//! - `locales/<code>/` — interface text and category names, so a new language is
+//!   "copy a folder + translate JSON", no code edits.
+//!
+//! Both are loaded at startup from the bundled resources dir and kept together
+//! in [`LocaleState`]. Whatever can't be read there (e.g. `cargo test`, or a
+//! broken bundle) falls back to the copy embedded at compile time, so the app
+//! always has valid data.
 
 #[cfg(test)]
 mod contract;
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -22,7 +27,7 @@ fn invalid<E: std::fmt::Display>(e: E) -> AppError {
     AppError::Invalid(e.to_string())
 }
 
-// The structs below mirror the JSON files in locales/<code>/.
+// The structs below mirror the JSON files in countries/<code>/ and locales/<code>/.
 
 // Several manifest fields (currency, dateLocale, code…) are consumed by the
 // frontend and by tests, not by core Rust — silence dead-code noise here.
@@ -45,27 +50,32 @@ pub struct TaxId {
 
 #[allow(dead_code)]
 #[derive(Debug, Clone, Deserialize)]
-pub struct Manifest {
+pub struct CountryManifest {
     pub code: String,
-    pub name: String,
-    #[serde(default)]
-    pub flag: String,
     pub currency: Currency,
-    #[serde(rename = "dateLocale")]
-    pub date_locale: String,
     /// Weekday the calendar grid starts on, as a `Date.getDay()` value
-    /// (0 = Sunday). Omitted means Sunday, so a pack written before this field
-    /// existed keeps rendering as it did.
-    #[serde(rename = "firstDayOfWeek", default)]
+    /// (0 = Sunday).
+    #[serde(rename = "firstDayOfWeek")]
     pub first_day_of_week: u8,
     #[serde(rename = "taxId")]
     pub tax_id: TaxId,
 }
 
+#[allow(dead_code)]
+#[derive(Debug, Clone, Deserialize)]
+pub struct LanguageManifest {
+    pub code: String,
+    pub name: String,
+    #[serde(default)]
+    pub flag: String,
+    #[serde(rename = "dateLocale")]
+    pub date_locale: String,
+}
+
+/// A default category. Its name is text, so it lives in the language.
 #[derive(Debug, Clone, Deserialize)]
 pub struct CategoryDef {
     pub key: String,
-    pub name: String,
     pub color_token: String,
     pub kind: String,
     #[serde(default)]
@@ -106,8 +116,8 @@ pub struct NormRule {
     #[serde(default)]
     pub key: String,
     pub label: String,
-    /// Read only by the frontend, which loads its own copy of `rules.json` via
-    /// `import.meta.glob` — Rust deserializes these for the contract test.
+    /// Read only by the frontend, which imports its own copy of `rules.json` —
+    /// Rust deserializes these for the contract test.
     #[allow(dead_code)]
     #[serde(default)]
     pub badge: String,
@@ -145,7 +155,7 @@ pub struct ReversalPhase {
     pub counterpart_role: String,
 }
 
-/// Empty `phases` disables reversal detection for the locale, the same way an
+/// Empty `phases` disables reversal detection for the country, the same way an
 /// empty `taxId.regex` disables company lookup.
 #[allow(dead_code)]
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -161,90 +171,137 @@ pub struct RulesDef {
     #[serde(default)]
     pub seed_rules: Vec<SeedRule>,
     pub normalization: Normalization,
-    /// Read only by the contract test (`embedded_pt_br_declares_reversal_phases`)
-    /// and by the frontend's own `import.meta.glob` copy of `rules.json`.
+    /// Read only by tests and by the frontend's own copy of `rules.json`.
     #[allow(dead_code)]
     #[serde(default)]
     pub reversals: Reversals,
 }
 
+#[derive(Clone)]
+pub struct Country {
+    pub manifest: CountryManifest,
+    pub categories: Vec<CategoryDef>,
+    pub rules: RulesDef,
+    /// Compiled `manifest.taxId.regex` (None when the country has no tax id).
+    pub tax_id_re: Option<Regex>,
+    /// Compiled `rules.normalization.cpf_mask_regex` (None when unset).
+    pub cpf_mask_re: Option<Regex>,
+}
+
+/// An empty pattern means "this country has none", not "matches everything".
+fn optional_regex(pattern: &str) -> AppResult<Option<Regex>> {
+    if pattern.trim().is_empty() {
+        return Ok(None);
+    }
+    Regex::new(pattern).map(Some).map_err(invalid)
+}
+
+impl Country {
+    fn from_parts(manifest_s: &str, categories_s: &str, rules_s: &str) -> AppResult<Country> {
+        let manifest: CountryManifest = serde_json::from_str(manifest_s).map_err(invalid)?;
+        let categories: CategoriesFile = serde_json::from_str(categories_s).map_err(invalid)?;
+        let rules: RulesDef = serde_json::from_str(rules_s).map_err(invalid)?;
+        Ok(Country {
+            tax_id_re: optional_regex(&manifest.tax_id.regex)?,
+            cpf_mask_re: optional_regex(&rules.normalization.cpf_mask_regex)?,
+            manifest,
+            categories: categories.categories,
+            rules,
+        })
+    }
+
+    /// Load a country from `countries/<code>/` on disk. Reads its own three
+    /// files by name, so anything else in the folder is ignored.
+    pub fn load_from_dir(dir: &Path) -> AppResult<Country> {
+        Self::from_parts(
+            &std::fs::read_to_string(dir.join("manifest.json"))?,
+            &std::fs::read_to_string(dir.join("categories.json"))?,
+            &std::fs::read_to_string(dir.join("rules.json"))?,
+        )
+    }
+
+    fn embedded_br() -> Country {
+        Self::from_parts(
+            include_str!("../../../countries/BR/manifest.json"),
+            include_str!("../../../countries/BR/categories.json"),
+            include_str!("../../../countries/BR/rules.json"),
+        )
+        .expect("embedded Brazil must parse")
+    }
+}
+
+#[derive(Clone)]
+pub struct Language {
+    /// Read only by tests: the frontend imports its own copy.
+    #[allow(dead_code)]
+    pub manifest: LanguageManifest,
+    /// Name of each default category, by its key.
+    pub category_names: BTreeMap<String, String>,
+    /// Kept generic: only the native menu reads it on the Rust side; the
+    /// frontend loads its own copy via `import.meta.glob`.
+    pub strings: serde_json::Value,
+}
+
+impl Language {
+    fn from_parts(manifest_s: &str, categories_s: &str, strings_s: &str) -> AppResult<Language> {
+        Ok(Language {
+            manifest: serde_json::from_str(manifest_s).map_err(invalid)?,
+            category_names: serde_json::from_str(categories_s).map_err(invalid)?,
+            strings: serde_json::from_str(strings_s).map_err(invalid)?,
+        })
+    }
+
+    /// Load a language from `locales/<code>/` on disk.
+    pub fn load_from_dir(dir: &Path) -> AppResult<Language> {
+        Self::from_parts(
+            &std::fs::read_to_string(dir.join("manifest.json"))?,
+            &std::fs::read_to_string(dir.join("categories.json"))?,
+            &std::fs::read_to_string(dir.join("strings.json"))?,
+        )
+    }
+
+    fn embedded_pt_br() -> Language {
+        Self::from_parts(
+            include_str!("../../../locales/pt-BR/manifest.json"),
+            include_str!("../../../locales/pt-BR/categories.json"),
+            include_str!("../../../locales/pt-BR/strings.json"),
+        )
+        .expect("embedded pt-BR must parse")
+    }
+}
+
+/// The country's data together with the active language.
+///
 /// `Clone` exists for the background work: the enrichment thread takes its own
 /// copy instead of holding the locale `Mutex` for the job's ~30s, which would
 /// block any other command that reads the pack. Every field was already
 /// clonable; the cost is one copy per job.
 #[derive(Clone)]
 pub struct LocalePack {
-    pub manifest: Manifest,
-    pub categories: Vec<CategoryDef>,
-    pub rules: RulesDef,
-    /// Kept generic: only the native menu reads it on the Rust side; the
-    /// frontend loads its own copy via `import.meta.glob`.
-    pub strings: serde_json::Value,
-    /// Compiled `manifest.taxId.regex` (None when the locale has no tax id).
-    pub tax_id_re: Option<Regex>,
-    /// Compiled `rules.normalization.cpf_mask_regex` (None when unset).
-    pub cpf_mask_re: Option<Regex>,
+    pub country: Country,
+    pub language: Language,
 }
 
 impl LocalePack {
-    fn from_parts(
-        manifest_s: &str,
-        categories_s: &str,
-        rules_s: &str,
-        strings_s: &str,
-    ) -> AppResult<LocalePack> {
-        let manifest: Manifest = serde_json::from_str(manifest_s).map_err(invalid)?;
-        let categories: CategoriesFile = serde_json::from_str(categories_s).map_err(invalid)?;
-        let rules: RulesDef = serde_json::from_str(rules_s).map_err(invalid)?;
-        let strings: serde_json::Value = serde_json::from_str(strings_s).map_err(invalid)?;
-
-        let tax_id_re = if manifest.tax_id.regex.trim().is_empty() {
-            None
-        } else {
-            Some(Regex::new(&manifest.tax_id.regex).map_err(invalid)?)
-        };
-        let cpf_mask_re = if rules.normalization.cpf_mask_regex.trim().is_empty() {
-            None
-        } else {
-            Some(Regex::new(&rules.normalization.cpf_mask_regex).map_err(invalid)?)
-        };
-
-        Ok(LocalePack {
-            manifest,
-            categories: categories.categories,
-            rules,
-            strings,
-            tax_id_re,
-            cpf_mask_re,
-        })
-    }
-
-    /// Load a pack from `locales/<code>/` on disk.
-    pub fn load_from_dir(dir: &Path) -> AppResult<LocalePack> {
-        let read = |f: &str| -> AppResult<String> { Ok(std::fs::read_to_string(dir.join(f))?) };
-        Self::from_parts(
-            &read("manifest.json")?,
-            &read("categories.json")?,
-            &read("rules.json")?,
-            &read("strings.json")?,
-        )
-    }
-
-    /// The `pt-BR` pack embedded at compile time — guaranteed-valid fallback,
-    /// and the pack used by unit tests (which have no resource dir).
+    /// Brazil in `pt-BR`, embedded at compile time — the pack used by unit
+    /// tests (which have no resource dir).
+    #[cfg(test)]
     pub fn embedded_pt_br() -> LocalePack {
-        Self::from_parts(
-            include_str!("../../../locales/pt-BR/manifest.json"),
-            include_str!("../../../locales/pt-BR/categories.json"),
-            include_str!("../../../locales/pt-BR/rules.json"),
-            include_str!("../../../locales/pt-BR/strings.json"),
-        )
-        .expect("embedded pt-BR pack must parse")
+        LocalePack {
+            country: Country::embedded_br(),
+            language: Language::embedded_pt_br(),
+        }
+    }
+
+    /// The name of a default category, falling back to its key.
+    pub fn category_name<'a>(&'a self, key: &'a str) -> &'a str {
+        self.language.category_names.get(key).map_or(key, String::as_str)
     }
 
     /// A menu label from `strings.menu.<key>`, falling back to `fallback`.
     pub fn menu_str(&self, key: &str, fallback: &str) -> String {
-        self.strings
+        self.language
+            .strings
             .get("menu")
             .and_then(|m| m.get(key))
             .and_then(|v| v.as_str())
@@ -253,6 +310,7 @@ impl LocalePack {
     }
 }
 
+const COUNTRY: &str = "BR";
 const DEFAULT_LOCALE: &str = "pt-BR";
 const ACTIVE_FILE: &str = "active_locale";
 
@@ -272,32 +330,46 @@ fn write_active_locale(data_dir: &Path, code: &str) -> AppResult<()> {
     Ok(())
 }
 
-/// Load the pack for `code` from `root/<code>`, falling back to the embedded
-/// pt-BR pack when the folder is missing or unreadable.
-fn load_pack(root: Option<&Path>, code: &str) -> LocalePack {
-    if let Some(root) = root {
-        let dir = root.join(code);
-        match LocalePack::load_from_dir(&dir) {
-            Ok(p) => return p,
-            // The path in the text is not ornament: without it this warning said
-            // only "No such file or directory" and passed for a dev quirk for a
-            // long time, while in truth the on-disk pack never loaded because the
-            // files were being bundled one level to the side.
-            Err(e) => eprintln!(
-                "[finoinc] locale '{code}' failed to load from {}: {e}; using embedded pt-BR",
-                dir.display()
-            ),
-        }
-    }
-    LocalePack::embedded_pt_br()
+/// Loads `dir`, or the embedded copy when the folder is missing or unreadable.
+fn load_or_embedded<T>(
+    dir: Option<PathBuf>,
+    load: fn(&Path) -> AppResult<T>,
+    embedded: fn() -> T,
+) -> T {
+    let Some(dir) = dir else {
+        return embedded();
+    };
+    load(&dir).unwrap_or_else(|e| {
+        // The path in the text is not ornament: without it this warning said
+        // only "No such file or directory" and passed for a dev quirk for a
+        // long time, while in truth the on-disk pack never loaded because the
+        // files were being bundled one level to the side.
+        eprintln!(
+            "[finoinc] failed to load {}: {e}; using the embedded copy",
+            dir.display()
+        );
+        embedded()
+    })
 }
 
-fn resource_locales_root(app: &AppHandle) -> Option<PathBuf> {
-    app.path().resource_dir().ok().map(|r| r.join("locales"))
+/// The country's data plus the language `code`, both from `resources`.
+pub(crate) fn load_pack(resources: Option<&Path>, code: &str) -> LocalePack {
+    LocalePack {
+        country: load_or_embedded(
+            resources.map(|r| r.join("countries").join(COUNTRY)),
+            Country::load_from_dir,
+            Country::embedded_br,
+        ),
+        language: load_or_embedded(
+            resources.map(|r| r.join("locales").join(code)),
+            Language::load_from_dir,
+            Language::embedded_pt_br,
+        ),
+    }
 }
 
 pub struct LocaleState {
-    locales_root: Option<PathBuf>,
+    resources: Option<PathBuf>,
     data_dir: PathBuf,
     pub active: Mutex<String>,
     pub pack: Mutex<LocalePack>,
@@ -305,15 +377,15 @@ pub struct LocaleState {
 
 impl LocaleState {
     pub fn init(app: &AppHandle) -> LocaleState {
-        let locales_root = resource_locales_root(app);
+        let resources = app.path().resource_dir().ok();
         let data_dir = app
             .path()
             .app_data_dir()
             .unwrap_or_else(|_| PathBuf::from("."));
         let active = read_active_locale(&data_dir).unwrap_or_else(|| DEFAULT_LOCALE.to_string());
-        let pack = load_pack(locales_root.as_deref(), &active);
+        let pack = load_pack(resources.as_deref(), &active);
         LocaleState {
-            locales_root,
+            resources,
             data_dir,
             active: Mutex::new(active),
             pack: Mutex::new(pack),
@@ -327,10 +399,8 @@ pub fn get_active_locale(state: State<'_, LocaleState>) -> String {
     state.active.lock().expect("locale mutex poisoned").clone()
 }
 
-/// Swaps the active pack and, when the database is still pristine (nothing
-/// imported yet), reseeds it from the new pack — otherwise a language switch
-/// after `pt-BR` seeded the DB would leave the old categories and rules in
-/// place forever. Locks are taken `db` then `locale`, same order as every
+/// Swaps the active language and, while the database is still untouched, renames
+/// the starting categories to match. Locks are taken `db` then `locale`, same order as every
 /// other command that holds both (see `commands::enrichment::enrichment_status`),
 /// to avoid a deadlock.
 #[tauri::command]
@@ -340,14 +410,12 @@ pub fn set_active_locale(
     state: State<'_, LocaleState>,
     code: String,
 ) -> AppResult<()> {
-    let pack = load_pack(state.locales_root.as_deref(), &code);
+    let pack = load_pack(state.resources.as_deref(), &code);
 
     {
         let mut conn = db.conn.lock().expect("db mutex poisoned");
-        let seeded_from = state.pack.lock().expect("locale mutex poisoned").clone();
-        if crate::db::is_pristine(&conn, &seeded_from)? {
-            crate::db::reseed_from_pack(&mut conn, &pack)?;
-        }
+        let current = state.pack.lock().expect("locale mutex poisoned").clone();
+        crate::db::switch_language(&mut conn, &current, &pack)?;
     }
 
     write_active_locale(&state.data_dir, &code)?;
@@ -360,8 +428,14 @@ pub fn set_active_locale(
 mod tests {
     use super::*;
 
-    /// Locales must be bundled EXACTLY where [`resource_locales_root`] looks:
-    /// `<resources>/locales`.
+    const BUNDLED: [&str; 2] = ["countries", "locales"];
+
+    fn repo_root() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("..")
+    }
+
+    /// Countries and locales must be bundled EXACTLY where [`load_pack`] looks:
+    /// `<resources>/countries` and `<resources>/locales`.
     ///
     /// This test exists because of a bug that went unnoticed for so long that the
     /// fallback hid it perfectly. The config was a LIST with a path escaping the
@@ -375,10 +449,10 @@ mod tests {
     /// The MAP form sets the destination explicitly, without deriving it from
     /// the source. And it must name the DIRECTORY, not a glob: with `*` in the
     /// pattern Tauri uses `dest.join(file_name)` and flattens everything — the
-    /// four `.json` files of `pt-BR/` would collide at the root and a second
-    /// locale would overwrite the first.
+    /// `.json` files of `pt-BR/` would collide at the root and a second locale
+    /// would overwrite the first.
     #[test]
-    fn locales_are_bundled_where_the_app_looks_for_them() {
+    fn data_is_bundled_where_the_app_looks_for_it() {
         let cfg: serde_json::Value =
             serde_json::from_str(include_str!("../../tauri.conf.json")).unwrap();
         let resources = &cfg["bundle"]["resources"];
@@ -389,10 +463,13 @@ mod tests {
              derives the destination from the source and `..` becomes `_up_`. \
              Got: {resources}"
         );
-        assert_eq!(
-            resources["../locales"], "locales",
-            "the locales directory must land in <resources>/locales"
-        );
+        for dir in BUNDLED {
+            assert_eq!(
+                resources[format!("../{dir}")],
+                dir,
+                "the {dir} directory must land in <resources>/{dir}"
+            );
+        }
         for (src, _) in resources.as_object().unwrap() {
             assert!(
                 !src.contains('*'),
@@ -401,16 +478,94 @@ mod tests {
         }
     }
 
+    /// `tauri.<os>.conf.json` is merged over the main config, so a `resources`
+    /// there could move or drop the data on that system alone.
+    #[test]
+    fn no_platform_config_overrides_the_bundled_resources() {
+        for (os, raw) in [
+            ("linux", include_str!("../../tauri.linux.conf.json")),
+            ("windows", include_str!("../../tauri.windows.conf.json")),
+        ] {
+            let cfg: serde_json::Value = serde_json::from_str(raw).unwrap();
+            assert!(
+                cfg["bundle"].get("resources").is_none(),
+                "tauri.{os}.conf.json must not declare bundle.resources"
+            );
+        }
+    }
+
+    /// The two tests above read the config; this one reads what Tauri did with
+    /// it. `tauri-build` stages the resources beside the binary (`target/debug`
+    /// here) with the same mapping the bundler uses, so a file that lands
+    /// elsewhere is missing from this folder.
+    #[test]
+    fn staged_resources_hold_every_country_and_language() {
+        let exe = std::env::current_exe().unwrap();
+        let resources = exe.parent().and_then(Path::parent).unwrap();
+
+        let folders = |dir: &str| -> Vec<PathBuf> {
+            let found: Vec<PathBuf> = std::fs::read_dir(repo_root().join(dir))
+                .unwrap()
+                .flatten()
+                .filter(|e| e.path().is_dir())
+                .map(|e| resources.join(dir).join(e.file_name()))
+                .collect();
+            assert!(!found.is_empty(), "no folder under {dir}/");
+            found
+        };
+        for dir in folders("countries") {
+            Country::load_from_dir(&dir)
+                .unwrap_or_else(|e| panic!("{} is not bundled: {e}", dir.display()));
+        }
+        for dir in folders("locales") {
+            Language::load_from_dir(&dir)
+                .unwrap_or_else(|e| panic!("{} is not bundled: {e}", dir.display()));
+        }
+    }
+
+    #[test]
+    fn the_country_is_the_same_in_every_language() {
+        let root = repo_root();
+        for code in ["pt-BR", "en-US"] {
+            let pack = load_pack(Some(&root), code);
+            assert_eq!(pack.language.manifest.code, code);
+            assert_eq!(pack.country.manifest.currency.code, "BRL", "{code}");
+            assert_eq!(pack.country.manifest.tax_id.name, "CNPJ", "{code}");
+            assert_eq!(pack.country.manifest.first_day_of_week, 0, "{code}");
+            assert_eq!(pack.country.rules.reversals.phases.len(), 3, "{code}");
+        }
+        assert_eq!(load_pack(Some(&root), "en-US").category_name("market"), "Groceries");
+        assert_eq!(load_pack(Some(&root), "pt-BR").category_name("market"), "Mercado");
+    }
+
+    /// Other folders (the country's banks) sit beside the three files.
+    #[test]
+    fn a_country_loads_whatever_else_is_in_its_folder() {
+        let dir = std::env::temp_dir().join(format!("finoinc-country-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("banks").join("example")).unwrap();
+        std::fs::write(dir.join("banks").join("example").join("bank.json"), "not json").unwrap();
+        for file in ["manifest.json", "categories.json", "rules.json"] {
+            std::fs::copy(repo_root().join("countries").join("BR").join(file), dir.join(file)).unwrap();
+        }
+
+        let country = Country::load_from_dir(&dir);
+
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(country.unwrap().manifest.code, "BR");
+    }
+
     #[test]
     fn embedded_pt_br_parses() {
         let pack = LocalePack::embedded_pt_br();
-        assert_eq!(pack.manifest.code, "pt-BR");
-        assert_eq!(pack.manifest.currency.code, "BRL");
-        assert!(pack.tax_id_re.is_some());
-        assert!(pack.cpf_mask_re.is_some());
-        assert_eq!(pack.categories.len(), 13);
-        assert!(!pack.rules.cnae_map.is_empty());
-        assert!(!pack.rules.seed_rules.is_empty());
+        assert_eq!(pack.language.manifest.code, "pt-BR");
+        assert_eq!(pack.country.manifest.code, "BR");
+        assert_eq!(pack.country.manifest.currency.code, "BRL");
+        assert!(pack.country.tax_id_re.is_some());
+        assert!(pack.country.cpf_mask_re.is_some());
+        assert_eq!(pack.country.categories.len(), 13);
+        assert!(!pack.country.rules.cnae_map.is_empty());
+        assert!(!pack.country.rules.seed_rules.is_empty());
     }
 
     #[test]
@@ -423,7 +578,7 @@ mod tests {
     #[test]
     fn category_keys_are_stable() {
         let pack = LocalePack::embedded_pt_br();
-        let keys: Vec<&str> = pack.categories.iter().map(|c| c.key.as_str()).collect();
+        let keys: Vec<&str> = pack.country.categories.iter().map(|c| c.key.as_str()).collect();
         for expected in ["market", "restaurant", "transport", "transfer", "investment"] {
             assert!(keys.contains(&expected), "missing key {expected}");
         }
@@ -433,6 +588,7 @@ mod tests {
     fn embedded_pt_br_declares_reversal_phases() {
         let pack = LocalePack::embedded_pt_br();
         let strategies: Vec<&str> = pack
+            .country
             .rules
             .reversals
             .phases
@@ -444,7 +600,7 @@ mod tests {
             vec!["exact_remainder", "counterparty_signature", "quoted_merchant"]
         );
 
-        let pix = &pack.rules.reversals.phases[1];
+        let pix = &pack.country.rules.reversals.phases[1];
         assert_eq!(pix.counterpart_prefix, "Transferência enviada pelo Pix - ");
         assert_eq!(pix.role, "refund");
         assert_eq!(pix.counterpart_role, "refunded");

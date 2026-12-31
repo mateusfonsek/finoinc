@@ -953,7 +953,7 @@ mod tests {
     }
 
     // ── rules_for (the transaction panel) ──────────────────────────────────
-    // Descriptions use made-up words: the locale pack seeds real rules
+    // Descriptions use made-up words: the country seeds real rules
     // (transfers, card payments) that ordinary words would also match.
 
     /// A snippet is text, not a pattern: `%` and `_` stand for themselves, as

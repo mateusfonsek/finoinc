@@ -25,5 +25,12 @@
         "https://github.com/YagoOliveira852/FinanceTracker/blob/HEAD/backend/tests/fixtures/csv_mercadopago/extrato.csv"
       ]
     }
+  ],
+  "notAvailable": [
+    {
+      "file": "ofx",
+      "kind": "checking",
+      "sources": ["https://www.mercadopago.com.br/blog/como-obter-extrato-mercado-pago"]
+    }
   ]
 }

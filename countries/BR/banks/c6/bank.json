@@ -5,6 +5,17 @@
   "balanceLines": ["Saldo Anterior", "Saldo do dia", "Saldo final"],
   "layouts": [
     {
+      "id": "c6-ofx-checking",
+      "file": "ofx",
+      "kind": "checking",
+      "status": "from public examples",
+      "sources": [
+        "https://github.com/guilhermechaves0/fluxo/blob/HEAD/services/importador/dominio/testdata/c6-conta.ofx",
+        "https://github.com/hadagalberto/ofx-br/blob/HEAD/test/fixtures/11-huge-single-line.ofx",
+        "https://github.com/leandrojtv/Bolsiq/blob/HEAD/packages/finance/src/importacao/fixtures/c6-conta.ofx"
+      ]
+    },
+    {
       "id": "c6-checking",
       "file": "csv",
       "kind": "checking",

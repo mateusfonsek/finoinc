@@ -1,5 +1,18 @@
 {
   "name": "Bradesco",
   "code": "237",
-  "namesInStatements": ["Bradesco"]
+  "namesInStatements": ["Bradesco"],
+  "layouts": [
+    {
+      "id": "bradesco-ofx-checking",
+      "file": "ofx",
+      "kind": "checking",
+      "status": "from public examples",
+      "sources": [
+        "https://github.com/americofreitasjr/statement-parser/blob/HEAD/fixtures/ofx/bradesco-conta-corrente.ofx",
+        "https://github.com/hadagalberto/ofx-br/blob/HEAD/test/fixtures/real/bradesco-checking.ofx",
+        "https://github.com/leogregianin/ofx-reader/blob/HEAD/tests/fixtures/ofx/Bradesco.ofx"
+      ]
+    }
+  ]
 }

@@ -11,7 +11,6 @@ const folders = (dir: string) =>
 /** What is wrong with one `bank.json`. A field added to `BankData` needs its
  *  check here, or every file that uses it is reported. */
 function problems(bank: Record<string, unknown>): string[] {
-  const text = (v: unknown) => typeof v === "string" && v !== "" && v === v.trim();
   const checks: Record<string, (v: unknown) => boolean> = {
     name: text,
     // As the Central Bank writes it: three digits.
@@ -22,27 +21,57 @@ function problems(bank: Record<string, unknown>): string[] {
     namesInStatements: (v) =>
       Array.isArray(v) && v.length > 0 && v.every((n) => text(n) && /[a-z0-9]/i.test(n)),
   };
-  const { layouts = [], ...data } = bank;
+  const { layouts = [], notAvailable = [], ...data } = bank;
   return [
     ...Object.keys(data).filter((field) => !(field in checks)).map((field) => `unknown field ${field}`),
     ...Object.entries(checks).filter(([field, ok]) => !ok(data[field])).map(([field]) => `bad ${field}`),
     ...(Array.isArray(layouts) ? layouts.flatMap(layoutProblems) : ["bad layouts"]),
+    ...(Array.isArray(notAvailable) ? notAvailable.flatMap((n) => notAvailableProblems(n, layouts)) : ["bad notAvailable"]),
+  ];
+}
+
+const text = (v: unknown) => typeof v === "string" && v !== "" && v === v.trim();
+const texts = (v: unknown) => Array.isArray(v) && v.length > 0 && v.every(text);
+const oneOf = (...allowed: unknown[]) => (v: unknown) => allowed.includes(v);
+const links = (v: unknown) => texts(v) && (v as string[]).every((s) => s.startsWith("https://"));
+/** `2026-02-30` is written like a date and is not one. */
+const day = (v: unknown) =>
+  typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().startsWith(v);
+
+type Checks = Record<string, (v: unknown) => boolean>;
+const report = (o: Record<string, unknown>, c: Checks, at: string) => [
+  ...Object.keys(o).filter((k) => !(k in c)).map((k) => `unknown field ${at}${k}`),
+  ...Object.entries(c).filter(([k, ok]) => !ok(o[k])).map(([k]) => `bad ${at}${k}`),
+];
+
+/** What is wrong with one statement the bank is said not to export. */
+function notAvailableProblems(entry: Record<string, unknown>, layouts: unknown): string[] {
+  const offered = Array.isArray(layouts) && layouts.some((l) => l.file === entry.file && l.kind === entry.kind);
+  return [
+    ...report(entry, { file: oneOf("ofx", "csv"), kind: oneOf("checking", "credit_card"), sources: links }, "notAvailable "),
+    ...(offered ? ["notAvailable has a layout"] : []),
   ];
 }
 
 /** What is wrong with one of its layouts. A wrong sign or a missing column
  *  would otherwise only show as wrong money. */
 function layoutProblems(layout: Record<string, unknown>): string[] {
-  const text = (v: unknown) => typeof v === "string" && v !== "" && v === v.trim();
-  const texts = (v: unknown) => Array.isArray(v) && v.length > 0 && v.every(text);
-  const oneOf = (...allowed: unknown[]) => (v: unknown) => allowed.includes(v);
+  // Every layout says these. An OFX says nothing else: the reader needs no more.
+  const evidence: Checks = {
+    id: (v) => typeof v === "string" && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(v),
+    file: oneOf("ofx", "csv"),
+    kind: oneOf("checking", "credit_card"),
+    status: oneOf("from public examples", "confirmed"),
+    sources: links,
+    confirmedOn: (v) => (layout.status === "confirmed" ? day(v) : v === undefined),
+  };
+  if (layout.file !== "csv") return report(layout, evidence, "layout ");
+
   const columns = (layout.columns ?? {}) as Record<string, unknown>;
   const split = columns.inflow !== undefined || columns.outflow !== undefined;
   const inHeader = (v: unknown) => Array.isArray(layout.header) && layout.header.includes(v);
-  const checks: Record<string, (v: unknown) => boolean> = {
-    id: (v) => typeof v === "string" && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(v),
-    file: oneOf("csv"),
-    kind: oneOf("checking", "credit_card"),
+  const checks: Checks = {
+    ...evidence,
     header: texts,
     dateFormat: oneOf("dd/mm/yyyy", "dd-mm-yyyy", "yyyy-mm-dd", "mm/dd/yyyy"),
     decimal: oneOf(undefined, ",", ".", "either"),
@@ -53,10 +82,6 @@ function layoutProblems(layout: Record<string, unknown>): string[] {
     // Two columns, or one beside the amount, already say which way the money went.
     spending: split || columns.direction !== undefined ? oneOf(undefined) : oneOf("negative", "positive"),
     payments: (v) => v === undefined || texts(v),
-    status: oneOf("from public examples", "confirmed"),
-    sources: (v) => texts(v) && (v as string[]).every((s) => s.startsWith("https://")),
-    confirmedOn: (v) =>
-      layout.status === "confirmed" ? typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) : v === undefined,
   };
   const optional = (v: unknown) => v === undefined || inHeader(v);
   const columnChecks: Record<string, (v: unknown) => boolean> = {
@@ -69,10 +94,6 @@ function layoutProblems(layout: Record<string, unknown>): string[] {
     inflow: (v) => !split || inHeader(v),
     outflow: (v) => !split || inHeader(v),
   };
-  const report = (o: Record<string, unknown>, c: typeof checks, at: string) => [
-    ...Object.keys(o).filter((k) => !(k in c)).map((k) => `unknown field ${at}${k}`),
-    ...Object.entries(c).filter(([k, ok]) => !ok(o[k])).map(([k]) => `bad ${at}${k}`),
-  ];
   const { columns: _, ...rest } = layout;
   return [...report(rest, checks, "layout "), ...report(columns, columnChecks, "layout column ")];
 }
@@ -98,6 +119,9 @@ describe("problems", () => {
     [{ sources: [] }, ["bad layout sources"]],
     [{ status: "confirmed" }, ["bad layout confirmedOn"]],
     [{ status: "confirmed", confirmedOn: "2026-12-31" }, []],
+    [{ status: "confirmed", confirmedOn: "2026-02-30" }, ["bad layout confirmedOn"]],
+    [{ confirmedOn: "2026-12-31" }, ["bad layout confirmedOn"]],
+    [{ file: "pdf" }, expect.arrayContaining(["bad layout file"])],
     [{ colums: {} }, ["unknown field layout colums"]],
     [{ columns: { ...layout.columns, amount: "Preço" } }, ["bad layout column amount"]],
     [{ columns: { ...noAmount, inflow: "Valor", outflow: "Texto" }, spending: undefined }, []],
@@ -107,6 +131,31 @@ describe("problems", () => {
     [{ columns: { ...noAmount, inflow: "Valor" }, spending: undefined }, ["bad layout column outflow"]],
   ])("a layout with %o has %o", (change, expected) => {
     expect(problems({ ...good, layouts: [{ ...layout, ...change }] })).toEqual(expected);
+  });
+
+  const ofx = { id: "modelo-ofx-card", file: "ofx", kind: "credit_card", status: "from public examples", sources: ["https://example.com/a.ofx"] };
+
+  it.each([
+    [{}, []],
+    [{ sources: [] }, ["bad layout sources"]],
+    [{ sources: undefined }, ["bad layout sources"]],
+    [{ status: "confirmed" }, ["bad layout confirmedOn"]],
+    [{ status: "confirmed", confirmedOn: "2026-12-31" }, []],
+    // The OFX reader takes nothing from here.
+    [{ dateFormat: "dd/mm/yyyy" }, ["unknown field layout dateFormat"]],
+  ])("an OFX layout with %o has %o", (change, expected) => {
+    expect(problems({ ...good, layouts: [{ ...ofx, ...change }] })).toEqual(expected);
+  });
+
+  const missing = { file: "ofx", kind: "checking", sources: ["https://example.com/help"] };
+
+  it.each([
+    [{}, []],
+    [{ sources: [] }, ["bad notAvailable sources"]],
+    [{ kind: "savings" }, ["bad notAvailable kind"]],
+    [{ kind: "credit_card" }, ["notAvailable has a layout"]],
+  ])("a statement not available with %o has %o", (change, expected) => {
+    expect(problems({ ...good, layouts: [ofx], notAvailable: [{ ...missing, ...change }] })).toEqual(expected);
   });
 
   it.each([

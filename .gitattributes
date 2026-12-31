@@ -1,3 +1,6 @@
 # Statements are kept byte for byte: their encoding and line endings are what
 # the tests are about, and Windows checkouts would rewrite them.
 countries/**/samples/** -text
+
+# Generated, and compared as text by a test: Windows checkouts would change its line endings.
+docs/banks*.md text eol=lf

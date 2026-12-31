@@ -91,8 +91,18 @@ Sources: [B0RGESdaniel/dnheiro](https://github.com/B0RGESdaniel/dnheiro/tree/HEA
 [davilucas156/app-financeiro-2.0](https://github.com/davilucas156/app-financeiro-2.0/blob/HEAD/src/features/upload/ler-arquivo/amostras.ts),
 [gustavocomin/ConversorFaturas](https://github.com/gustavocomin/ConversorFaturas/tree/HEAD/Financeiro/Faturas).
 
+## Not available
+
+- Mercado Pago exports the account as [PDF, XLSX or CSV](https://www.mercadopago.com.br/blog/como-obter-extrato-mercado-pago),
+  not OFX (checked on 2026-12-31).
+
 ## Not found
 
 - No usable public sample for PicPay, PagBank, Neon, Safra, BTG (account) or Banrisul.
+- Only one source for a card statement in OFX from Banco do Brasil, C6, Inter and Itaú: anonymized files
+  in Bolsiq, with rewritten ids. Nothing else found shows C6 exporting it. For Banco do Brasil and Inter, other projects say the bank offers
+  [TXT](https://github.com/eliezermmurca/controle-financeiro#readme) and
+  [PDF](https://github.com/moonshinerd/trokim/blob/HEAD/docs/guia-de-uso.md) instead. Finoinc publishes
+  all four as "no sample yet", and still reads such a file.
 - Only one source each for the Sicredi account CSV and the BTG card CSV.
 - No card statement other than PDF for Bradesco, Santander and Caixa.

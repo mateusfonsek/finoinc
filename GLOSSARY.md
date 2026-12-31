@@ -29,7 +29,7 @@ The statement of a credit card for one billing cycle.
 _Avoid_: Invoice, fatura (in English text)
 
 **Layout**:
-The shape of one bank's statement for one kind of account: its columns, their meaning and their signs. A bank may have several, and may change them.
+The shape of one bank's statement for one kind of account: for a CSV, its columns, their meaning and their signs. A bank may have several, and may change them.
 _Avoid_: Format, mapping, template
 
 **Balance line**:
@@ -53,3 +53,15 @@ _Avoid_: Tested, supported
 **From public examples**:
 Said of a layout known only from independent public sources, not yet confirmed.
 _Avoid_: Unverified, experimental
+
+**Not available**:
+Said of a statement a source shows the bank does not export.
+_Avoid_: Unsupported, missing
+
+**No sample yet**:
+Said of a statement nobody has shown the bank exports, or doesn't.
+_Avoid_: Not available, unsupported
+
+**Due for another check**:
+Said of a layout confirmed more than six months ago.
+_Avoid_: Expired, outdated

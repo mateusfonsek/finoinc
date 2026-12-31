@@ -46,10 +46,43 @@ A bank that lists balances among its transactions also declares them:
   are left out of the import and listed as ignored. The whole description has to match, whatever the case, accents and spacing,
   so `Transferencia saldo poupanca` stays a transaction. In a CSV that describes a row in several
   columns, the first of them is enough. Leave it out when the bank has none.
-- `layouts` are the CSVs the bank exports. Leave it out when none is known.
+- `layouts` are the statements the bank exports, [OFX](#ofx-layouts) and [CSV](#csv-layouts).
+- `notAvailable` are the ones a source says it does **not** export. Leave out what nobody knows: the
+  published table shows it as "No sample yet", which is not the same.
+
+```json
+"notAvailable": [{ "file": "ofx", "kind": "checking", "sources": ["https://…"] }]
+```
 
 `src/lib/banks.ts` loads these files and `src/lib/banks.test.ts` checks them. Only `bank.json`
 goes into the app; samples don't.
+
+## The published table
+
+[Which banks work](../../../docs/banks.md), in [Portuguese](../../../docs/banks.pt-BR.md) too, is
+generated from these files. After changing one, run `pnpm banks:table` and commit both pages: a test
+fails when they are out of date. The same command lists the layouts confirmed more than six months
+ago, which are due for another check. Those are marked on the page as of the day it was generated, so
+time passing never fails the test.
+
+## OFX layouts
+
+An OFX is read the same way for every bank, so its entry only says how we know the bank exports it.
+One entry per kind of account, whatever the variations:
+
+```json
+{
+  "id": "nubank-ofx-card",
+  "file": "ofx",
+  "kind": "credit_card",
+  "status": "from public examples",
+  "sources": ["https://github.com/…"]
+}
+```
+
+The fields mean the same as in a CSV layout, below. Every entry needs a
+sample. A sample alone is not enough for an entry: one source that others contradict stays out, as
+C6's card OFX does.
 
 ## CSV layouts
 
@@ -183,7 +216,8 @@ with the code by construction cannot find a mistake.
 Drop the two files in and run:
 
 ```sh
-pnpm vitest run src/lib/statement/samples.test.ts src/lib/banks.test.ts
+pnpm banks:table
+pnpm vitest run src/lib/statement/samples.test.ts src/lib/banks.test.ts src/lib/bankTable.test.ts
 ```
 
-These tests walk every bank in every country, so there is no test code to write.
+The first command updates [the published table](#the-published-table). The tests walk every bank, so there is no test code to write.

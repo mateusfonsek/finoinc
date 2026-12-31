@@ -10,8 +10,9 @@ export type AccountTarget = { account: Account } | { create: NewAccount };
 /** What the user picked: an account that exists, or a name for a new one. */
 export type AccountChoice = { accountId: number } | { newName: string };
 
-/** Either where to import, or the picker has to ask, starting on `initial`. */
-export type AccountResolution = AccountTarget | { ask: { initial: number | null } };
+/** Either where to import, or what to ask: which account a CSV is for, with the
+ *  picker starting on `initial`, or whether an OFX is from one of `askSame`. */
+export type AccountResolution = AccountTarget | { ask: { initial: number | null } } | { askSame: Account[] };
 
 type Reads = {
   listAccounts: () => Promise<Account[]>;
@@ -20,13 +21,15 @@ type Reads = {
 
 type Writes = {
   createOrGetAccount: (input: NewAccount) => Promise<Account>;
+  fillAccountNumber: (accountId: number, number: string) => Promise<unknown>;
   fillAccountBank: (accountId: number, bank: string) => Promise<unknown>;
   setFormatAccount: (formatId: string, accountId: number) => Promise<void>;
 };
 
 /**
  * Finds where a statement goes, without writing anything. An OFX names its
- * account (`ACCTID`). A CSV does not: it goes to the only account of its bank
+ * account (`ACCTID`), but one made from a CSV has no number to be found by, so
+ * the user is asked whether it is one of those. A CSV names no account: it goes to the only account of its bank
  * and kind, or to a new one when there is none. Transactions in the wrong
  * account are worse than a question, so the user is asked when there are
  * several, when an account of that kind has no known bank (it may be this very
@@ -40,12 +43,14 @@ export async function resolveAccount(
   formatId: string | undefined,
   deps: Reads,
 ): Promise<AccountResolution> {
-  const { ofxAcctid, displayName, type } = parsed.account;
+  const { ofxAcctid, type } = parsed.account;
   const bank = knownBank(parsed);
   const accounts = await deps.listAccounts();
   if (ofxAcctid !== null || formatId === undefined) {
     const found = ofxAcctid !== null && accounts.find((a) => a.ofx_acctid === ofxAcctid);
-    return found ? { account: found } : { create: newAccount(displayName, parsed) };
+    if (found) return { account: found };
+    const same = ofxAcctid === null ? [] : maybeOf(parsed, accounts).filter((a) => a.ofx_acctid === null);
+    return same.length > 0 ? { askSame: same } : separateAccount(parsed);
   }
 
   const rememberedId = await deps.getFormatAccount(formatId);
@@ -53,11 +58,29 @@ export async function resolveAccount(
   const ask = { ask: { initial: remembered?.id ?? null } };
   if (bank === null) return remembered ? { account: remembered } : ask;
 
-  const candidates = accounts.filter((a) => a.kind === type && (a.bank === bank || a.bank === null));
+  const candidates = maybeOf(parsed, accounts);
   const [only] = candidates;
   if (candidates.length > 1 || only?.bank === null) return ask;
   if (remembered && remembered !== only) return ask;
   return only ? { account: only } : { create: newAccount(proposedName(bank, type, accounts), parsed) };
+}
+
+/** The accounts a statement may be from: of its kind and bank. One with no known
+ *  bank counts too: it may be this very one. */
+function maybeOf(parsed: ParsedStatement, accounts: Account[]): Account[] {
+  const bank = knownBank(parsed);
+  return accounts.filter((a) => a.kind === parsed.account.type && (a.bank === null || a.bank === bank));
+}
+
+/** An account of its own for an OFX, named after what the file says. Its number
+ *  is what keeps the question from coming back. */
+export function separateAccount(parsed: ParsedStatement): AccountTarget {
+  return { create: newAccount(parsed.account.displayName, parsed) };
+}
+
+/** Whether importing gives an existing account the number in the file. */
+export function recordsNumber(target: AccountTarget, parsed: ParsedStatement): boolean {
+  return "account" in target && target.account.ofx_acctid === null && parsed.account.ofxAcctid !== null;
 }
 
 /** The bank's key, or `null` when the statement doesn't tell. */
@@ -109,15 +132,17 @@ export function targetName(target: AccountTarget): string {
   return "account" in target ? target.account.name : target.create.name;
 }
 
-/** The account to import into, created now if it does not exist yet. */
+/** The account to import into, created or given its number now if needed. */
 export async function ensureAccount(
   target: AccountTarget,
   parsed: ParsedStatement,
-  deps: Pick<Writes, "createOrGetAccount">,
+  deps: Pick<Writes, "createOrGetAccount" | "fillAccountNumber">,
 ): Promise<Account> {
   if ("create" in target) return deps.createOrGetAccount(target.create);
   // Found by its number, and given the bank an older version did not know.
-  if (parsed.account.ofxAcctid !== null) {
+  const { ofxAcctid } = parsed.account;
+  if (ofxAcctid !== null) {
+    if (recordsNumber(target, parsed)) await deps.fillAccountNumber(target.account.id, ofxAcctid);
     return deps.createOrGetAccount(newAccount(parsed.account.displayName, parsed));
   }
   return target.account;

@@ -45,6 +45,18 @@ async fillAccountBank(accountId: number, bank: string) : Promise<Result<Account,
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Records the number an OFX gives an account that had none, because it was
+ * made from a CSV. A number is never replaced, nor given to a second account.
+ */
+async fillAccountNumber(accountId: number, acctid: string) : Promise<Result<Account, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fill_account_number", { accountId, acctid }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async listCategories() : Promise<Result<Category[], string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("list_categories") };
@@ -104,9 +116,9 @@ async listTransactions(filters: TransactionFilters | null) : Promise<Result<Tran
  * different amount or date (typical Nubank case: original purchase plus
  * refund) is stored as a distinct tx.
  */
-async insertTransactions(accountId: number, txs: NewTransaction[]) : Promise<Result<InsertResult, string>> {
+async insertTransactions(accountId: number, txs: NewTransaction[], fromCsv: boolean) : Promise<Result<InsertResult, string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("insert_transactions", { accountId, txs }) };
+    return { status: "ok", data: await TAURI_INVOKE("insert_transactions", { accountId, txs, fromCsv }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -546,9 +558,9 @@ async readFileBytes(path: string) : Promise<Result<number[], string>> {
 async takePendingOfx() : Promise<string[]> {
     return await TAURI_INVOKE("take_pending_ofx");
 },
-async probableDuplicateKeys(accountId: number, keys: TxKey[]) : Promise<Result<TxKey[], string>> {
+async probableDuplicateKeys(accountId: number, keys: TxKey[], fromCsv: boolean) : Promise<Result<TxKey[], string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("probable_duplicate_keys", { accountId, keys }) };
+    return { status: "ok", data: await TAURI_INVOKE("probable_duplicate_keys", { accountId, keys, fromCsv }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };

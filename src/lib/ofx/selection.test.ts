@@ -35,6 +35,15 @@ describe("planImport", () => {
     expect([...plan.probable]).toEqual(["O"]);
   });
 
+  // The purchase came in with a CSV. Pairing it with its refund would leave the
+  // refund out, and the month off by its amount.
+  it("selects_a_refund_whose_purchase_is_a_probable_duplicate", () => {
+    const plan = planImport([purchase, refund, other], new Set(), PHASES, new Set(["P|2026-03-09|-50.00"]));
+    expect([...plan.selected].sort()).toEqual(["O", "R"]);
+    expect([...plan.probable]).toEqual(["P"]);
+    expect(plan.reversals.size).toBe(0);
+  });
+
   it("exact_duplicate_not_reported_as_probable", () => {
     const key = "O|2026-03-13|-9.90";
     const plan = planImport([other], new Set([key]), PHASES, new Set([key]));

@@ -80,6 +80,10 @@ const MIGRATIONS: &[(&str, &str)] = &[
         "0020_csv_formats",
         include_str!("../../migrations/0020_csv_formats.sql"),
     ),
+    (
+        "0021_transaction_from_csv",
+        include_str!("../../migrations/0021_transaction_from_csv.sql"),
+    ),
 ];
 
 /// Applies pending migrations. Returns `true` when this call created a **brand
@@ -250,6 +254,33 @@ mod tests {
         }
     }
 
+    /// 0021 has to tell which earlier rows came from a CSV. An account with a
+    /// number may have had both, so only ids made from the content count there.
+    #[test]
+    fn earlier_csv_rows_are_marked() {
+        let conn = Connection::open_in_memory().unwrap();
+        apply_through(&conn, "0020_csv_formats");
+        conn.execute_batch(
+            "INSERT INTO accounts (id, name, ofx_acctid) VALUES (1, 'From CSV', NULL), (2, 'From OFX', '9');
+             INSERT INTO transactions (account_id, date, amount, description, ofx_fitid) VALUES
+               (1, '2026-01-01', '-1.00', 'mapped id', 'A17'),
+               (2, '2026-01-01', '-2.00', 'bank id', 'B1'),
+               (2, '2026-01-01', '-3.00', 'content id', 'csv:00#1');",
+        )
+        .unwrap();
+
+        apply(&conn).unwrap();
+
+        let marked: Vec<String> = conn
+            .prepare("SELECT description FROM transactions WHERE from_csv ORDER BY id")
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap();
+        assert_eq!(marked, ["mapped id", "content id"]);
+    }
+
     #[test]
     fn applies_init_migration() {
         let conn = Connection::open_in_memory().unwrap();
@@ -311,6 +342,7 @@ mod tests {
                 "0018_bill_settlements".to_string(),
                 "0019_categorized_by_rule".to_string(),
                 "0020_csv_formats".to_string(),
+                "0021_transaction_from_csv".to_string(),
             ]
         );
     }

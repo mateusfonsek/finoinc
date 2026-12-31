@@ -13,7 +13,7 @@
     /** Composite `fitid|date|amount` keys already present in the DB. */
     duplicateKeys: Set<string>;
     reversalMap?: Map<string, ReversalInfo>;
-    /** FITIDs that probably repeat a row stored under another id (CSV only). */
+    /** FITIDs that probably repeat a row stored under another id. */
     probable?: Set<string>;
     selected: Set<string>;
     ontoggle: (fitid: string) => void;

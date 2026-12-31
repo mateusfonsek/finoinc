@@ -126,6 +126,9 @@ mapping is saved and the next CSV in that layout goes straight to the review. A 
 say which account it belongs to: Finoinc uses your only account of that bank and kind, or creates
 one when you import, and asks when it can't be sure. You can change the account before importing.
 
+An OFX names its account by number. If you already have one of that bank and kind made from a
+CSV, which has no number, Finoinc asks whether it is the same, so the two don't become two accounts.
+
 Re-importing an overlapping statement is safe and expected: every row you already have is
 flagged **duplicate** and left unchecked, so only genuinely new transactions are selected.
 Charges and their refunds are paired up and shown together.

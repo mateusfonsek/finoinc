@@ -125,6 +125,9 @@ mapeamento fica salvo e o próximo CSV com esse layout vai direto para a revisã
 não diz de qual conta ele é, o Finoinc usa a sua única conta daquele banco e tipo, ou cria uma
 quando você importa, e pergunta se houver dúvida. Dá para trocar a conta antes de importar.
 
+Já o OFX diz o número da conta. Se você tiver uma daquele banco e tipo criada por um CSV, que não
+tem número, o Finoinc pergunta se é a mesma, para as duas não virarem duas contas.
+
 Reimportar um extrato que se sobrepõe é seguro e esperado: toda linha que você já tem é
 marcada como **duplicada** e fica desmarcada, então só o que é realmente novo vem
 selecionado. Cobrança e estorno são pareados e mostrados juntos.

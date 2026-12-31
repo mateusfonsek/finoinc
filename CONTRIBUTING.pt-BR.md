@@ -111,9 +111,7 @@ Um layout passa a `confirmed` quando o relatório de um arquivo baixado do banco
 
 Quem cuida da issue então muda, naquele layout do `bank.json` do banco, `status` para `confirmed` e
 `confirmedOn` para o dia do relatório, e acrescenta o link da issue em `sources`. Um relatório
-confirma um layout: a conta não diz nada sobre o cartão, nem o CSV sobre o OFX. O `bank.json` ainda não tem
-lugar para um OFX, então uma issue com um deles fica aberta até a
-[#54](https://github.com/MateusFonseK/finoinc/issues/54) criar esse lugar.
+confirma um layout: a conta não diz nada sobre o cartão, nem o CSV sobre o OFX.
 
 Um relatório que não bate é igualmente útil: ele diz quais colunas mudaram. A correção é um layout
 novo e uma amostra inventada, como explica o [guia dos bancos](countries/BR/banks/README.md), e a

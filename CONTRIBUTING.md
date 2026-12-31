@@ -111,9 +111,7 @@ A layout becomes `confirmed` when a report from a file downloaded from the bank 
 
 Whoever handles the issue then sets, in that layout in the bank's `bank.json`, `status` to
 `confirmed` and `confirmedOn` to the day of the report, and adds the issue's link to `sources`. One
-report confirms one layout: the account says nothing about the card, nor the CSV about the OFX. `bank.json` has
-no place for an OFX yet, so an issue with one stays open until
-[#54](https://github.com/MateusFonseK/finoinc/issues/54) adds it.
+report confirms one layout: the account says nothing about the card, nor the CSV about the OFX.
 
 A report that does not match is as useful: it says which columns changed. The fix is a new layout and
 a made-up sample, as the [banks guide](countries/BR/banks/README.md) explains, and it is confirmed

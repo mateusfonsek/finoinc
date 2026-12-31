@@ -1,4 +1,4 @@
-import { bankName } from "$lib/banks";
+import { bankName, bankWithKey } from "$lib/banks";
 import { type Layout, LAYOUTS, normalizeName, signatureOf } from "$lib/csv/layouts";
 import { CsvEmptyError, csvEncoding } from "$lib/csv/read";
 import { ofxEncoding } from "$lib/ofx/normalize";
@@ -47,12 +47,16 @@ export type StatementFacts = {
  *  the lines above them are not that bank's, or a name repeats. */
 type SameNames = "lines above" | "repeated" | null;
 
+/** What a report says of a layout, all of it from `bank.json`. */
+export type LayoutEvidence = Pick<Layout, "id" | "status" | "confirmedOn">;
+
 export type AccountFacts = {
   /** The bank's name in `bank.json`. */
   bank: string | null;
   /** What the file has for a bank code when the bank is not recognized. */
   bankCode: "unknown" | "missing" | null;
   kind: ParsedAccount["type"];
+  layout: LayoutEvidence | null;
   read: number;
   incoming: number;
   outgoing: number;
@@ -79,7 +83,7 @@ export async function statementFacts(loaded: LoadResult | LoadFailure): Promise<
     if (error instanceof CsvEmptyError) return { ...facts, result: "no rows" };
     if (!(error instanceof NoReadableTransactionsError)) return facts;
     facts.result = "unreadable transactions";
-    facts.accounts = error.statements.map(accountFacts);
+    facts.accounts = error.statements.map((s) => accountFacts(s, null));
   }
   const bytes = new Uint8Array(await loaded.file.arrayBuffer());
   facts.encoding = file === "ofx" ? ofxEncoding(bytes) : csvEncoding(bytes);
@@ -90,7 +94,7 @@ export async function statementFacts(loaded: LoadResult | LoadFailure): Promise<
   // The layout's own names: the file's may say more in parentheses.
   facts.columns = facts.layout?.header ?? null;
   if (loaded.kind === "parsed") {
-    return { ...facts, result: "read", accounts: statementsOf(loaded).map(accountFacts) };
+    return { ...facts, result: "read", accounts: statementsOf(loaded).map((s) => accountFacts(s, facts.layout)) };
   }
   facts.rows = loaded.table.rows.length;
   if (facts.layout) return { ...facts, result: "unreadable layout", unreadable: loaded.failed ?? null };
@@ -109,7 +113,14 @@ export function statementsOf(loaded: LoadResult | LoadFailure): ParsedStatement[
   return loaded.kind === "parsed" ? [loaded.parsed, ...(loaded.more ?? [])] : [];
 }
 
-function accountFacts({ account, transactions, skipped }: ParsedStatement): AccountFacts {
+/** The bank's OFX entry for this kind of account. It says how we know the file,
+ *  not how to read it. */
+function ofxLayout(bank: string, kind: ParsedAccount["type"]): LayoutEvidence | null {
+  const layouts: (LayoutEvidence & { file: string; kind: string })[] = bankWithKey(bank)?.layouts ?? [];
+  return layouts.find((l) => l.file === "ofx" && l.kind === kind) ?? null;
+}
+
+function accountFacts({ account, transactions, skipped }: ParsedStatement, csvLayout: Layout | null): AccountFacts {
   const bank = bankName(account.bank);
   const outgoing = transactions.filter((t) => Number(t.amount) < 0).length;
   const ignored = { date: 0, amount: 0, balance: 0, future: 0 };
@@ -118,6 +129,7 @@ function accountFacts({ account, transactions, skipped }: ParsedStatement): Acco
     bank,
     bankCode: bank ? null : account.ofxBankid?.trim() ? "unknown" : "missing",
     kind: account.type,
+    layout: csvLayout ?? ofxLayout(account.bank, account.type),
     read: transactions.length,
     incoming: transactions.length - outgoing,
     outgoing,
@@ -169,7 +181,7 @@ export function renderReport(facts: StatementFacts, version: string): string {
     const code = a.bankCode === "missing" ? "the file has no bank code" : "the file has a bank code, and no known bank uses it";
     out.push(`Bank: ${a.bank ?? `not recognized (${code})`}`);
     out.push(`Account${accounts.length > 1 ? ` ${i + 1} of ${accounts.length}` : ""}: ${kindText(a.kind)}`);
-    if (layout) out.push(`Layout: ${layoutText(layout)}`);
+    if (a.layout) out.push(`Layout: ${layoutText(a.layout)}`);
     out.push(`Read: ${a.read} (incoming ${a.incoming}, outgoing ${a.outgoing})`);
     out.push(`Ignored: ${ignoredText(a.ignored)}`);
   });
@@ -184,7 +196,7 @@ function joinNames(columns: (string | null)[]): string {
   return columns.map((c) => c ?? "(not shown)").join(" | ");
 }
 
-function layoutText({ id, status, confirmedOn }: Layout): string {
+function layoutText({ id, status, confirmedOn }: LayoutEvidence): string {
   return `${id}, ${status}${confirmedOn ? ` on ${confirmedOn}` : ""}`;
 }
 
@@ -207,7 +219,8 @@ function resultText(facts: StatementFacts): string {
       const unread = facts.accounts.reduce((sum, a) => sum + a.ignored.date + a.ignored.amount, 0);
       const empty = facts.accounts.every((a) => a.read === 0);
       const but = empty ? ", but it has no transactions" : unread > 0 ? `, but ${unread} line${unread > 1 ? "s" : ""} could not be read` : "";
-      if (facts.layout) return `matches the known layout ${facts.layout.id}${but}`;
+      const known = [...new Set(facts.accounts.map((a) => a.layout?.id))];
+      if (!known.includes(undefined)) return `matches the known layout ${known.join(" and ")}${but}`;
       return facts.accounts.every((a) => a.bank)
         ? `read, from a bank Finoinc knows${but}`
         : `read, but Finoinc does not know the bank${but}`;

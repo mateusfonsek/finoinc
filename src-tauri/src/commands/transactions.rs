@@ -97,9 +97,29 @@ pub fn insert_transactions(
     db: State<'_, Db>,
     account_id: i64,
     txs: Vec<NewTransaction>,
+    from_csv: bool,
 ) -> AppResult<InsertResult> {
     let mut conn = db.conn.lock().expect("db mutex poisoned");
 
+    let (inserted, skipped) = insert_batch(&mut conn, account_id, &txs, from_csv)?;
+
+    let auto_categorized =
+        crate::commands::rules::apply_rules_internal(&mut conn, Some(account_id))?;
+
+    Ok(InsertResult {
+        inserted,
+        skipped_duplicates: skipped,
+        auto_categorized,
+    })
+}
+
+/// Stores what is new, all or nothing, and counts `(inserted, skipped)`.
+fn insert_batch(
+    conn: &mut Connection,
+    account_id: i64,
+    txs: &[NewTransaction],
+    from_csv: bool,
+) -> AppResult<(u32, u32)> {
     for (idx, tx) in txs.iter().enumerate() {
         tx.parse_amount().map_err(|e| {
             AppError::Invalid(format!("tx[{idx}]: invalid amount '{}': {e}", tx.amount))
@@ -112,16 +132,17 @@ pub fn insert_transactions(
     {
         let mut stmt = tx_conn.prepare(
             "INSERT OR IGNORE INTO transactions
-                (account_id, date, amount, description, ofx_fitid)
-             VALUES (?1, ?2, ?3, ?4, ?5)",
+                (account_id, date, amount, description, ofx_fitid, from_csv)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
         )?;
-        for tx in &txs {
+        for tx in txs {
             let changes = stmt.execute(params![
                 account_id,
                 tx.date,
                 tx.amount,
                 tx.description,
                 tx.ofx_fitid,
+                from_csv,
             ])?;
             if changes == 1 {
                 inserted += 1;
@@ -131,15 +152,7 @@ pub fn insert_transactions(
         }
     }
     tx_conn.commit()?;
-
-    let auto_categorized =
-        crate::commands::rules::apply_rules_internal(&mut conn, Some(account_id))?;
-
-    Ok(InsertResult {
-        inserted,
-        skipped_duplicates: skipped,
-        auto_categorized,
-    })
+    Ok((inserted, skipped))
 }
 
 /// The month's largest expenses (or all-time when `month` is None).
@@ -235,49 +248,48 @@ pub fn check_existing_tx_keys(
 
 /// Keys that probably repeat a transaction already stored under a different id:
 /// the same account imported by OFX and by CSV, in either order, where the ids
-/// rarely match. Two things don't count:
+/// rarely match. `from_csv` says what `keys` were read from. Two things don't
+/// count:
 ///
 /// - A row stored by this same batch (its fitid is among `keys`). That is an
 ///   exact duplicate, and two different coffees of the same price on the same
-///   day must not shadow each other.
-/// - Two ids given by the bank. They are two transactions, however alike.
+///   day must not shadow each other. A row stored under the key's own id counts
+///   when only the amount's text differs (`-50`, `-50.00`): the exact check
+///   misses it.
+/// - Two OFX rows. The bank tells them apart, however alike.
 pub fn probable_duplicates(
     conn: &Connection,
     account_id: i64,
     keys: &[TxKey],
+    from_csv: bool,
 ) -> AppResult<Vec<TxKey>> {
     let batch: std::collections::HashSet<&str> =
         keys.iter().map(|k| k.ofx_fitid.as_str()).collect();
     let mut stmt = conn.prepare(
         // Amounts are compared in cents: an OFX keeps the bank's `-50`, a CSV
         // row arrives as `-50.00`.
-        "SELECT ofx_fitid FROM transactions
+        "SELECT ofx_fitid, amount FROM transactions
          WHERE account_id = ?1 AND date = ?2
            AND CAST(ROUND(CAST(amount AS REAL) * 100) AS INTEGER)
-             = CAST(ROUND(CAST(?3 AS REAL) * 100) AS INTEGER)",
+             = CAST(ROUND(CAST(?3 AS REAL) * 100) AS INTEGER)
+           AND (?4 OR from_csv OR ofx_fitid IS NULL)",
     )?;
     let mut out = Vec::new();
     for k in keys {
-        let fitids = stmt
-            .query_map(params![account_id, k.date, k.amount], |r| {
-                r.get::<_, Option<String>>(0)
+        let stored = stmt
+            .query_map(params![account_id, k.date, k.amount, from_csv], |r| {
+                Ok((r.get::<_, Option<String>>(0)?, r.get::<_, String>(1)?))
             })?
             .collect::<Result<Vec<_>, _>>()?;
-        if fitids.iter().any(|f| {
-            f.as_deref()
-                .is_none_or(|f| !batch.contains(f) && (is_synthetic(&k.ofx_fitid) || is_synthetic(f)))
-        })
-        {
+        if stored.iter().any(|(fitid, amount)| match fitid.as_deref() {
+            None => true,
+            Some(f) if f == k.ofx_fitid => *amount != k.amount,
+            Some(f) => !batch.contains(f),
+        }) {
             out.push(k.clone());
         }
     }
     Ok(out)
-}
-
-/// Whether an id was made from the row's content (`src/lib/csv/fitid.ts`)
-/// because the file, CSV or OFX, had none, rather than given by the bank.
-fn is_synthetic(fitid: &str) -> bool {
-    fitid.starts_with("csv:")
 }
 
 #[tauri::command]
@@ -286,9 +298,10 @@ pub fn probable_duplicate_keys(
     db: State<'_, Db>,
     account_id: i64,
     keys: Vec<TxKey>,
+    from_csv: bool,
 ) -> AppResult<Vec<TxKey>> {
     let conn = db.conn.lock().expect("db mutex poisoned");
-    probable_duplicates(&conn, account_id, &keys)
+    probable_duplicates(&conn, account_id, &keys, from_csv)
 }
 
 pub fn set_category(
@@ -398,6 +411,7 @@ mod tests {
                 key("csv:2#1", "2026-10-02", "-20.00"),
                 key("csv:3#1", "2026-10-03", "-30.00"),
             ],
+            true,
         )
         .unwrap();
         let ids: Vec<_> = found.iter().map(|k| k.ofx_fitid.as_str()).collect();
@@ -412,48 +426,68 @@ mod tests {
         let acc = insert_account(&conn, "a", Some("A"));
         insert_tx(&conn, acc, Some("OFX-1"), "2026-10-01", "-50");
         let found =
-            super::probable_duplicates(&conn, acc, &[key("csv:1#1", "2026-10-01", "-50.00")])
+            super::probable_duplicates(&conn, acc, &[key("csv:1#1", "2026-10-01", "-50.00")], true)
                 .unwrap();
         assert_eq!(found.len(), 1);
     }
 
-    /// An OFX after a CSV of the same account: the bank's id can never match
-    /// the one made from the CSV row.
+    fn row(fitid: &str, date: &str, amount: &str) -> NewTransaction {
+        NewTransaction {
+            date: date.into(),
+            amount: amount.into(),
+            description: "X".into(),
+            ofx_fitid: Some(fitid.into()),
+        }
+    }
+
+    fn probable_ids(
+        conn: &Connection,
+        account_id: i64,
+        rows: &[(&str, &str, &str)],
+        from_csv: bool,
+    ) -> Vec<String> {
+        let keys: Vec<_> = rows.iter().map(|(f, d, a)| key(f, d, a)).collect();
+        let found = super::probable_duplicates(conn, account_id, &keys, from_csv).unwrap();
+        found.into_iter().map(|k| k.ofx_fitid).collect()
+    }
+
+    /// Whether the CSV had ids of its own (`A17`) or not.
     #[test]
     fn a_row_from_a_csv_is_probable_for_an_ofx() {
-        let conn = fresh_conn();
+        let mut conn = fresh_conn();
         let acc = insert_account(&conn, "a", Some("A"));
-        insert_tx(&conn, acc, Some("csv:1#1"), "2026-10-01", "-50.00");
-        insert_tx(&conn, acc, None, "2026-10-02", "-20.00");
-        let found = super::probable_duplicates(
-            &conn,
-            acc,
-            &[
-                key("OFX-1", "2026-10-01", "-50"),
-                key("OFX-2", "2026-10-02", "-20.00"),
-                key("OFX-3", "2026-10-03", "-50.00"),
-            ],
-        )
-        .unwrap();
-        let ids: Vec<_> = found.iter().map(|k| k.ofx_fitid.as_str()).collect();
-        assert_eq!(ids, ["OFX-1", "OFX-2"]);
+        let stored = [row("csv:1#1", "2026-10-01", "-50.00"), row("A17", "2026-10-02", "-20.00")];
+        super::insert_batch(&mut conn, acc, &stored, true).unwrap();
+        let ofx = [
+            ("OFX-1", "2026-10-01", "-50"),
+            ("OFX-2", "2026-10-02", "-20.00"),
+            ("OFX-3", "2026-10-03", "-50.00"),
+        ];
+        assert_eq!(probable_ids(&conn, acc, &ofx, false), ["OFX-1", "OFX-2"]);
     }
 
     /// Two purchases of the same price on a card's closing day, one on each
-    /// bill. The bank gave them different ids, so they are two.
+    /// bill, whether or not the bank wrote ids. Nothing came from a CSV.
     #[test]
-    fn two_ids_from_the_bank_are_never_probable() {
-        let conn = fresh_conn();
+    fn an_account_that_only_had_ofx_has_no_probable_duplicates() {
+        let mut conn = fresh_conn();
         let acc = insert_account(&conn, "a", Some("A"));
-        insert_tx(&conn, acc, Some("OFX-1"), "2026-10-01", "-5.00");
-        insert_tx(&conn, acc, Some("OFX-2#2026-10-01"), "2026-10-01", "-5.00");
-        let found = super::probable_duplicates(
-            &conn,
-            acc,
-            &[key("OFX-2", "2026-10-01", "-5.00"), key("OFX-3", "2026-10-01", "-5.00")],
-        )
-        .unwrap();
-        assert!(found.is_empty());
+        let may = [row("OFX-1", "2026-10-01", "-5.00"), row("csv:cafe#1", "2026-10-02", "-6.50")];
+        super::insert_batch(&mut conn, acc, &may, false).unwrap();
+        let june = [("OFX-2", "2026-10-01", "-5.00"), ("csv:padaria#1", "2026-10-02", "-6.50")];
+        assert!(probable_ids(&conn, acc, &june, false).is_empty());
+        // The same rows in a CSV are compared with everything, as always.
+        assert_eq!(probable_ids(&conn, acc, &june, true).len(), 2);
+    }
+
+    /// Same id in both files, but the exact check compares the amount's text.
+    #[test]
+    fn the_same_id_with_the_amount_written_differently_is_probable() {
+        let mut conn = fresh_conn();
+        let acc = insert_account(&conn, "a", Some("A"));
+        super::insert_batch(&mut conn, acc, &[row("U1", "2026-10-01", "-50.00")], true).unwrap();
+        assert_eq!(probable_ids(&conn, acc, &[("U1", "2026-10-01", "-50")], false), ["U1"]);
+        assert!(probable_ids(&conn, acc, &[("U1", "2026-10-01", "-50.00")], false).is_empty());
     }
 
     #[test]
@@ -462,7 +496,7 @@ mod tests {
         let acc = insert_account(&conn, "a", Some("A"));
         insert_tx(&conn, acc, Some("csv:1#1"), "2026-10-01", "-10.00");
         let found =
-            super::probable_duplicates(&conn, acc, &[key("csv:1#1", "2026-10-01", "-10.00")])
+            super::probable_duplicates(&conn, acc, &[key("csv:1#1", "2026-10-01", "-10.00")], true)
                 .unwrap();
         assert!(found.is_empty());
     }
@@ -482,6 +516,7 @@ mod tests {
                 key("csv:cafe-a#1", "2026-10-01", "-5.00"),
                 key("csv:cafe-b#1", "2026-10-01", "-5.00"),
             ],
+            true,
         )
         .unwrap();
         assert!(found.is_empty());
@@ -493,7 +528,7 @@ mod tests {
         let a = insert_account(&conn, "a", Some("A"));
         let b = insert_account(&conn, "b", Some("B"));
         insert_tx(&conn, b, Some("OFX-1"), "2026-10-01", "-10.00");
-        let found = super::probable_duplicates(&conn, a, &[key("csv:1#1", "2026-10-01", "-10.00")])
+        let found = super::probable_duplicates(&conn, a, &[key("csv:1#1", "2026-10-01", "-10.00")], true)
             .unwrap();
         assert!(found.is_empty());
     }
@@ -503,36 +538,7 @@ mod tests {
         account_id: i64,
         txs: &[NewTransaction],
     ) -> (u32, u32) {
-        let tx_conn = conn.transaction().unwrap();
-        let mut inserted = 0u32;
-        let mut skipped = 0u32;
-        {
-            let mut stmt = tx_conn
-                .prepare(
-                    "INSERT OR IGNORE INTO transactions
-                        (account_id, date, amount, description, ofx_fitid)
-                     VALUES (?1, ?2, ?3, ?4, ?5)",
-                )
-                .unwrap();
-            for tx in txs {
-                let changes = stmt
-                    .execute(params![
-                        account_id,
-                        tx.date,
-                        tx.amount,
-                        tx.description,
-                        tx.ofx_fitid
-                    ])
-                    .unwrap();
-                if changes == 1 {
-                    inserted += 1;
-                } else {
-                    skipped += 1;
-                }
-            }
-        }
-        tx_conn.commit().unwrap();
-        (inserted, skipped)
+        super::insert_batch(conn, account_id, txs, false).unwrap()
     }
 
     fn mk(fitid: &str, amount: &str) -> NewTransaction {

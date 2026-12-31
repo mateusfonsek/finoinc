@@ -8,7 +8,7 @@ import {
   defaultPick,
   ensureAccount,
   isTaken,
-  joins,
+  recordsNumber,
   NEW_ACCOUNT,
   rememberAccount,
   resolveAccount,
@@ -280,7 +280,7 @@ describe("importing into the account", () => {
       const db = store([acc(1, { name: "My Inter" })]);
       expect(await resolveAccount(parsed, undefined, db)).toHaveProperty("askSame");
       const target = chosenTarget({ accountId: 1 }, await db.listAccounts(), parsed) as AccountTarget;
-      expect(joins(target, parsed)).toBe(true);
+      expect(recordsNumber(target, parsed)).toBe(true);
       expect(db.accounts[0].ofx_acctid).toBe(null);
 
       const account = await ensureAccount(target, parsed, db);
@@ -288,13 +288,13 @@ describe("importing into the account", () => {
       expect(db.accounts).toHaveLength(1);
       const next = (await resolveAccount(parsed, undefined, db)) as AccountTarget;
       expect(next).toHaveProperty("account.id", 1);
-      expect(joins(next, parsed)).toBe(false);
+      expect(recordsNumber(next, parsed)).toBe(false);
     });
 
     it("no_creates_an_account_on_import_and_does_not_ask_again", async () => {
       const db = store([acc(1, { bank: "inter" })]);
       const target = separateAccount(parsed);
-      expect(joins(target, parsed)).toBe(false);
+      expect(recordsNumber(target, parsed)).toBe(false);
       // Cancelled here: nothing was written, so the answer is not kept.
       expect(await resolveAccount(parsed, undefined, db)).toHaveProperty("askSame");
 

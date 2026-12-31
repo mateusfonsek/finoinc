@@ -4,7 +4,7 @@
   import Icon from "$lib/components/ui/Icon.svelte";
   import { locale } from "$lib/i18n/locale.svelte";
   import type { Account } from "$lib/bindings";
-  import type { AccountTarget } from "$lib/import/account";
+  import { type AccountTarget, NEW_ACCOUNT } from "$lib/import/account";
   import type { ParsedAccount } from "$lib/statement/types";
 
   const t = locale.t;
@@ -13,7 +13,7 @@
     /** The accounts it may be. None of them has a number. */
     accounts: Account[];
     /** The account the file names. */
-    statement: ParsedAccount;
+    named: ParsedAccount;
     /** The answer being changed; `null` the first time. */
     initial: AccountTarget | null;
     busy?: boolean;
@@ -22,13 +22,12 @@
     oncancel?: () => void;
   };
 
-  let { accounts, statement, initial, busy = false, onconfirm, oncancel }: Props = $props();
+  let { accounts, named, initial, busy = false, onconfirm, oncancel }: Props = $props();
 
-  const NONE = -1;
   // Nothing to start with: joining two accounts can't be undone, and neither
   // answer is safe to suggest.
   // svelte-ignore state_referenced_locally — the prop seeds the first pick only.
-  let picked = $state<number | null>(initial && ("account" in initial ? initial.account.id : NONE));
+  let picked = $state<number | null>(initial && ("account" in initial ? initial.account.id : NEW_ACCOUNT));
 
   function confirm() {
     if (picked === null || busy) return;
@@ -42,10 +41,10 @@
            transition-colors duration-[var(--dur)] {picked === value ? 'bg-accent-soft' : 'hover:bg-surface-2'}"
   >
     <input type="radio" name="same-account" {value} bind:group={picked} class="accent-[var(--color-accent)]" />
-    {#if value === NONE}
+    {#if value === NEW_ACCOUNT}
       <Icon name="plus" size={14} />
     {:else}
-      <Icon name={statement.type === "credit_card" ? "creditCard" : "landmark"} size={14} />
+      <Icon name={named.type === "credit_card" ? "creditCard" : "landmark"} size={14} />
     {/if}
     <span class="text-callout text-fg min-w-0 break-words">{label}</span>
     {#if note}
@@ -58,7 +57,7 @@
   <div class="flex flex-col gap-0.5">
     <h3 class="text-title3 font-semibold text-fg">{t("import.same_title")}</h3>
     <p class="text-sub text-fg-muted leading-relaxed break-words">
-      {t("import.same_hint", { number: statement.ofxAcctid ?? "" })}
+      {t("import.same_hint", { number: named.ofxAcctid ?? "" })}
     </p>
   </div>
 
@@ -70,7 +69,7 @@
         (a.bank && bankName(a.bank)) || t("import.bank_unknown"),
       )}
     {/each}
-    {@render option(NONE, t("import.same_no", { account: statement.displayName }), null)}
+    {@render option(NEW_ACCOUNT, t("import.same_no", { account: named.displayName }), null)}
   </div>
 
   <div class="flex justify-end gap-2">

@@ -29,8 +29,9 @@ export async function topExpenses(
 export async function insertTransactions(
   accountId: number,
   txs: NewTransaction[],
+  fromCsv: boolean,
 ): Promise<InsertResult> {
-  return unwrap(await commands.insertTransactions(accountId, txs));
+  return unwrap(await commands.insertTransactions(accountId, txs, fromCsv));
 }
 
 /** Composite key for duplicate detection. The pipe is safe because FITID is a
@@ -48,13 +49,14 @@ export async function checkExistingTxKeys(
 }
 
 /** Keys that probably repeat a row stored under another id (an account
- *  imported by OFX and by CSV, in either order). Same key format as
- *  `checkExistingTxKeys`. */
+ *  imported by OFX and by CSV, in either order). `fromCsv` says which one `keys`
+ *  came from. Same key format as `checkExistingTxKeys`. */
 export async function probableDuplicateKeys(
   accountId: number,
   keys: TxKey[],
+  fromCsv: boolean,
 ): Promise<Set<string>> {
-  const found = unwrap(await commands.probableDuplicateKeys(accountId, keys));
+  const found = unwrap(await commands.probableDuplicateKeys(accountId, keys, fromCsv));
   return new Set(found.map(txKeyString));
 }
 

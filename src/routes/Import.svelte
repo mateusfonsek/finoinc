@@ -37,9 +37,9 @@
     type AccountTarget,
     chosenTarget,
     ensureAccount,
-    joins,
     knownBank,
     NEW_ACCOUNT,
+    recordsNumber,
     rememberAccount,
     resolveAccount,
     separateAccount,
@@ -92,9 +92,14 @@
   let mapping = $state<{ file: File; table: CsvTable; seed?: CsvFormat } | null>(null);
   /** The account is not settled: nothing can be imported yet. */
   let asking = $derived(askSame || askAccount !== null);
-  /** Importing records the file's number on an account that has none. Worth
-   *  doing even when every row is there already: until then, it asks again. */
-  let joining = $derived(!!pending && !!target && joins(target, pending.parsed));
+  /** Only an account that was in doubt: any other OFX names its own. */
+  let canChangeAccount = $derived(!asking && (!!pending?.formatId || maybeSame.length > 0));
+  /** What importing no row at all is still worth doing for: keeping the answer
+   *  about an OFX. Until it is saved, every file of that account asks again. */
+  let keepAnswer = $derived.by(() => {
+    if (!pending || !target || maybeSame.length === 0) return null;
+    return recordsNumber(target, pending.parsed) ? t("import.same_save_number") : t("import.same_create_only");
+  });
   let busy = $state(false);
   let busyMsg = $state("");
   let error = $state<string | null>(null);
@@ -192,7 +197,7 @@
       .filter((t): t is typeof t & { fitid: string } => !!t.fitid)
       .map((t) => ({ ofx_fitid: t.fitid, date: t.date, amount: t.amount }));
     const existing = id === null ? new Set<string>() : await checkExistingTxKeys(id, candidates);
-    const probableKeys = id === null ? new Set<string>() : await probableDuplicateKeys(id, candidates);
+    const probableKeys = id === null ? new Set<string>() : await probableDuplicateKeys(id, candidates, !!pending?.formatId);
     // Only now, all at once: were a check to fail, an account whose duplicates
     // are unknown could be imported into.
     target = chosen;
@@ -351,7 +356,7 @@
       target = { account };
       // And it is settled: the answer can't be changed after a failed insert.
       maybeSame = [];
-      importResult = await insertTransactions(account.id, toInsert);
+      importResult = await insertTransactions(account.id, toInsert, !!formatId);
       fileImported = true;
       if (formatId) {
         // The rows are in: failing to remember only means asking again.
@@ -790,7 +795,7 @@
         {#if askSame}
           <SameAccount
             accounts={maybeSame}
-            statement={p.account}
+            named={p.account}
             initial={target}
             {busy}
             onconfirm={answerSame}
@@ -805,7 +810,7 @@
           </span>
           <div class="flex flex-col min-w-0">
             <span class="text-callout font-medium text-fg truncate">
-              {(pending.formatId || maybeSame.length > 0) && target ? targetName(target) : p.account.displayName}
+              {target ? targetName(target) : p.account.displayName}
             </span>
             <span class="text-cap text-fg-subtle truncate">
               {bankName(p.account.bank) ?? t("import.bank_unknown")}
@@ -819,7 +824,7 @@
               </span>
             </span>
           </div>
-          {#if (pending.formatId || maybeSame.length > 0) && target && !asking}
+          {#if target && canChangeAccount}
             {#if "create" in target}
               <span class="text-cap2 font-semibold text-fg-muted px-1.5 py-px rounded-full bg-surface-2 border border-border whitespace-nowrap">
                 {t("import.account_new_tag")}
@@ -919,14 +924,14 @@
       {#if moreAccounts.length > 0 || fileImported}
         <Button variant="outline" onclick={nextAccount} disabled={busy}>{t("import.skip_account")}</Button>
       {/if}
-      <Button onclick={confirmImport} disabled={busy || (selected.size === 0 && !joining) || !target || asking}>
+      <Button onclick={confirmImport} disabled={busy || (selected.size === 0 && !keepAnswer) || !target || asking}>
         {#if !target || asking}
           {t("import.account_pick_first")}
         {:else if busy}
           <Spinner size={12} />
           {busyMsg || t("import.importing")}
-        {:else if selected.size === 0 && joining}
-          {t("import.same_join_only")}
+        {:else if selected.size === 0 && keepAnswer}
+          {keepAnswer}
         {:else}
           {selected.size === 1
             ? t("import.import_n_one", { n: selected.size })

@@ -29,7 +29,7 @@ type Writes = {
 /**
  * Finds where a statement goes, without writing anything. An OFX names its
  * account (`ACCTID`), but one made from a CSV has no number to be found by, so
- * the user is asked about those. A CSV does not: it goes to the only account of its bank
+ * the user is asked whether it is one of those. A CSV names no account: it goes to the only account of its bank
  * and kind, or to a new one when there is none. Transactions in the wrong
  * account are worse than a question, so the user is asked when there are
  * several, when an account of that kind has no known bank (it may be this very
@@ -49,7 +49,7 @@ export async function resolveAccount(
   if (ofxAcctid !== null || formatId === undefined) {
     const found = ofxAcctid !== null && accounts.find((a) => a.ofx_acctid === ofxAcctid);
     if (found) return { account: found };
-    const same = ofxAcctid === null ? [] : maybeSame(parsed, accounts);
+    const same = ofxAcctid === null ? [] : maybeOf(parsed, accounts).filter((a) => a.ofx_acctid === null);
     return same.length > 0 ? { askSame: same } : separateAccount(parsed);
   }
 
@@ -58,21 +58,18 @@ export async function resolveAccount(
   const ask = { ask: { initial: remembered?.id ?? null } };
   if (bank === null) return remembered ? { account: remembered } : ask;
 
-  const candidates = accounts.filter((a) => a.kind === type && (a.bank === bank || a.bank === null));
+  const candidates = maybeOf(parsed, accounts);
   const [only] = candidates;
   if (candidates.length > 1 || only?.bank === null) return ask;
   if (remembered && remembered !== only) return ask;
   return only ? { account: only } : { create: newAccount(proposedName(bank, type, accounts), parsed) };
 }
 
-/** The accounts an OFX may be from without Finoinc knowing: of its kind, with no
- *  number, and of its bank. One with no known bank counts too: a CSV mapped by
- *  hand made it, and it may be this very one. */
-function maybeSame(parsed: ParsedStatement, accounts: Account[]): Account[] {
+/** The accounts a statement may be from: of its kind and bank. One with no known
+ *  bank counts too: it may be this very one. */
+function maybeOf(parsed: ParsedStatement, accounts: Account[]): Account[] {
   const bank = knownBank(parsed);
-  return accounts.filter(
-    (a) => a.ofx_acctid === null && a.kind === parsed.account.type && (a.bank === null || a.bank === bank),
-  );
+  return accounts.filter((a) => a.kind === parsed.account.type && (a.bank === null || a.bank === bank));
 }
 
 /** An account of its own for an OFX, named after what the file says. Its number
@@ -82,7 +79,7 @@ export function separateAccount(parsed: ParsedStatement): AccountTarget {
 }
 
 /** Whether importing gives an existing account the number in the file. */
-export function joins(target: AccountTarget, parsed: ParsedStatement): boolean {
+export function recordsNumber(target: AccountTarget, parsed: ParsedStatement): boolean {
   return "account" in target && target.account.ofx_acctid === null && parsed.account.ofxAcctid !== null;
 }
 
@@ -145,7 +142,7 @@ export async function ensureAccount(
   // Found by its number, and given the bank an older version did not know.
   const { ofxAcctid } = parsed.account;
   if (ofxAcctid !== null) {
-    if (joins(target, parsed)) await deps.fillAccountNumber(target.account.id, ofxAcctid);
+    if (recordsNumber(target, parsed)) await deps.fillAccountNumber(target.account.id, ofxAcctid);
     return deps.createOrGetAccount(newAccount(parsed.account.displayName, parsed));
   }
   return target.account;

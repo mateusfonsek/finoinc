@@ -5,6 +5,16 @@
   "balanceLines": ["Saldo Anterior", "Saldo do dia", "Saldo final"],
   "layouts": [
     {
+      "id": "santander-ofx-checking",
+      "file": "ofx",
+      "kind": "checking",
+      "status": "from public examples",
+      "sources": [
+        "https://github.com/hadagalberto/ofx-br/blob/HEAD/test/fixtures/real/santander-checking.ofx",
+        "https://github.com/jonasmalacofilho/libofx-rs/blob/HEAD/docs/samples/santander.ofx"
+      ]
+    },
+    {
       "id": "santander-checking",
       "file": "csv",
       "kind": "checking",

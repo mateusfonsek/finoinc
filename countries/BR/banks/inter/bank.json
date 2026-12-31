@@ -5,6 +5,16 @@
   "balanceLines": ["Saldo Anterior", "Saldo do dia", "Saldo final"],
   "layouts": [
     {
+      "id": "inter-ofx-checking",
+      "file": "ofx",
+      "kind": "checking",
+      "status": "from public examples",
+      "sources": [
+        "https://github.com/hadagalberto/ofx-br/blob/HEAD/test/fixtures/real/inter-checking.ofx",
+        "https://github.com/lenilsonjr/means/blob/HEAD/crates/means-core/tests/fixtures/inter.ofx"
+      ]
+    },
+    {
       "id": "inter-checking",
       "file": "csv",
       "kind": "checking",

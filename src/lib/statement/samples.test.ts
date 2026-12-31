@@ -25,11 +25,16 @@ for (const country of folders(COUNTRIES)) {
 
       it("has a sample for every layout", async () => {
         const { layouts = [] } = JSON.parse(readFileSync(join(banks, bank, "bank.json"), "utf-8"));
-        const read = await Promise.all(files.filter((f) => f.endsWith(".csv")).map(async (name) => {
+        const statements = files.filter((f) => !f.endsWith(".json"));
+        const read = await Promise.all(statements.map(async (name) => {
           const loaded = await loadStatement(new File([readFileSync(join(dir, name))], name), []);
-          return loaded.kind === "parsed" ? loaded.formatId : null;
+          if (loaded.kind !== "parsed") return [];
+          return name.endsWith(".csv") ? [loaded.formatId] : [loaded.parsed, ...(loaded.more ?? [])].map((p) => p.account.type);
         }));
-        expect(layouts.map((l: { id: string }) => l.id).filter((id: string) => !read.includes(id))).toEqual([]);
+        // A CSV is read by one layout; an OFX only says which kinds of account it has.
+        const sampled = new Set(read.flat());
+        const missing = layouts.filter((l: { file: string; id: string; kind: string }) => !sampled.has(l.file === "csv" ? l.id : l.kind));
+        expect(missing).toEqual([]);
       });
 
       it.each(files.filter((f) => !f.endsWith(".json")))("%s", async (name) => {

@@ -1,5 +1,17 @@
 {
   "name": "Sicredi",
   "code": "748",
-  "namesInStatements": ["Sicredi"]
+  "namesInStatements": ["Sicredi"],
+  "layouts": [
+    {
+      "id": "sicredi-ofx-checking",
+      "file": "ofx",
+      "kind": "checking",
+      "status": "from public examples",
+      "sources": [
+        "https://github.com/hadagalberto/ofx-br/blob/HEAD/test/fixtures/21-iso88591-c1-repair.ofx",
+        "https://github.com/leogregianin/ofx-reader/blob/HEAD/tests/fixtures/ofx/sicredi.ofx"
+      ]
+    }
+  ]
 }

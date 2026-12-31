@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { BANKS } from "$lib/banks";
 import { LAYOUTS, matchLayout, signatureOf } from "./layouts";
 
 describe("signatureOf", () => {
@@ -21,6 +22,12 @@ describe("LAYOUTS", () => {
       "nubank-checking", "santander-checking",
     ]));
     expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  // An OFX names its own bank and account: its layouts are evidence, not reading instructions.
+  it("has_only_the_csv_layouts", () => {
+    expect(LAYOUTS.filter((l) => l.file !== "csv")).toEqual([]);
+    expect(BANKS.some((b) => b.layouts?.some((l) => l.file === "ofx"))).toBe(true);
   });
 
   it("no_two_layouts_share_a_header", () => {

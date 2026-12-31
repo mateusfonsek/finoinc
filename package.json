@@ -10,6 +10,7 @@
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",
+    "banks:table": "node scripts/bank-table.mjs",
     "tauri": "tauri"
   },
   "devDependencies": {

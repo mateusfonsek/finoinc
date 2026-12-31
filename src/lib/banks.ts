@@ -1,5 +1,17 @@
 import type { LayoutData } from "$lib/csv/layouts";
 
+/** What every entry of `layouts` in a `bank.json` says: which statement it is,
+ *  and how we know what it looks like. */
+export type Evidence = {
+  /** Never changes: the account a CSV layout imports into is stored under it. */
+  id: string;
+  kind: "checking" | "credit_card";
+  status: "from public examples" | "confirmed";
+  sources: string[];
+  /** The day it was checked, as `2026-12-31`. Only when `confirmed`. */
+  confirmedOn?: string;
+};
+
 /** A bank's data file, `countries/BR/banks/<key>/bank.json`. Its fields are
  *  documented in the README beside those folders. */
 export type BankData = {
@@ -7,9 +19,15 @@ export type BankData = {
   code: string;
   namesInStatements: string[];
   balanceLines?: string[];
-  /** The CSVs the bank exports. */
-  layouts?: LayoutData[];
+  /** The statements the bank exports. Only a CSV's say how to read it. */
+  layouts?: (LayoutData | OfxLayoutData)[];
+  /** What a source says the bank does not export. */
+  notAvailable?: (Pick<Evidence, "kind" | "sources"> & { file: "ofx" | "csv" })[];
 };
+
+/** An OFX the bank exports. It says how we know, not how to read it: the reader
+ *  is the same for every bank. */
+export type OfxLayoutData = Evidence & { file: "ofx" };
 
 /** `key` is the folder name. Accounts are stored with it, so it never changes. */
 export type Bank = BankData & { key: string };

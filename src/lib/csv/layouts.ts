@@ -1,14 +1,11 @@
-import { BANKS } from "$lib/banks";
+import { BANKS, type Evidence } from "$lib/banks";
 import type { CsvReading } from "./parse";
 
-/** One entry of `layouts` in a `bank.json`: how to recognize and read one CSV
+/** A CSV entry of `layouts` in a `bank.json`: how to recognize and read one CSV
  *  the bank exports. Columns are named as in `header`. Every field is
  *  documented in `countries/BR/banks/README.md`. */
-export type LayoutData = {
-  /** Never changes: the account a layout imports into is stored under it. */
-  id: string;
+export type LayoutData = Evidence & {
   file: "csv";
-  kind: CsvReading["kind"];
   header: string[];
   /** Lines the file has above a header other banks could also write. */
   above?: string[];
@@ -30,15 +27,12 @@ export type LayoutData = {
   /** What the `direction` column says for money in and for money out. */
   direction?: { in: string[]; out: string[] };
   futureLines?: string[];
-  status: "from public examples" | "confirmed";
-  sources: string[];
-  confirmedOn?: string;
 };
 
 export type Layout = LayoutData & { bank: string; name: string };
 
 export const LAYOUTS: Layout[] = BANKS.flatMap((bank) =>
-  (bank.layouts ?? []).map((layout) => ({
+  (bank.layouts ?? []).filter((layout) => layout.file === "csv").map((layout) => ({
     ...layout,
     bank: bank.key,
     name: `${bank.name} — ${layout.kind === "credit_card" ? "cartão" : "conta"}`,

@@ -61,6 +61,7 @@ pnpm install
 pnpm tauri dev          # desenvolvimento
 pnpm check              # tipos
 pnpm test               # testes do frontend
+pnpm banks:table        # reescreve docs/banks*.md a partir dos dados dos bancos
 cargo test --manifest-path src-tauri/Cargo.toml
 cargo test --manifest-path src-tauri/Cargo.toml contract::   # valida todos os países e idiomas
 .github/scripts/next-version.test.sh          # testes dos scripts de CI
@@ -79,7 +80,7 @@ O diagrama e as principais decisões de design estão no
 | Você quer… | Onde |
 |---|---|
 | Mudar como um extrato é lido | `src/lib/ofx/` — parsing, encoding, normalização, pareamento de estornos. O OFX é parseado no frontend; só as linhas chegam ao Rust |
-| Adicionar ou corrigir um banco | seu `bank.json`, uma amostra e o resultado esperado em [`countries/BR/banks/`](countries/BR/banks/README.md) |
+| Adicionar ou corrigir um banco | seu `bank.json`, uma amostra e o resultado esperado em [`countries/BR/banks/`](countries/BR/banks/README.md), depois `pnpm banks:table` para atualizar [a tabela publicada](docs/banks.pt-BR.md) |
 | Adicionar uma funcionalidade no backend | um módulo em `src-tauri/src/commands/`, registrado no `collect_commands!` de `src-tauri/src/lib.rs` |
 | Chamar isso da interface | um wrapper tipado em `src/lib/api/` sobre `src/lib/bindings.ts` |
 | Adicionar uma tela | `src/routes/` e `src/routes/routes.ts`; os componentes ficam em `src/lib/components/<feature>/` |

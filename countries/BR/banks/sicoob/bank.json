@@ -1,5 +1,17 @@
 {
   "name": "Sicoob",
   "code": "756",
-  "namesInStatements": ["Sicoob"]
+  "namesInStatements": ["Sicoob"],
+  "layouts": [
+    {
+      "id": "sicoob-ofx-checking",
+      "file": "ofx",
+      "kind": "checking",
+      "status": "from public examples",
+      "sources": [
+        "https://github.com/Fabioaugustmp/financeiro-condominio/blob/HEAD/src/test/resources/ofx/sicoob-sgml.ofx",
+        "https://github.com/PuzlPlace/PzOfx/blob/HEAD/tests/Fixtures/ofx/sicoob_no_dtposted.ofx"
+      ]
+    }
+  ]
 }

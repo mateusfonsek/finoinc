@@ -8,6 +8,8 @@
   e nomes das categorias — e não exige Rust nem Svelte.
 - **Traga o seu país.** Um [país](countries/README.md) também é JSON — moeda, documento
   fiscal, categorias, regras de classificação. Por enquanto só existe o Brasil.
+- **Confira o seu banco.** Um comando diz se o Finoinc lê o seu extrato, e
+  [ninguém mais o vê](#conferindo-o-seu-banco). Não precisa programar.
 - **Pegue uma tarefa pequena.** Issues com a label
   [`good first issue`](https://github.com/MateusFonseK/finoinc/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
   foram recortadas para serem feitas sem conhecer o código inteiro.
@@ -72,6 +74,49 @@ cargo test --manifest-path src-tauri/Cargo.toml contract::   # valida todos os p
 .github/scripts/render-cask.test.sh
 ```
 
+## Conferindo o seu banco
+
+A maioria dos bancos só é conhecida por exemplos públicos. Conferir com um extrato que você baixou
+é o que torna um banco **confirmado**. O arquivo não sai do seu computador: ele é lido ali mesmo,
+sem nenhuma requisição de rede, e nada é gravado em disco.
+
+1. Baixe o extrato do seu banco, em OFX ou CSV.
+2. Compare os totais com o app do banco. Esta parte tem valores e datas, então é só para você:
+
+   ```sh
+   pnpm install
+   pnpm bank:check "caminho/do/extrato.ofx" --totals
+   ```
+
+3. Gere o relatório e cole o que está entre as linhas numa
+   [issue de conferência de banco](https://github.com/MateusFonseK/finoinc/issues/new?template=bank_check.yml):
+
+   ```sh
+   pnpm bank:check "caminho/do/extrato.ofx"
+   ```
+
+O relatório traz o banco, o layout, o encoding, os nomes das colunas e quantas transações foram
+lidas, ignoradas, de entrada e de saída. Nunca traz descrições, nomes, valores, datas, ids, números
+de conta nem o nome do arquivo. Uma coluna com uma palavra que o Finoinc não conhece como nome de
+coluna aparece como `(not shown)`: se não for pessoal, escreva o nome na issue você mesmo. **Nunca
+anexe o extrato**, nem com os nomes trocados.
+
+### Do relatório à data de confirmação
+
+Um layout passa a `confirmed` quando o relatório de um arquivo baixado do banco mostra que:
+
+- o resultado é um layout conhecido, ou um OFX de um banco conhecido;
+- nenhuma linha tem data ou valor ilegível;
+- os totais e o número de transações são os do app do banco.
+
+Quem cuida da issue então muda, naquele layout do `bank.json` do banco, `status` para `confirmed` e
+`confirmedOn` para o dia do relatório, e acrescenta o link da issue em `sources`. Um relatório
+confirma um layout: a conta não diz nada sobre o cartão, nem o CSV sobre o OFX.
+
+Um relatório que não bate é igualmente útil: ele diz quais colunas mudaram. A correção é um layout
+novo e uma amostra inventada, como explica o [guia dos bancos](countries/BR/banks/README.md), e a
+confirmação vem de rodar a conferência de novo.
+
 ## Arquitetura
 
 O diagrama e as principais decisões de design estão no
@@ -81,6 +126,7 @@ O diagrama e as principais decisões de design estão no
 |---|---|
 | Mudar como um extrato é lido | `src/lib/ofx/` — parsing, encoding, normalização, pareamento de estornos. O OFX é parseado no frontend; só as linhas chegam ao Rust |
 | Adicionar ou corrigir um banco | seu `bank.json`, uma amostra e o resultado esperado em [`countries/BR/banks/`](countries/BR/banks/README.md), depois `pnpm banks:table` para atualizar [a tabela publicada](docs/banks.pt-BR.md) |
+| Mudar o que a conferência de um banco diz | `src/lib/statement/report.ts` — montado só com o que é seguro publicar, nunca tirando coisas do arquivo |
 | Adicionar uma funcionalidade no backend | um módulo em `src-tauri/src/commands/`, registrado no `collect_commands!` de `src-tauri/src/lib.rs` |
 | Chamar isso da interface | um wrapper tipado em `src/lib/api/` sobre `src/lib/bindings.ts` |
 | Adicionar uma tela | `src/routes/` e `src/routes/routes.ts`; os componentes ficam em `src/lib/components/<feature>/` |

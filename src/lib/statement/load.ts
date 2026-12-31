@@ -54,7 +54,9 @@ export async function loadStatement(file: File, saved: CsvFormat[]): Promise<Loa
     );
     // A web page saved as `.ofx`, an empty download.
     if (!parsed) throw new UnsupportedFileError();
-    if (nothingReadable([parsed, ...more])) throw new NoReadableTransactionsError(t("import.none_readable"));
+    if (nothingReadable([parsed, ...more])) {
+      throw new NoReadableTransactionsError(t("import.none_readable"), [parsed, ...more]);
+    }
     return { kind: "parsed", file, parsed, more };
   }
   if (!/\.csv$/i.test(file.name)) throw new UnsupportedFileError();

@@ -1,0 +1,68 @@
+name: Bank check
+description: Tell us whether Finoinc reads your bank's statement, without sharing it.
+title: "Bank check: "
+labels: [needs-triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Never attach a statement or paste its lines, not even with the names changed.** This issue is public.
+        **Nunca anexe um extrato nem cole linhas dele, nem com os nomes trocados.** Esta issue é pública.
+
+        Run `pnpm bank:check "path/to/statement.ofx"` as the [guide](https://github.com/MateusFonseK/finoinc/blob/main/CONTRIBUTING.md#checking-your-bank) explains ([em português](https://github.com/MateusFonseK/finoinc/blob/main/CONTRIBUTING.pt-BR.md#conferindo-o-seu-banco)). The file does not leave your computer.
+  - type: input
+    id: bank
+    attributes:
+      label: Bank
+      placeholder: "Inter"
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Statement of
+      options:
+        - Checking account
+        - Credit card
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Report
+      description: Only what the command prints between the lines. Leave out the command itself, which has your file's path, and anything from `--totals`.
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: totals
+    attributes:
+      label: Do the totals and the number of transactions match your bank's app?
+      description: Compare them with `--totals`. Answer here without writing any amount.
+      options:
+        - "Yes"
+        - "No"
+        - Finoinc could not read the file
+        - I did not compare
+    validations:
+      required: true
+  - type: input
+    id: downloaded
+    attributes:
+      label: When did you download the statement from the bank?
+      description: Banks change their files. The month is enough.
+      placeholder: "2026-12"
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: Column names shown as `(not shown)`, if they are not personal, or where in the bank's app the file comes from. No amounts, names or account numbers.
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: I read the report, and there is no statement or personal data in this issue.
+          required: true

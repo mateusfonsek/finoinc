@@ -78,11 +78,12 @@
   let reversalMap = $state<Map<string, ReversalInfo>>(new Map());
   /** Rows that probably repeat one stored under another id. */
   let probable = $state<Set<string>>(new Set());
-  /** Set while a CSV waits for the user to say which account it is for. */
+  /** Set while a statement with no account number waits for the user to say
+   *  which account it is for. */
   let askAccount = $state<{ initial: number | null } | null>(null);
-  /** The accounts an OFX may be from. Empty when there was nothing to ask. */
+  /** The accounts a numbered OFX may be from. Empty when there was nothing to ask. */
   let maybeSame = $state<Account[]>([]);
-  /** Set while an OFX waits for the user to say whether it is from one of them. */
+  /** Set while a numbered OFX waits for the user to say whether it is from one of them. */
   let askSame = $state(false);
   let accounts = $state<Account[]>([]);
   /** The last file, when it was a CSV Finoinc can't read. It asks for nothing:
@@ -92,10 +93,11 @@
   let waiting = $state(0);
   /** The account is not settled: nothing can be imported yet. */
   let asking = $derived(askSame || askAccount !== null);
-  /** Only an account that was in doubt: any other OFX names its own. */
-  let canChangeAccount = $derived(!asking && (!!pending?.layout || maybeSame.length > 0));
+  /** Only an account that may be the wrong one: a number settles it, unless the
+   *  user was asked about it. */
+  let canChangeAccount = $derived(!asking && (pending?.parsed.account.ofxAcctid === null || maybeSame.length > 0));
   /** What importing no row at all is still worth doing for: keeping the answer
-   *  about an OFX. Until it is saved, every file of that account asks again. */
+   *  about a numbered OFX. Until it is saved, every file of that account asks again. */
   let keepAnswer = $derived.by(() => {
     if (!pending || !target || maybeSame.length === 0) return null;
     return recordsNumber(target, pending.parsed) ? t("import.same_save_number") : t("import.same_create_only");
@@ -165,7 +167,7 @@
     busyMsg = t("import.preparing");
     try {
       accounts = await listAccounts();
-      const r = resolveAccount(parsed, accounts, !!pending?.layout);
+      const r = resolveAccount(parsed, accounts);
       if ("ask" in r || "askSame" in r) {
         if ("ask" in r) {
           askAccount = { initial: null };
@@ -215,7 +217,7 @@
     if (chosen) await switchTo(chosen, pending.parsed);
   }
 
-  /** The user's answer about an OFX: one of `maybeSame`, or none of them. */
+  /** The user's answer about a numbered OFX: one of `maybeSame`, or none of them. */
   async function answerSame(account: Account | null) {
     if (!pending) return;
     await switchTo(account ? { account } : separateAccount(pending.parsed), pending.parsed);
@@ -327,11 +329,11 @@
       account = await ensureAccount(target, parsed, { createOrGetAccount, fillAccountNumber });
       // It exists from here on: if the insert fails, trying again reuses it.
       target = { account };
-      // And it is settled: the answer can't be changed after a failed insert.
+      // A numbered OFX is settled: its answer can't be changed after a failed insert.
       maybeSame = [];
       importResult = await insertTransactions(account.id, toInsert, !!layout);
       fileImported = true;
-      if (layout) {
+      if (parsed.account.ofxAcctid === null) {
         // The rows are in: failing to record it only means asking again.
         await recordBank(account, parsed, { fillAccountBank }).catch((e) => {
           console.error("could not record the account's bank", e);
@@ -752,6 +754,7 @@
             kind={p.account.type}
             initial={askAccount.initial}
             suggestedName={target && "create" in target ? targetName(target) : suggestedName(p, accounts)}
+            severalInFile={!!p.account.mayHaveTwin}
             {busy}
             onconfirm={chooseAccount}
             oncancel={target ? () => (askAccount = null) : undefined}

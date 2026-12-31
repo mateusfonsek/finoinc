@@ -16,12 +16,14 @@
     initial: number | null;
     /** Name suggested for a new account. */
     suggestedName: string;
+    /** The file has another account like this one. */
+    severalInFile?: boolean;
     busy?: boolean;
     onconfirm: (choice: AccountChoice) => void;
     oncancel?: () => void;
   };
 
-  let { accounts, kind, initial, suggestedName, busy = false, onconfirm, oncancel }: Props = $props();
+  let { accounts, kind, initial, suggestedName, severalInFile = false, busy = false, onconfirm, oncancel }: Props = $props();
 
   // Accounts of the statement's own type come first: a card bill usually goes
   // into a card account. The rest stay reachable — the user knows best.
@@ -48,7 +50,7 @@
 <div class="card p-4 flex flex-col gap-3">
   <div class="flex flex-col gap-0.5">
     <h3 class="text-title3 font-semibold text-fg">{t("import.account_pick_title")}</h3>
-    <p class="text-sub text-fg-muted leading-relaxed">{t("import.account_pick_hint_bank")}</p>
+    <p class="text-sub text-fg-muted leading-relaxed">{t(severalInFile ? "import.account_pick_hint_several" : "import.account_pick_hint_bank")}</p>
   </div>
 
   <div role="radiogroup" aria-label={t("import.account_pick_title")} class="flex flex-col gap-1">

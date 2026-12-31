@@ -235,7 +235,7 @@ pub fn check_existing_tx_keys(
 
 /// Keys from a CSV that probably repeat a transaction already stored under a
 /// different id — typically an account imported by OFX before and by CSV now,
-/// where the ids can never match. A row stored by this same batch (its fitid
+/// where the ids rarely match. A row stored by this same batch (its fitid
 /// is among `keys`) does not count: that is an exact duplicate, and two
 /// different coffees of the same price on the same day must not shadow each
 /// other.
@@ -563,6 +563,26 @@ mod tests {
         .unwrap();
         assert_eq!(found.len(), 1);
         assert_eq!((found[0].ofx_fitid.as_str(), found[0].amount.as_str()), ("F1", "10"));
+    }
+
+    /// Two identical rows the bank left without an id, and a third one in a
+    /// later statement that overlaps the first.
+    #[test]
+    fn rows_with_an_id_from_their_content_are_not_stored_twice() {
+        let mut conn = fresh_conn();
+        let acc = insert_account(&conn, "test", Some("ACC1"));
+        let nth = |n: u8| mk(&format!("csv:50860bac7c7004a4#{n}"), "-6.50");
+        assert_eq!(raw_insert_batch(&mut conn, acc, &[nth(1), nth(2)]), (2, 0));
+
+        let overlapping = [nth(1), nth(2), nth(3)];
+        let keys = overlapping
+            .iter()
+            .map(|t| key(t.ofx_fitid.as_deref().unwrap(), &t.date, &t.amount))
+            .collect();
+        let found = super::existing_keys(&conn, acc, keys).unwrap();
+        let ids: Vec<_> = found.iter().map(|k| k.ofx_fitid.as_str()).collect();
+        assert_eq!(ids, ["csv:50860bac7c7004a4#1", "csv:50860bac7c7004a4#2"]);
+        assert_eq!(raw_insert_batch(&mut conn, acc, &overlapping), (1, 2));
     }
 
     /// The parser adds the date to a FITID only when the file repeats it on

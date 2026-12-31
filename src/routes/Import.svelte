@@ -175,7 +175,8 @@
       .filter((t): t is typeof t & { fitid: string } => !!t.fitid)
       .map((t) => ({ ofx_fitid: t.fitid, date: t.date, amount: t.amount }));
     const existing = id === null ? new Set<string>() : await checkExistingTxKeys(id, candidates);
-    // Only a CSV can repeat a row under another id: an OFX carries the bank's.
+    // Only a CSV is checked for rows stored under another id: an OFX nearly
+    // always carries the bank's.
     const probableKeys = pending?.formatId && id !== null
       ? await probableDuplicateKeys(id, candidates)
       : new Set<string>();

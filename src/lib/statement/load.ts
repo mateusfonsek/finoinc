@@ -49,7 +49,9 @@ export function isStatementName(name: string): boolean {
  *  and the watched folder. `saved` are the user's CSV formats. */
 export async function loadStatement(file: File, saved: CsvFormat[]): Promise<LoadResult> {
   if (/\.ofx$/i.test(file.name)) {
-    const [parsed, ...more] = parseOfxAccounts(await decodeOfxFile(file));
+    const [parsed, ...more] = await Promise.all(
+      parseOfxAccounts(await decodeOfxFile(file)).map(withFitids),
+    );
     // A web page saved as `.ofx`, an empty download.
     if (!parsed) throw new UnsupportedFileError();
     if (nothingReadable([parsed, ...more])) throw new NoReadableTransactionsError(t("import.none_readable"));
@@ -84,9 +86,13 @@ export async function loadStatement(file: File, saved: CsvFormat[]): Promise<Loa
   return {
     kind: "parsed",
     file,
-    parsed: { ...parsed, transactions: await withSyntheticFitids(parsed.transactions) },
+    parsed: await withFitids(parsed),
     formatId: known.seed.id,
   };
+}
+
+async function withFitids(statement: ParsedStatement): Promise<ParsedStatement> {
+  return { ...statement, transactions: await withSyntheticFitids(statement.transactions) };
 }
 
 /** [`loadStatement`] by path. A failure to read the bytes is a

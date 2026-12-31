@@ -1,0 +1,16 @@
+{
+  "accounts": [
+    {
+      "bank": null,
+      "id": "5555 **** **** 7777",
+      "type": "credit_card",
+      "transactions": [
+        { "id": "csv:2c1f04beb57336b1#1", "date": "2026-03-06", "amount": "-1249.90", "description": "Móveis Exemplo  Parcela 2 de 10" },
+        { "id": "csv:50860bac7c7004a4#1", "date": "2026-03-12", "amount": "-6.50", "description": "CAFETERIA MODELO" },
+        { "id": "csv:50860bac7c7004a4#2", "date": "2026-03-12", "amount": "-6.50", "description": "CAFETERIA MODELO" },
+        { "id": "csv:4b8d69205a48f74e#1", "date": "2026-03-13", "amount": "-6.50", "description": "CAFETERIA MODELO" },
+        { "id": "csv:b4e01809106c5ee8#1", "date": "2026-03-16", "amount": "480.00", "description": "Pagamento recebido" }
+      ]
+    }
+  ]
+}

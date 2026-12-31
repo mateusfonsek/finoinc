@@ -260,6 +260,7 @@ describe("parseOfx — the account's bank", () => {
     { bankid: "212", org: "Banco Modelo S.A." },
     // Another bank's code wins over a placeholder FID.
     { bankid: "212", fid: "1" },
+    { org: "Fintech Modelo", fid: "1" },
     // Holds "inter", but is not Inter.
     { org: "International Bank" },
     {},

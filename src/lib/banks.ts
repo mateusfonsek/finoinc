@@ -21,8 +21,9 @@ export function bankName(key: string): string | null {
 
 /**
  * The bank an OFX says it comes from, or `null`. The account's own bank code
- * is the best evidence, then the institution's name. `FID` comes last, and
- * only when the account has no code: some files carry a placeholder there.
+ * is the best evidence, then the institution's name. A code in `FID` counts
+ * only when the file has neither: `1` is Banco do Brasil's code, but also a
+ * common placeholder, and a wrong bank would stay on the account for good.
  */
 export function recognizeBank(from: {
   bankid: string | null;
@@ -30,7 +31,9 @@ export function recognizeBank(from: {
   fid: string | null;
 }): Bank | null {
   const code = bankCode(from.bankid);
-  return withCode(code) ?? named(from.org) ?? named(from.fid) ?? (code === null ? withCode(bankCode(from.fid)) : null);
+  const found = withCode(code) ?? named(from.org) ?? named(from.fid);
+  if (found || code !== null || from.org?.trim()) return found;
+  return withCode(bankCode(from.fid));
 }
 
 /** `1`, `001` and `0001` are the same code. Anything but digits is not one,

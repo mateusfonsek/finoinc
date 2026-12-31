@@ -39,8 +39,7 @@ pub fn list_accounts(db: State<'_, Db>) -> AppResult<Vec<Account>> {
 }
 
 /// Returns existing account matching `ofx_acctid` if any, otherwise creates one.
-/// An existing account keeps its name and `kind`; its bank is filled in when it
-/// had none, and never replaced.
+/// `kind` is preserved when the account already exists.
 #[tauri::command]
 #[specta::specta]
 pub fn create_or_get_account(db: State<'_, Db>, input: NewAccount) -> AppResult<Account> {
@@ -48,6 +47,8 @@ pub fn create_or_get_account(db: State<'_, Db>, input: NewAccount) -> AppResult<
     create_or_get(&conn, input)
 }
 
+/// An existing account keeps its name and `kind`; its bank is filled in when it
+/// had none, and never replaced.
 fn create_or_get(conn: &Connection, input: NewAccount) -> AppResult<Account> {
     validate_kind(&input.kind)?;
 

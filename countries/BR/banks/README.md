@@ -27,9 +27,11 @@ banks/
 ```
 
 - `name` is what people call the bank. New accounts are named after it.
-- `code` is the bank's three-digit code. Statements are compared by number, so `260` also matches
-  `0260`, but never part of a longer number.
-- `namesInStatements` are the names an OFX may give in `ORG` or `FID`, for files with no bank code.
+- `code` is the bank's three-digit code. It is compared as a number with the account's `BANKID`, so
+  `260` also matches `0260`, but never part of a longer number. `FID` is compared too when the file
+  has neither a `BANKID` nor an `ORG`.
+- `namesInStatements` are the names an OFX may give in `ORG` or `FID`, for files whose `BANKID` is
+  missing or not a known bank's.
   They match as whole words, whatever the case, accents and punctuation: `Inter` does not match
   `International`. Avoid a name another institution could also use.
 

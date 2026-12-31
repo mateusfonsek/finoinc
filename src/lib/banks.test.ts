@@ -57,7 +57,7 @@ for (const country of folders(COUNTRIES)) {
     it("no two banks share a code or a name", () => {
       const banks = keys.map(read);
       const codes = banks.map((b) => b.code);
-      const names = banks.flatMap((b) => b.namesInStatements.map((n: string) => n.toLowerCase()));
+      const names = banks.flatMap((b) => b.namesInStatements.map((n: string) => n.normalize("NFD").replace(/[^a-z0-9]/gi, "").toLowerCase()));
       expect(new Set(codes).size).toBe(codes.length);
       expect(new Set(names).size).toBe(names.length);
     });

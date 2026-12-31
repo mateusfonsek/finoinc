@@ -48,7 +48,7 @@ export async function checkExistingTxKeys(
 }
 
 /** Keys that probably repeat a row stored under another id (an account
- *  imported by OFX before and by CSV now). Same key format as
+ *  imported by OFX and by CSV, in either order). Same key format as
  *  `checkExistingTxKeys`. */
 export async function probableDuplicateKeys(
   accountId: number,

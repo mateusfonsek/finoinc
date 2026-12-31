@@ -18,7 +18,7 @@
   import ImportPreview from "$lib/components/import/ImportPreview.svelte";
   import { formatMoney } from "$lib/format/money";
   import { bankName } from "$lib/banks";
-  import { createOrGetAccount, fillAccountBank, listAccounts } from "$lib/api/accounts";
+  import { createOrGetAccount, fillAccountBank, fillAccountNumber, listAccounts } from "$lib/api/accounts";
   import { checkExistingTxKeys, insertTransactions, probableDuplicateKeys } from "$lib/api/transactions";
   import { listCategories } from "$lib/api/categories";
   import { changeRuleCategory, createRule, deleteRuleWithCleanup, updateRule } from "$lib/api/rules";
@@ -37,14 +37,17 @@
     type AccountTarget,
     chosenTarget,
     ensureAccount,
+    joins,
     knownBank,
     NEW_ACCOUNT,
     rememberAccount,
     resolveAccount,
+    separateAccount,
     suggestedName,
     targetName,
   } from "$lib/import/account";
   import AccountPicker from "$lib/components/import/AccountPicker.svelte";
+  import SameAccount from "$lib/components/import/SameAccount.svelte";
   import { describeSkipped, nothingReadable } from "$lib/statement/skipped";
   import type { ReversalInfo } from "$lib/ofx/reversals";
   import { planImport } from "$lib/ofx/selection";
@@ -76,13 +79,22 @@
   let duplicateKeys = $state<Set<string>>(new Set());
   let selected = $state<Set<string>>(new Set());
   let reversalMap = $state<Map<string, ReversalInfo>>(new Map());
-  /** FITIDs of CSV rows that probably repeat one stored under another id. */
+  /** FITIDs of rows that probably repeat one stored under another id. */
   let probable = $state<Set<string>>(new Set());
   /** Set while a CSV waits for the user to say which account it is for. */
   let askAccount = $state<{ initial: number | null } | null>(null);
+  /** The accounts an OFX may be from. Empty when there was nothing to ask. */
+  let maybeSame = $state<Account[]>([]);
+  /** Set while an OFX waits for the user to say whether it is from one of them. */
+  let askSame = $state(false);
   let accounts = $state<Account[]>([]);
   /** A CSV whose layout no format knows, waiting on the mapping screen. */
   let mapping = $state<{ file: File; table: CsvTable; seed?: CsvFormat } | null>(null);
+  /** The account is not settled: nothing can be imported yet. */
+  let asking = $derived(askSame || askAccount !== null);
+  /** Importing records the file's number on an account that has none. Worth
+   *  doing even when every row is there already: until then, it asks again. */
+  let joining = $derived(!!pending && !!target && joins(target, pending.parsed));
   let busy = $state(false);
   let busyMsg = $state("");
   let error = $state<string | null>(null);
@@ -149,9 +161,14 @@
         getFormatAccount,
         listAccounts,
       });
-      if ("ask" in r) {
-        accounts = await listAccounts();
-        askAccount = r.ask;
+      if ("ask" in r || "askSame" in r) {
+        if ("ask" in r) {
+          accounts = await listAccounts();
+          askAccount = r.ask;
+        } else {
+          maybeSame = r.askSame;
+          askSame = true;
+        }
         // The rows show while the user picks; duplicates are only known once
         // there is an account to compare against.
         const plan = planImport(parsed.transactions, new Set(), country.reversals);
@@ -175,15 +192,12 @@
       .filter((t): t is typeof t & { fitid: string } => !!t.fitid)
       .map((t) => ({ ofx_fitid: t.fitid, date: t.date, amount: t.amount }));
     const existing = id === null ? new Set<string>() : await checkExistingTxKeys(id, candidates);
-    // Only a CSV is checked for rows stored under another id: an OFX nearly
-    // always carries the bank's.
-    const probableKeys = pending?.formatId && id !== null
-      ? await probableDuplicateKeys(id, candidates)
-      : new Set<string>();
+    const probableKeys = id === null ? new Set<string>() : await probableDuplicateKeys(id, candidates);
     // Only now, all at once: were a check to fail, an account whose duplicates
     // are unknown could be imported into.
     target = chosen;
     askAccount = null;
+    askSame = false;
     duplicateKeys = existing;
     const plan = planImport(parsed.transactions, existing, country.reversals, probableKeys);
     reversalMap = plan.reversals;
@@ -194,12 +208,21 @@
   async function chooseAccount(choice: AccountChoice) {
     if (!pending) return;
     const chosen = chosenTarget(choice, accounts, pending.parsed);
-    if (!chosen) return;
+    if (chosen) await switchTo(chosen, pending.parsed);
+  }
+
+  /** The user's answer about an OFX: one of `maybeSame`, or none of them. */
+  async function answerSame(account: Account | null) {
+    if (!pending) return;
+    await switchTo(account ? { account } : separateAccount(pending.parsed), pending.parsed);
+  }
+
+  async function switchTo(chosen: AccountTarget, parsed: ParsedStatement) {
     busy = true;
     busyMsg = t("import.preparing");
     error = null;
     try {
-      await useTarget(chosen, pending.parsed);
+      await useTarget(chosen, parsed);
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
     } finally {
@@ -210,6 +233,10 @@
 
   async function changeAccount() {
     if (!pending || !target || busy) return;
+    if (maybeSame.length > 0) {
+      askSame = true;
+      return;
+    }
     const initial = "account" in target ? target.account.id : NEW_ACCOUNT;
     busy = true;
     try {
@@ -319,9 +346,11 @@
           ofx_fitid: t.fitid,
         }));
       busyMsg = t("import.importing");
-      account = await ensureAccount(target, parsed, { createOrGetAccount });
+      account = await ensureAccount(target, parsed, { createOrGetAccount, fillAccountNumber });
       // It exists from here on: if the insert fails, trying again reuses it.
       target = { account };
+      // And it is settled: the answer can't be changed after a failed insert.
+      maybeSame = [];
       importResult = await insertTransactions(account.id, toInsert);
       fileImported = true;
       if (formatId) {
@@ -462,6 +491,8 @@
     pending = null;
     target = null;
     askAccount = null;
+    maybeSame = [];
+    askSame = false;
     mapping = null;
     probable = new Set();
     selected = new Set();
@@ -756,6 +787,16 @@
             oncancel={target ? () => (askAccount = null) : undefined}
           />
         {/if}
+        {#if askSame}
+          <SameAccount
+            accounts={maybeSame}
+            statement={p.account}
+            initial={target}
+            {busy}
+            onconfirm={answerSame}
+            oncancel={target ? () => (askSame = false) : undefined}
+          />
+        {/if}
         <div class="card p-3.5 flex items-center gap-2.5 flex-wrap">
           <span
             class="w-8 h-8 shrink-0 grid place-items-center rounded-[var(--radius-md)] bg-accent-soft text-accent"
@@ -764,7 +805,7 @@
           </span>
           <div class="flex flex-col min-w-0">
             <span class="text-callout font-medium text-fg truncate">
-              {pending.formatId && target ? targetName(target) : p.account.displayName}
+              {(pending.formatId || maybeSame.length > 0) && target ? targetName(target) : p.account.displayName}
             </span>
             <span class="text-cap text-fg-subtle truncate">
               {bankName(p.account.bank) ?? t("import.bank_unknown")}
@@ -778,7 +819,7 @@
               </span>
             </span>
           </div>
-          {#if pending.formatId && target && !askAccount}
+          {#if (pending.formatId || maybeSame.length > 0) && target && !asking}
             {#if "create" in target}
               <span class="text-cap2 font-semibold text-fg-muted px-1.5 py-px rounded-full bg-surface-2 border border-border whitespace-nowrap">
                 {t("import.account_new_tag")}
@@ -878,12 +919,14 @@
       {#if moreAccounts.length > 0 || fileImported}
         <Button variant="outline" onclick={nextAccount} disabled={busy}>{t("import.skip_account")}</Button>
       {/if}
-      <Button onclick={confirmImport} disabled={busy || selected.size === 0 || !target || !!askAccount}>
-        {#if !target || askAccount}
+      <Button onclick={confirmImport} disabled={busy || (selected.size === 0 && !joining) || !target || asking}>
+        {#if !target || asking}
           {t("import.account_pick_first")}
         {:else if busy}
           <Spinner size={12} />
           {busyMsg || t("import.importing")}
+        {:else if selected.size === 0 && joining}
+          {t("import.same_join_only")}
         {:else}
           {selected.size === 1
             ? t("import.import_n_one", { n: selected.size })

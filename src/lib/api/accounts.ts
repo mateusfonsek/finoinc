@@ -14,6 +14,12 @@ export async function createOrGetAccount(input: NewAccount): Promise<Account> {
   return unwrap(await commands.createOrGetAccount(input));
 }
 
+/** Records the number of an account that had none. Fails when it already has
+ *  another, or when another account has this one. */
+export async function fillAccountNumber(accountId: number, acctid: string): Promise<Account> {
+  return unwrap(await commands.fillAccountNumber(accountId, acctid));
+}
+
 /** Records the bank of an account that had none; a known one is never replaced. */
 export async function fillAccountBank(accountId: number, bank: string): Promise<Account> {
   return unwrap(await commands.fillAccountBank(accountId, bank));

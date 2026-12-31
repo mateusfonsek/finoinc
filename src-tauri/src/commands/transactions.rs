@@ -233,12 +233,14 @@ pub fn check_existing_tx_keys(
     existing_keys(&conn, account_id, keys)
 }
 
-/// Keys from a CSV that probably repeat a transaction already stored under a
-/// different id — typically an account imported by OFX before and by CSV now,
-/// where the ids rarely match. A row stored by this same batch (its fitid
-/// is among `keys`) does not count: that is an exact duplicate, and two
-/// different coffees of the same price on the same day must not shadow each
-/// other.
+/// Keys that probably repeat a transaction already stored under a different id:
+/// the same account imported by OFX and by CSV, in either order, where the ids
+/// rarely match. Two things don't count:
+///
+/// - A row stored by this same batch (its fitid is among `keys`). That is an
+///   exact duplicate, and two different coffees of the same price on the same
+///   day must not shadow each other.
+/// - Two ids given by the bank. They are two transactions, however alike.
 pub fn probable_duplicates(
     conn: &Connection,
     account_id: i64,
@@ -261,14 +263,21 @@ pub fn probable_duplicates(
                 r.get::<_, Option<String>>(0)
             })?
             .collect::<Result<Vec<_>, _>>()?;
-        if fitids
-            .iter()
-            .any(|f| f.as_deref().is_none_or(|f| !batch.contains(f)))
+        if fitids.iter().any(|f| {
+            f.as_deref()
+                .is_none_or(|f| !batch.contains(f) && (is_synthetic(&k.ofx_fitid) || is_synthetic(f)))
+        })
         {
             out.push(k.clone());
         }
     }
     Ok(out)
+}
+
+/// Whether an id was made from the row's content (`src/lib/csv/fitid.ts`)
+/// because the file, CSV or OFX, had none, rather than given by the bank.
+fn is_synthetic(fitid: &str) -> bool {
+    fitid.starts_with("csv:")
 }
 
 #[tauri::command]
@@ -406,6 +415,45 @@ mod tests {
             super::probable_duplicates(&conn, acc, &[key("csv:1#1", "2026-10-01", "-50.00")])
                 .unwrap();
         assert_eq!(found.len(), 1);
+    }
+
+    /// An OFX after a CSV of the same account: the bank's id can never match
+    /// the one made from the CSV row.
+    #[test]
+    fn a_row_from_a_csv_is_probable_for_an_ofx() {
+        let conn = fresh_conn();
+        let acc = insert_account(&conn, "a", Some("A"));
+        insert_tx(&conn, acc, Some("csv:1#1"), "2026-10-01", "-50.00");
+        insert_tx(&conn, acc, None, "2026-10-02", "-20.00");
+        let found = super::probable_duplicates(
+            &conn,
+            acc,
+            &[
+                key("OFX-1", "2026-10-01", "-50"),
+                key("OFX-2", "2026-10-02", "-20.00"),
+                key("OFX-3", "2026-10-03", "-50.00"),
+            ],
+        )
+        .unwrap();
+        let ids: Vec<_> = found.iter().map(|k| k.ofx_fitid.as_str()).collect();
+        assert_eq!(ids, ["OFX-1", "OFX-2"]);
+    }
+
+    /// Two purchases of the same price on a card's closing day, one on each
+    /// bill. The bank gave them different ids, so they are two.
+    #[test]
+    fn two_ids_from_the_bank_are_never_probable() {
+        let conn = fresh_conn();
+        let acc = insert_account(&conn, "a", Some("A"));
+        insert_tx(&conn, acc, Some("OFX-1"), "2026-10-01", "-5.00");
+        insert_tx(&conn, acc, Some("OFX-2#2026-10-01"), "2026-10-01", "-5.00");
+        let found = super::probable_duplicates(
+            &conn,
+            acc,
+            &[key("OFX-2", "2026-10-01", "-5.00"), key("OFX-3", "2026-10-01", "-5.00")],
+        )
+        .unwrap();
+        assert!(found.is_empty());
     }
 
     #[test]

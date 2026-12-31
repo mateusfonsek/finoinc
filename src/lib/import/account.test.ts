@@ -8,9 +8,11 @@ import {
   defaultPick,
   ensureAccount,
   isTaken,
+  joins,
   NEW_ACCOUNT,
   rememberAccount,
   resolveAccount,
+  separateAccount,
 } from "./account";
 
 const acc = (id: number, over: Partial<Account> = {}): Account => ({
@@ -120,18 +122,44 @@ describe("resolveAccount for a CSV mapped by hand", () => {
 
 describe("resolveAccount for an OFX", () => {
   const ofx = stmt({ ofxAcctid: "123", displayName: "Inter · conta 123", type: "checking" });
+  const created = { create: { name: "Inter · conta 123", bank: "inter", ofx_acctid: "123", kind: "checking" } };
+  const resolve = (accounts: Account[], parsed = ofx) => resolveAccount(parsed, undefined, deps(accounts));
+  const fromCsv = acc(1, { bank: "inter" });
 
   it("uses_the_account_with_its_number", async () => {
     const mine = acc(3, { ofx_acctid: "123" });
-    const d = deps([acc(1, { bank: "inter" }), mine]);
+    const d = deps([fromCsv, mine]);
     expect(await resolveAccount(ofx, undefined, d)).toEqual({ account: mine });
     expect(d.getFormatAccount).not.toHaveBeenCalled();
   });
 
-  it("proposes_one_otherwise", async () => {
-    expect(await resolveAccount(ofx, undefined, deps([acc(1, { bank: "inter" })]))).toEqual({
-      create: { name: "Inter · conta 123", bank: "inter", ofx_acctid: "123", kind: "checking" },
-    });
+  it("asks_about_an_account_of_its_bank_and_kind_with_no_number", async () => {
+    const second = acc(2, { bank: "inter" });
+    expect(await resolve([interCard, fromCsv, second])).toEqual({ askSame: [fromCsv, second] });
+  });
+
+  // A CSV mapped by hand made it, and nothing says which bank that was.
+  it("an_account_with_no_known_bank_may_be_the_same_one", async () => {
+    const unknown = acc(4);
+    expect(await resolve([unknown])).toEqual({ askSame: [unknown] });
+    expect(await resolve([fromCsv, unknown], stmt({ ...ofx.account, bank: "unknown" }))).toEqual({ askSame: [unknown] });
+  });
+
+  it("goes_on_without_asking_otherwise", async () => {
+    const others = [
+      interCard,
+      acc(6, { bank: "nubank" }),
+      acc(7, { bank: "inter", ofx_acctid: "999" }),
+      acc(8, { ofx_acctid: "888" }),
+      oldCard,
+    ];
+    expect(await resolve([])).toEqual(created);
+    expect(await resolve(others)).toEqual(created);
+  });
+
+  // With no number to record, the answer could not be kept.
+  it("a_file_that_names_no_account_does_not_ask", async () => {
+    expect(await resolve([fromCsv], stmt({ ...ofx.account, ofxAcctid: null }))).toHaveProperty("create");
   });
 });
 
@@ -166,6 +194,7 @@ describe("the account picker", () => {
 
 describe("importing into the account", () => {
   const writes = () => ({
+    fillAccountNumber: vi.fn(async (id: number, number: string) => acc(id, { ofx_acctid: number })),
     createOrGetAccount: vi.fn(async (n: NewAccount) => acc(9, { ...n, kind: n.kind ?? "checking" })),
     fillAccountBank: vi.fn(async () => {}),
     setFormatAccount: vi.fn(async () => {}),
@@ -213,6 +242,7 @@ describe("importing into the account", () => {
     const accounts = [{ ...oldCard }];
     let remembered: number | null = null;
     const store = {
+      fillAccountNumber: async () => { throw new Error("no number to record"); },
       listAccounts: async () => accounts,
       getFormatAccount: async () => remembered,
       createOrGetAccount: async () => { throw new Error("no account to create"); },
@@ -223,5 +253,58 @@ describe("importing into the account", () => {
     const target = chosenTarget({ accountId: 7 }, accounts, stmt()) as AccountTarget;
     await rememberAccount(await ensureAccount(target, stmt(), store), stmt(), "inter-card", store);
     expect(await resolveAccount(stmt(), "inter-card", store)).toHaveProperty("account.id", 7);
+  });
+
+  describe("an OFX that follows a CSV", () => {
+    const parsed = stmt({ ofxAcctid: "123", displayName: "Inter · conta 123", type: "checking" });
+
+    /** The accounts table, as the backend keeps it. */
+    const store = (accounts: Account[]) => ({
+      accounts,
+      listAccounts: async () => accounts.map((a) => ({ ...a })),
+      getFormatAccount: async () => null,
+      createOrGetAccount: async (n: NewAccount) => {
+        let found = accounts.find((a) => a.ofx_acctid === n.ofx_acctid);
+        if (!found) accounts.push((found = acc(accounts.length + 1, { ...n, kind: n.kind ?? "checking" })));
+        found.bank ??= n.bank;
+        return found;
+      },
+      fillAccountNumber: async (id: number, number: string) => {
+        const found = accounts.find((a) => a.id === id)!;
+        found.ofx_acctid ??= number;
+        return found;
+      },
+    });
+
+    it("yes_records_the_number_on_import_and_does_not_ask_again", async () => {
+      const db = store([acc(1, { name: "My Inter" })]);
+      expect(await resolveAccount(parsed, undefined, db)).toHaveProperty("askSame");
+      const target = chosenTarget({ accountId: 1 }, await db.listAccounts(), parsed) as AccountTarget;
+      expect(joins(target, parsed)).toBe(true);
+      expect(db.accounts[0].ofx_acctid).toBe(null);
+
+      const account = await ensureAccount(target, parsed, db);
+      expect(account).toMatchObject({ id: 1, name: "My Inter", bank: "inter", ofx_acctid: "123", kind: "checking" });
+      expect(db.accounts).toHaveLength(1);
+      const next = (await resolveAccount(parsed, undefined, db)) as AccountTarget;
+      expect(next).toHaveProperty("account.id", 1);
+      expect(joins(next, parsed)).toBe(false);
+    });
+
+    it("no_creates_an_account_on_import_and_does_not_ask_again", async () => {
+      const db = store([acc(1, { bank: "inter" })]);
+      const target = separateAccount(parsed);
+      expect(joins(target, parsed)).toBe(false);
+      // Cancelled here: nothing was written, so the answer is not kept.
+      expect(await resolveAccount(parsed, undefined, db)).toHaveProperty("askSame");
+
+      await ensureAccount(target, parsed, db);
+      expect(db.accounts).toHaveLength(2);
+      expect(db.accounts[0].ofx_acctid).toBe(null);
+      expect(await resolveAccount(parsed, undefined, db)).toHaveProperty("account.id", 2);
+      // Another account of the same bank is another question.
+      const other = stmt({ ...parsed.account, ofxAcctid: "456" });
+      expect(await resolveAccount(other, undefined, db)).toEqual({ askSame: [db.accounts[0]] });
+    });
   });
 });

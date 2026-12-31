@@ -88,6 +88,31 @@ fn fill_bank(conn: &Connection, account_id: i64, bank: &str) -> AppResult<Accoun
     find(conn, account_id)
 }
 
+/// Records the number an OFX gives an account that had none, because it was
+/// made from a CSV. A number is never replaced, nor given to a second account.
+#[tauri::command]
+#[specta::specta]
+pub fn fill_account_number(db: State<'_, Db>, account_id: i64, acctid: String) -> AppResult<Account> {
+    let conn = db.conn.lock().expect("db mutex poisoned");
+    fill_acctid(&conn, account_id, &acctid)
+}
+
+fn fill_acctid(conn: &Connection, account_id: i64, acctid: &str) -> AppResult<Account> {
+    conn.execute(
+        "UPDATE accounts SET ofx_acctid = ?1
+         WHERE id = ?2 AND ofx_acctid IS NULL
+           AND NOT EXISTS (SELECT 1 FROM accounts WHERE ofx_acctid = ?1)",
+        params![acctid, account_id],
+    )?;
+    let account = find(conn, account_id)?;
+    if account.ofx_acctid.as_deref() != Some(acctid) {
+        return Err(AppError::Invalid(format!(
+            "account {account_id} can't take this number: it has another, or another account has it"
+        )));
+    }
+    Ok(account)
+}
+
 fn find(conn: &Connection, id: i64) -> AppResult<Account> {
     let sql = format!("SELECT {SELECT_COLS} FROM accounts WHERE id = ?1");
     conn.query_row(&sql, params![id], row_to_account)
@@ -234,6 +259,39 @@ mod tests {
     #[test]
     fn filling_the_bank_of_a_missing_account_is_an_error() {
         assert!(fill_bank(&fresh_conn(), 99, "inter").is_err());
+    }
+
+    #[test]
+    fn an_ofx_number_goes_on_the_account_its_csv_made() {
+        let conn = fresh_conn();
+        let id = create_account_raw(&conn, "My card", Some("nubank"), None, "credit_card");
+        let other = create_account_raw(&conn, "Other", Some("nubank"), None, "credit_card");
+
+        let joined = fill_acctid(&conn, id, "123").unwrap();
+
+        assert_eq!(joined.id, id);
+        assert_eq!(joined.ofx_acctid.as_deref(), Some("123"));
+        assert_eq!(joined.name, "My card");
+        assert_eq!(joined.bank.as_deref(), Some("nubank"));
+        assert_eq!(joined.kind, "credit_card");
+        assert_eq!(find(&conn, other).unwrap().ofx_acctid, None);
+        // Trying again after a failed import is fine.
+        assert_eq!(fill_acctid(&conn, id, "123").unwrap().id, id);
+    }
+
+    /// Going on would put the statement in some other account.
+    #[test]
+    fn a_number_is_never_replaced_or_given_to_two_accounts() {
+        let conn = fresh_conn();
+        let numbered = create_account_raw(&conn, "Nubank", Some("nubank"), Some("1"), "checking");
+        let free = create_account_raw(&conn, "From CSV", Some("nubank"), None, "checking");
+
+        assert!(fill_acctid(&conn, numbered, "2").is_err());
+        assert!(fill_acctid(&conn, free, "1").is_err());
+        assert!(fill_acctid(&conn, 99, "3").is_err());
+
+        assert_eq!(find(&conn, numbered).unwrap().ofx_acctid.as_deref(), Some("1"));
+        assert_eq!(find(&conn, free).unwrap().ofx_acctid, None);
     }
 
     #[test]

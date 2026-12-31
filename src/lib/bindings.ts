@@ -45,6 +45,18 @@ async fillAccountBank(accountId: number, bank: string) : Promise<Result<Account,
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Records the number an OFX gives an account that had none, because it was
+ * made from a CSV. A number is never replaced, nor given to a second account.
+ */
+async fillAccountNumber(accountId: number, acctid: string) : Promise<Result<Account, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fill_account_number", { accountId, acctid }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async listCategories() : Promise<Result<Category[], string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("list_categories") };

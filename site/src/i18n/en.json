@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "Finoinc — Personal finance for people who bank in Brazil",
-    "description": "Free, open-source personal finance for macOS, Windows and Linux. Import the OFX statement from your Brazilian bank, or the CSVs the app knows, and keep everything in one file on your computer.",
+    "title": "Finoinc — Personal finance on your own computer",
+    "description": "Free, open-source personal finance for macOS, Windows and Linux. Import the OFX statement from your bank, or the CSVs the app knows, and keep everything in one file on your computer.",
     "og_locale": "en_US"
   },
   "nav": {
@@ -18,7 +18,7 @@
   "hero": {
     "eyebrow": "Free & open source, made in Brazil",
     "title": "Your money.<br>Your data too.",
-    "subtitle": "Personal finance for people who bank in Brazil. No cloud, no account to create.",
+    "subtitle": "Personal finance, kept on your own computer. No cloud, no account to create.",
     "cta": "Download for free",
     "secondary": "View on GitHub",
     "cta_mac": "Download for macOS",

@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "Finoinc — Finanças pessoais para quem tem conta no Brasil",
-    "description": "Finanças pessoais, grátis e open source, para macOS, Windows e Linux. Importe o extrato OFX do seu banco brasileiro, ou os CSVs que o app conhece, e guarde tudo num arquivo no seu computador.",
+    "title": "Finoinc — Finanças pessoais no seu computador",
+    "description": "Finanças pessoais, grátis e open source, para macOS, Windows e Linux. Importe o extrato OFX do seu banco, ou os CSVs que o app conhece, e guarde tudo num arquivo no seu computador.",
     "og_locale": "pt_BR"
   },
   "nav": {
@@ -18,7 +18,7 @@
   "hero": {
     "eyebrow": "Grátis e open source, feito no Brasil",
     "title": "O dinheiro é seu.<br>Os dados também.",
-    "subtitle": "Finanças pessoais para quem tem conta em banco brasileiro. Sem nuvem, sem conta para criar.",
+    "subtitle": "Finanças pessoais guardadas no seu computador. Sem nuvem, sem conta para criar.",
     "cta": "Baixar grátis",
     "secondary": "Ver no GitHub",
     "cta_mac": "Baixar para o macOS",

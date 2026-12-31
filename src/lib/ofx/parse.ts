@@ -8,17 +8,16 @@ import { computeSummary } from "$lib/statement/summary";
 import { decodeEntities, type OfxFile, type OfxStatement, readOfx } from "./read";
 
 /** Every account in the file, each as its own statement. Accounts without
- *  transactions are left out when another one has some. Throws when the file
+ *  transactions are left out when another one has some. Empty when the file
  *  holds no statement at all. */
 export function parseOfxAccounts(content: string): ParsedStatement[] {
   const file = readOfx(content);
-  if (file.statements.length === 0) throw new Error("No OFX statement found in this file.");
   const statements = file.statements.map((s) => toParsedStatement(file, s));
   const moved = statements.filter((s) => s.transactions.length > 0);
   return moved.length > 0 ? moved : statements.slice(0, 1);
 }
 
-/** The file's first statement, for a file known to hold one. */
+/** The first of [`parseOfxAccounts`], for a file known to hold one account. */
 export function parseOfx(content: string): ParsedStatement {
   return parseOfxAccounts(content)[0];
 }

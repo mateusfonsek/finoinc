@@ -43,6 +43,22 @@ const STATEMENT_WRAPPERS: Record<string, OfxStatement["type"]> = {
  *  not the transaction's. */
 const ASIDES = new Set(["BANKACCTTO", "CCACCTTO", "PAYEE", "CURRENCY", "ORIGCURRENCY"]);
 
+const TRANSACTION_FIELDS: Record<string, keyof OfxTransaction> = {
+  FITID: "fitid",
+  DTPOSTED: "dtposted",
+  TRNAMT: "trnamt",
+  NAME: "name",
+  MEMO: "memo",
+};
+
+const ACCOUNT_FIELDS: Record<string, "bankid" | "branchid" | "acctid"> = {
+  BANKID: "bankid",
+  BRANCHID: "branchid",
+  ACCTID: "acctid",
+};
+
+const FI_FIELDS: Record<string, "org" | "fid"> = { ORG: "org", FID: "fid" };
+
 export function readOfx(content: string): OfxFile {
   const text = withoutMarkup(content);
   const file: OfxFile = { org: null, fid: null, statements: [] };
@@ -88,36 +104,20 @@ export function readOfx(content: string): OfxFile {
       statement ??= openStatement("checking");
       if (name === "CCACCTFROM") statement.type = "credit_card";
       block = name;
-    } else if (name === "FI" || (transaction && ASIDES.has(name))) {
+    } else if (name === "FI" || (transaction && ASIDES.has(name) && opensBlock(text, start))) {
       block = name;
-    } else if (block === "STMTTRN" && (name === "MEMO" || name === "NAME")) {
-      // Free text may hold something that looks like a tag; its own closing
-      // tag, when there is one, is what ends it.
-      const end = ownClosingTag(text, name, start);
-      if (end) {
-        transaction![name === "MEMO" ? "memo" : "name"] = readValue(text.slice(start, end.start), true);
-        tag.lastIndex = end.after;
-        next = tag.exec(text);
-        continue;
-      }
     }
 
+    const textEnd = block === "STMTTRN" && (name === "MEMO" || name === "NAME") ? endOfText(text, name, start) : null;
+    if (textEnd !== null) tag.lastIndex = textEnd;
     next = tag.exec(text);
     const closed = next?.[1] === "/" && next[2].toUpperCase() === name;
-    const value = () => readValue(text.slice(start, next?.index ?? text.length), closed);
-    if (block === "FI") {
-      if (name === "ORG") file.org = value();
-      else if (name === "FID") file.fid = value();
-    } else if (block === "STMTTRN") {
-      if (name === "FITID") transaction!.fitid = value();
-      else if (name === "DTPOSTED") transaction!.dtposted = value();
-      else if (name === "TRNAMT") transaction!.trnamt = value();
-      else if (name === "NAME") transaction!.name = value();
-      else if (name === "MEMO") transaction!.memo = value();
-    } else if (block === "BANKACCTFROM" || block === "CCACCTFROM") {
-      if (name === "BANKID") statement!.bankid = value();
-      else if (name === "BRANCHID") statement!.branchid = value();
-      else if (name === "ACCTID") statement!.acctid = value();
+    const value = () => readValue(text.slice(start, textEnd ?? next?.index ?? text.length), closed);
+    if (block === "FI" && name in FI_FIELDS) file[FI_FIELDS[name]] = value();
+    else if (transaction && block === "STMTTRN" && name in TRANSACTION_FIELDS) {
+      transaction[TRANSACTION_FIELDS[name]] = value();
+    } else if (statement && (block === "BANKACCTFROM" || block === "CCACCTFROM") && name in ACCOUNT_FIELDS) {
+      statement[ACCOUNT_FIELDS[name]] = value();
     }
   }
 
@@ -125,23 +125,40 @@ export function readOfx(content: string): OfxFile {
   return file;
 }
 
-/** Drops what is not data: NUL bytes, comments, and the CDATA marks around text. */
+/** Drops what is not data (NUL bytes, comments, the CDATA marks around text)
+ *  and investment accounts, whose movements are not a checking account's. */
 function withoutMarkup(content: string): string {
   return content
     .replace(/\0/g, "")
-    .replace(/<!--[\s\S]*?-->/g, "")
+    // Only at the start of a line: a description may hold `<!--`.
+    .replace(/^[ \t]*<!--[\s\S]*?-->/gm, "")
+    .replace(/<INVSTMTMSGSRSV1>[\s\S]*?<\/INVSTMTMSGSRSV1>/gi, "")
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, (_, text: string) =>
       text.replace(/&/g, "&amp;").replace(/</g, "&lt;"),
     );
 }
 
-/** Where `</name>` is, if it comes before another `<name>` and before the
- *  transaction ends. */
-function ownClosingTag(text: string, name: string, from: number): { start: number; after: number } | null {
+/** Whether the tag that ends at `from` holds other tags, not a value. */
+function opensBlock(text: string, from: number): boolean {
+  const nextTag = /\s*</y;
+  nextTag.lastIndex = from;
+  return nextTag.test(text);
+}
+
+/** Where free text ends, for text that may hold something that looks like a
+ *  tag: at its own closing tag or, when it is never closed and has a line to
+ *  itself, at the end of the line. `null` when the next tag is what ends it. */
+function endOfText(text: string, name: string, from: number): number | null {
   const boundary = new RegExp(`<(/?)${name}\\s*>|</?STMTTRN\\s*>`, "gi");
   boundary.lastIndex = from;
   const found = boundary.exec(text);
-  return found?.[1] === "/" ? { start: found.index, after: boundary.lastIndex } : null;
+  if (found?.[1] === "/") return found.index;
+
+  const line = /[^\r\n]*/y;
+  line.lastIndex = from;
+  const rest = line.exec(text)![0];
+  const sharesLine = /<\/?(STMTTRN|BANKTRANLIST|TRN\w+|DT\w+|FITID|CHECKNUM|REFNUM|PAYEE\w*|SIC|NAME|MEMO|\w*CURRENCY|\w+ACCTTO)\b/i;
+  return sharesLine.test(rest) ? null : from + rest.length;
 }
 
 /** A tag's value. Spaces on its line are kept, except before a tag that ends

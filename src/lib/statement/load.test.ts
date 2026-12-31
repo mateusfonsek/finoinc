@@ -183,10 +183,10 @@ CHARSET:1252
   });
 
   it("ofx_in_utf8_survives_a_character_cut_in_half", async () => {
-    const [before, after] = OPEN_TAGS.split("MODELO\n</STMTTRN>\n</BANKTRANLIST>");
+    const [before, after] = OPEN_TAGS.replace("AÇAÍ", "ACAI").split("MODELO\n</STMTTRN>\n</BANKTRANLIST>");
     const encode = (s: string) => [...new TextEncoder().encode(s)];
     const cut = Uint8Array.from([...encode(before), 0xc3, ...encode("\n</STMTTRN>\n</BANKTRANLIST>" + after)]);
-    expect((await rowsIn(cut)).map((r) => r[3])).toEqual(["AÇAÍ MODELO", "PÃO \uFFFD"]);
+    expect((await rowsIn(cut)).map((r) => r[3])).toEqual(["ACAI MODELO", "PÃO \uFFFD"]);
   });
 
   it.each([
@@ -232,6 +232,21 @@ CHARSET:1252
     expect((await rowsIn(f))[0][3]).toBe("LOJA <b>X</b> ");
   });
 
+  it("ofx_currency_and_payee_may_be_plain_values", async () => {
+    const f = OPEN_TAGS.replace("<DTPOSTED>", "<PAYEE>LOJA\n<CURRENCY>BRL\n<DTPOSTED>");
+    expect(await rowsIn(f)).toEqual(OPEN_TAGS_ROWS);
+  });
+
+  it("ofx_open_text_may_hold_something_that_looks_like_a_tag_or_a_comment", async () => {
+    const f = OPEN_TAGS.replace("AÇAÍ MODELO", "LOJA <B> X <!-- Y").replace("PÃO MODELO", "C --> D");
+    expect((await rowsIn(f)).map((r) => r[3])).toEqual(["LOJA <B> X <!-- Y", "C --> D"]);
+  });
+
+  it("ofx_investment_movements_do_not_join_the_checking_account", async () => {
+    const investment = "<INVSTMTMSGSRSV1><INVTRANLIST><STMTTRN><TRNAMT>-9<FITID>z</STMTTRN></INVTRANLIST></INVSTMTMSGSRSV1>";
+    expect(await rowsIn(OPEN_TAGS.replace("</OFX>", `${investment}\n</OFX>`))).toEqual(OPEN_TAGS_ROWS);
+  });
+
   it("ofx_text_in_cdata_is_read", async () => {
     const f = OPEN_TAGS.replace("<MEMO>AÇAÍ MODELO", "<MEMO><![CDATA[A & <B>]]></MEMO>");
     expect((await rowsIn(f))[0][3]).toBe("A & <B>");
@@ -251,8 +266,8 @@ CHARSET:1252
   });
 
   it("ofx_without_any_statement_is_an_error", async () => {
-    await expect(rowsIn("<html><body>Session expired</body></html>")).rejects.toThrow();
-    await expect(rowsIn("")).rejects.toThrow();
+    await expect(rowsIn("<html><body>Session expired</body></html>")).rejects.toBeInstanceOf(UnsupportedFileError);
+    await expect(rowsIn("")).rejects.toBeInstanceOf(UnsupportedFileError);
   });
 
   it("ofx_overlapping_a_statement_imported_before_this_reader_adds_no_duplicate", async () => {

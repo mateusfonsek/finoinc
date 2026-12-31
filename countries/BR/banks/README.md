@@ -11,7 +11,7 @@ banks/
       account.ofx.json             ← what Finoinc must read from it
       card.ofx
       card.ofx.json
-      card-without-list.ofx        ← another layout of the same export
+      card-without-list.ofx        ← an older layout of the card bill
       card-without-list.ofx.json
 ```
 
@@ -22,7 +22,7 @@ same tags or columns, line endings, character set, number format and quirks. Nev
 real statement, not even with the names changed: write it from scratch.
 
 - The name is `account` or `card`, plus what makes it different when there is more than one:
-  `card-without-list.ofx`. The extension is the export's.
+  `card-without-list.ofx`. The extension is the statement's own.
 - The expected result has the sample's full name plus `.json`, so `account.ofx` and `account.csv`
   can sit side by side.
 - Files here are kept byte for byte (see `.gitattributes`). Check that your editor did not change

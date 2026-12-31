@@ -26,7 +26,7 @@ function looksUtf8(bytes: Uint8Array): boolean {
     const text = new TextDecoder("utf-8").decode(bytes);
     const broken = text.match(/\uFFFD/g)?.length ?? 0;
     const accented = text.match(/[^\x00-\x7F\uFFFD]/g)?.length ?? 0;
-    return accented > broken;
+    return accented > 0 && accented >= broken;
   }
 }
 

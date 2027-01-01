@@ -48,12 +48,16 @@
   // the path (not a File), via a webview event. The bytes are read and a File is
   // built from them so the file-picker pipeline is reused.
   async function handlePath(path: string) {
+    // Reading it from a slow disk can take longer than parsing it.
+    busy = true;
     try {
       const bytes = await readFileBytes(path);
       const name = path.split(/[\\/]/).pop() || "extrato";
       await handleFile(new File([bytes as BlobPart], name));
     } catch (e) {
       onerror?.(e instanceof Error ? e.message : String(e));
+    } finally {
+      busy = false;
     }
   }
 

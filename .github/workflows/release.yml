@@ -29,7 +29,7 @@ jobs:
       next: ${{ steps.version.outputs.next }}
       range: ${{ steps.version.outputs.range }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # Full history: `git describe` needs the tags.
           fetch-depth: 0
@@ -112,7 +112,7 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: System libraries (Linux)
         if: runner.os == 'Linux'
@@ -121,11 +121,11 @@ jobs:
           sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential libxdo-dev \
             libssl-dev libayatana-appindicator3-dev librsvg2-dev
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           version: 11
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -212,7 +212,7 @@ jobs:
           grep -q '^MimeType=application/x-ofx' "$dir"/usr/share/applications/*.desktop
           test -f "$dir"/usr/share/mime/packages/finoinc.xml
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: finoinc-${{ matrix.name }}
           path: out/
@@ -228,11 +228,11 @@ jobs:
     outputs:
       released: ${{ steps.push.outputs.pushed }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: packages
           pattern: finoinc-*
@@ -353,19 +353,19 @@ jobs:
         if: env.HAS_TOKEN != 'true'
         run: echo "::warning::HOMEBREW_TAP_TOKEN is not set; the Homebrew cask was not updated."
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: env.HAS_TOKEN == 'true'
         with:
           sparse-checkout: .github
           path: finoinc
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         if: env.HAS_TOKEN == 'true'
         with:
           name: finoinc-macos
           path: mac
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: env.HAS_TOKEN == 'true'
         with:
           repository: mateusfonsek/homebrew-tap

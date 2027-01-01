@@ -38,7 +38,7 @@
     "publisher": "Mateus Fonseca",
     "homepage": "https://github.com/MateusFonseK/finoinc",
     "shortDescription": "Your money, only on your computer.",
-    "longDescription": "Personal finance that stays on your computer: import OFX statements, categorize them with rules and read your month, in an app that never sends your data anywhere.",
+    "longDescription": "Personal finance that stays on your computer: import bank statements, categorize them with rules and read your month, in an app that never sends your data anywhere.",
     "fileAssociations": [
       {
         "ext": ["ofx"],

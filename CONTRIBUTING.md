@@ -171,6 +171,7 @@ O diagrama e as principais decisões de design estão no
 | Mudar o schema | um novo arquivo numerado em `src-tauri/migrations/`, listado em `src-tauri/src/db/migrations.rs` |
 | Adicionar texto na interface | uma chave em **todos** os `locales/*/strings.json` |
 | Mudar uma regra ou categoria padrão | `countries/BR/` — o nome da categoria fica em `locales/*/categories.json` |
+| Testar uma tela | um teste ao lado dela em `src/routes/`, como `Import.test.ts`; `src/lib/testing/backend.ts` faz o papel do lado em Rust |
 | Mexer no servidor MCP | `src-tauri/src/mcp/` — `protocol.rs` (HTTP + JSON-RPC), `tools/read.rs`, `tools/write.rs` |
 
 Regras que mantêm o código coerente:

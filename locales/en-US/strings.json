@@ -622,8 +622,8 @@
   "watch": {
     "section_title": "Automatic import",
     "pitch_title": "Download the statement on your phone. Your computer finds it on its own.",
-    "pitch_body": "Save the .ofx file to a folder on your computer — synced from the cloud, sent from your phone or downloaded directly. Finoinc notices when a new statement shows up and opens the review right away.",
-    "privacy_note": "The app only reads .ofx files, and only in the folders you choose. Nothing leaves your computer.",
+    "pitch_body": "Save the statement to a folder on your computer — synced from the cloud, sent from your phone or downloaded directly. Finoinc notices when a new statement shows up and opens the review right away.",
+    "privacy_note": "The app only reads .ofx and .csv files, and only in the folders you choose. Nothing leaves your computer.",
     "enable_cta": "Enable and choose a folder",
     "disable": "Disable",
     "folders_label": "Watched folders",

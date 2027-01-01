@@ -622,8 +622,8 @@
   "watch": {
     "section_title": "Importação automática",
     "pitch_title": "Baixe o extrato no celular. O computador acha sozinho.",
-    "pitch_body": "Salve o .ofx numa pasta do seu computador — sincronizada pela nuvem, enviada do celular ou baixando direto. O Finoinc avisa quando encontrar um extrato novo e já abre a revisão.",
-    "privacy_note": "O app lê apenas arquivos .ofx, apenas nas pastas que você escolher. Nada sai do seu computador.",
+    "pitch_body": "Salve o extrato numa pasta do seu computador — sincronizada pela nuvem, enviada do celular ou baixando direto. O Finoinc avisa quando encontrar um extrato novo e já abre a revisão.",
+    "privacy_note": "O app lê apenas arquivos .ofx e .csv, apenas nas pastas que você escolher. Nada sai do seu computador.",
     "enable_cta": "Ativar e escolher pasta",
     "disable": "Desativar",
     "folders_label": "Pastas observadas",

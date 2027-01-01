@@ -275,10 +275,25 @@ The interface and the names of the starting categories live in
 [languages](locales/README.md) — plain JSON folders, no code. Ships with **Português
 (Brasil)** and **English**.
 
-A language changes only the text. The currency, the first day of the week, the tax id and
-the classification rules belong to the [country](countries/README.md), and that is always
-Brazil. If you bank somewhere else, [a country has a place of its own](CONTRIBUTING.en.md#adding-a-country),
-waiting for someone who can check its banks.
+A language changes only the text. The currency, the rules and the banks belong to the country.
+
+<br>
+
+## 🗺️ Country support
+
+Finoinc natively supports Brazil only. Currency, categories, classification rules and statement formats
+are kept apart from the code, in `countries/<code>/`, so other countries can be added.
+
+**Current limitation:** the app does not offer country selection yet. It will be implemented along with
+the first contribution.
+
+**To add a country:**
+
+1. Open an [issue](https://github.com/MateusFonseK/finoinc/issues) with the country and the banks you plan to cover.
+2. Create `countries/<code>/` from `countries/BR/`, with the local currency, categories and rules.
+3. Include the banks, each with made-up statements that reproduce the original format.
+
+The full specification is in the [countries guide](countries/README.md).
 
 <br>
 

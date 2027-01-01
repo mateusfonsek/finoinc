@@ -273,10 +273,25 @@ que você liga as ferramentas uma por uma.
 A interface e os nomes das categorias iniciais moram nos [idiomas](locales/README.md) —
 pastas de JSON puro, sem código. Já vem com **Português (Brasil)** e **English**.
 
-O idioma só muda o texto. A moeda, o primeiro dia da semana, o CNPJ e as regras de
-classificação são do [país](countries/README.md), que é sempre o Brasil. Se o seu banco é de
-outro lugar, [há um espaço para outros países](CONTRIBUTING.md#acrescentando-um-país), à espera de
-quem possa conferir os bancos de lá.
+O idioma só muda o texto. A moeda, as regras e os bancos são do país.
+
+<br>
+
+## 🗺️ Suporte a países
+
+O Finoinc tem suporte nativo apenas ao Brasil. Moeda, categorias, regras de classificação e formatos de
+extrato ficam separados do código, em `countries/<código>/`, o que permite adicionar outros países.
+
+**Limitação atual:** o app ainda não oferece a seleção de país. Ela será implementada junto com a
+primeira contribuição.
+
+**Para adicionar um país:**
+
+1. Abra uma [issue](https://github.com/MateusFonseK/finoinc/issues) informando o país e os bancos previstos.
+2. Crie `countries/<código>/` a partir de `countries/BR/`, com a moeda, as categorias e as regras locais.
+3. Inclua os bancos, cada um com extratos fictícios que reproduzam o formato original.
+
+A especificação completa está no [guia de países](countries/README.md) (em inglês).
 
 <br>
 

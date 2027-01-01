@@ -168,6 +168,7 @@ The diagram and the main design decisions are in the
 | Change the schema | a new numbered file in `src-tauri/migrations/`, listed in `src-tauri/src/db/migrations.rs` |
 | Add UI text | a key in **every** `locales/*/strings.json` |
 | Change a default rule or category | `countries/BR/` — a category's name is in `locales/*/categories.json` |
+| Test a screen | a test beside it in `src/routes/`, like `Import.test.ts`; `src/lib/testing/backend.ts` stands in for the Rust side |
 | Touch the MCP server | `src-tauri/src/mcp/` — `protocol.rs` (HTTP + JSON-RPC), `tools/read.rs`, `tools/write.rs` |
 
 Rules that keep the codebase coherent:
